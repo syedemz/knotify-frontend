@@ -62,6 +62,8 @@ import {
   useAcceptFriendRequestMutation,
   useDeclineFriendRequestMutation,
 } from '@/features/friendRequests/api';
+import { NOTIFICATIONS_QUERY_KEY } from '@/features/notifications/api';
+import type { AppNotification } from '@/types/api/Notification';
 import { useProfileQuery } from '@/features/profile/api';
 import type { Friend } from '@/types/api/Friend';
 import type { FriendRequest } from '@/types/api/FriendRequest';
@@ -107,11 +109,30 @@ export function ExploreHomeScreen(): React.ReactElement {
   // counterpart's unfriend / block (performed from another device) is
   // reflected in the Friends tab without waiting for TanStack's default
   // staleTime window to elapse.
+  //
+  // Also clears the Explore tab dot (story 17.F2.6):
+  // - Invalidate incoming requests so the dot condition re-evaluates.
+  // - Optimistically mark all `friend_request_accepted` notifications as
+  //   read in the cache so the dot disappears instantly on focus. The server
+  //   reconcile happens on the next `useNotificationsQuery` refetch.
   useFocusEffect(
     useCallback(() => {
       void queryClient.invalidateQueries({ queryKey: FRIENDS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: INCOMING_REQUESTS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: OUTGOING_REQUESTS_QUERY_KEY });
+
+      // Optimistic: mark friend_request_accepted notifications as read so
+      // AppTabs's derived `exploreHasDot` goes false immediately.
+      const now = new Date().toISOString();
+      queryClient.setQueryData<readonly AppNotification[]>(
+        NOTIFICATIONS_QUERY_KEY,
+        (old) =>
+          old?.map((n) =>
+            n.type === 'friend_request_accepted' && n.read_at === null
+              ? { ...n, read_at: now }
+              : n,
+          ),
+      );
     }, [queryClient]),
   );
 

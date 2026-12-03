@@ -162,3 +162,12 @@ export type { EditModalProps } from "./catalog/EditModal";
 
 export { SectionPencil } from "./catalog/SectionPencil";
 export type { SectionPencilProps } from "./catalog/SectionPencil";
+
+export { TabCountBadge } from "./catalog/TabCountBadge";
+export type { TabCountBadgeProps } from "./catalog/TabCountBadge";
+
+export { TabDotBadge } from "./catalog/TabDotBadge";
+export type { TabDotBadgeProps } from "./catalog/TabDotBadge";
+
+export { UnreadPill } from "./catalog/UnreadPill";
+export type { UnreadPillProps } from "./catalog/UnreadPill";

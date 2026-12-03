@@ -92,6 +92,7 @@ const LIST_MY_ROOMS_QUERY = /* GraphQL */ `
       lastMessageSenderId
       lastMessageId
       friendshipActive
+      unreadCount
     }
   }
 `;

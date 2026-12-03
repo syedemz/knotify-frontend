@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-03 (story 17.F2.5 shipped: Bell icon dropdown + unread-dot wiring on landing header; new notifications API module with optimistic mark-all-read; NotificationsDropdown component; dispatchNotification() extracted as shared module-level function; HeaderBar fully self-contained via hooks; +25 new tests)
+last_updated: 2026-12-03 (story 17.F2.6 shipped: Chat tab count badge + Explore tab dot + per-chat-row unread pill; TabCountBadge/TabDotBadge/UnreadPill catalog components; AppTabs wired to unread sums from useRoomsQuery + useIncomingRequestsQuery + useNotificationsQuery; ExploreHomeScreen focus clears friend_request_accepted notifications optimistically; +16 new tests)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -148,7 +148,7 @@ stories:
   - id: 17.F2.6
     title: Chat tab count badge + Explore tab dot + per-chat-row unread pill
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 175
     depends_on: [backend:F2.2, 17.F2.5]
     acceptance_criteria:

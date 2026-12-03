@@ -44,7 +44,9 @@
       "marriage": "نکاح",
       "explore": "دریافت کریں",
       "chat": "چیٹ",
-      "menu": "مینو"
+      "menu": "مینو",
+      "chatBadgeA11y": "{count} نہ پڑھے پیغامات",
+      "exploreDotA11y": "دریافت کریں میں نئی سرگرمی"
     }
   },
   "wizard": {

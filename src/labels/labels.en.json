@@ -44,7 +44,9 @@
       "marriage": "Marriage",
       "explore": "Explore",
       "chat": "Chat",
-      "menu": "Menu"
+      "menu": "Menu",
+      "chatBadgeA11y": "{count} unread messages",
+      "exploreDotA11y": "New activity on Explore"
     }
   },
   "wizard": {
