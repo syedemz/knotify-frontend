@@ -188,9 +188,14 @@ jest.mock('@react-navigation/native', () => ({
 
 const mockInvalidateQueries = jest.fn();
 
+const mockSetQueryData = jest.fn();
+
 jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
-  useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
+  useQueryClient: () => ({
+    invalidateQueries: mockInvalidateQueries,
+    setQueryData: mockSetQueryData,
+  }),
 }));
 
 // ── Render helper ──────────────────────────────────────────────────────────────
