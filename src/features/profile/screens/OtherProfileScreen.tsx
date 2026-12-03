@@ -293,11 +293,15 @@ export function OtherProfileScreen(): React.ReactElement {
               shared fields are present); the cast via unknown is safe. */}
           <CandidateHero profile={profile as unknown as CandidateHeroProfile} />
 
-          {/* Full profile — 14-section catalog */}
+          {/* Full profile — 14-section catalog.
+              contactVisible is true for 'friend' and 'request' so the
+              ContactActionsSection renders in both — it internally guards
+              phone/share to friend-only and block to friend|request. */}
           <ProfileScrollView
             profile={profileForSections}
             viewer="other"
-            contactVisible={source === 'friend'}
+            contactVisible={source === 'friend' || source === 'request'}
+            source={source}
           />
         </Animated.ScrollView>
       )}

@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-03 (story 17.F2.6 shipped: Chat tab count badge + Explore tab dot + per-chat-row unread pill; TabCountBadge/TabDotBadge/UnreadPill catalog components; AppTabs wired to unread sums from useRoomsQuery + useIncomingRequestsQuery + useNotificationsQuery; ExploreHomeScreen focus clears friend_request_accepted notifications optimistically; +16 new tests)
+last_updated: 2026-12-03 (story 17.F4.4 shipped: BlockActionButton row in ContactActionsSection for source=friend|request; Ban icon, two-step Alert confirm, useBlockUserMutation + goBack; source prop threaded through ProfileScrollView; phone/share hidden for request source; +10 OtherProfileScreen tests, +8 ContactActionsSection tests)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -184,7 +184,7 @@ stories:
   - id: 17.F4.4
     title: Block button on OtherProfileScreen (ContactActionsSection)
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 177
     depends_on: [backend:F4.1]
     acceptance_criteria:

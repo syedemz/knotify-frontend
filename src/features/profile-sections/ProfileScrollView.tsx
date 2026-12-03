@@ -35,7 +35,10 @@ import { ParentsSection } from './sections/ParentsSection';
 import { AddressSection } from './sections/AddressSection';
 import { SiblingsSection } from './sections/SiblingsSection';
 import { VerifiedProfileSection } from './sections/VerifiedProfileSection';
-import { ContactActionsSection } from './sections/ContactActionsSection';
+import {
+  ContactActionsSection,
+} from './sections/ContactActionsSection';
+import type { ContactActionSource } from './sections/ContactActionsSection';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -55,6 +58,16 @@ export interface ProfileScrollViewProps {
    * phone-number leak identified in brainstorm Q13 / S5.
    */
   readonly contactVisible?: boolean;
+  /**
+   * Which surface is displaying this profile.
+   *
+   * Forwarded to `ContactActionsSection` to control whether the block action
+   * row is rendered. When `'friend'` or `'request'`, the block row is shown.
+   * When `'deck'` or omitted, the block row is hidden.
+   *
+   * Story 17.F4.4 — block button on OtherProfileScreen (ContactActionsSection).
+   */
+  readonly source?: ContactActionSource;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -70,6 +83,7 @@ export function ProfileScrollView({
   profile,
   viewer,
   contactVisible = true,
+  source,
 }: ProfileScrollViewProps): React.ReactElement {
   return (
     <View testID="profile-scroll-view">
@@ -87,7 +101,7 @@ export function ProfileScrollView({
       <SiblingsSection profile={profile} />
       <VerifiedProfileSection profile={profile} />
       {contactVisible && (
-        <ContactActionsSection profile={profile} viewer={viewer} />
+        <ContactActionsSection profile={profile} viewer={viewer} source={source} />
       )}
     </View>
   );

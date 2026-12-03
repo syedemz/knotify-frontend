@@ -40,6 +40,14 @@ jest.mock('@/state/ownProfile/OwnProfileProvider', () => ({
   }),
 }));
 
+// ── Blocks API mock ───────────────────────────────────────────────────────────
+//
+// ContactActionsSection (inside ProfileScrollView) now calls useBlockUserMutation
+// unconditionally. Mock it so tests don't require a QueryClientProvider.
+jest.mock('@/features/blocks/api', () => ({
+  useBlockUserMutation: () => ({ mutate: jest.fn(), isPending: false }),
+}));
+
 // ── AuthProvider mock ─────────────────────────────────────────────────────────
 //
 // AccountSection (mounted on the Edit tab) calls useAuth().signOut(). Without

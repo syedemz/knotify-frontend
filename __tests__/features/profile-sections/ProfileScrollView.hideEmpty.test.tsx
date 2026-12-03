@@ -31,6 +31,17 @@ import type { UserProfile } from '@/types/api/UserProfile';
 import dummyprofileJson from '../../../assets/dummyprofile.json';
 import dummyfemaleJson from '../../../assets/dummyfemale.json';
 
+// ContactActionsSection (rendered inside ProfileScrollView) now calls
+// useNavigation and useBlockUserMutation — mock both so this test can render
+// without a NavigationContainer or QueryClient.
+jest.mock('@react-navigation/native', () => ({
+  useNavigation: () => ({ goBack: jest.fn() }),
+}));
+
+jest.mock('@/features/blocks/api', () => ({
+  useBlockUserMutation: () => ({ mutate: jest.fn(), isPending: false }),
+}));
+
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
 jest.mock('react-native-safe-area-context', () => {
   const RN = require('react-native') as typeof import('react-native');

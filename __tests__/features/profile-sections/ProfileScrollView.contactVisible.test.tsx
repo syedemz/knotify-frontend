@@ -15,6 +15,17 @@
  * refactoring was viewer="other" with no contactVisible prop set).
  */
 
+// ContactActionsSection (rendered inside ProfileScrollView) now calls
+// useNavigation and useBlockUserMutation — mock both so this test can render
+// without a NavigationContainer or QueryClient.
+jest.mock('@react-navigation/native', () => ({
+  useNavigation: () => ({ goBack: jest.fn() }),
+}));
+
+jest.mock('@/features/blocks/api', () => ({
+  useBlockUserMutation: () => ({ mutate: jest.fn(), isPending: false }),
+}));
+
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
 jest.mock('react-native-safe-area-context', () => {
   const RN = require('react-native') as typeof import('react-native');

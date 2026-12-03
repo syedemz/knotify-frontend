@@ -640,7 +640,12 @@
     },
     "actions": {
       "accept": "Accept",
-      "decline": "Decline"
+      "decline": "Decline",
+      "block": "Block",
+      "blockConfirmTitle": "Block this user?",
+      "blockConfirmBody": "They will no longer be able to contact you.",
+      "blockConfirmYes": "Block",
+      "blockConfirmCancel": "Cancel"
     },
     "menu": {
       "accessibility": "More options",

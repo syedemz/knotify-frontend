@@ -1,5 +1,6 @@
 /**
- * Tests for OtherProfileScreen (story 13.4 + bug-fix phase 15 + story 16.FR3).
+ * Tests for OtherProfileScreen (story 13.4 + bug-fix phase 15 + story 16.FR3
+ * + story 17.F4.4).
  *
  * Story 16.FR3 replaces the `FriendshipProvider` wrapper with direct TanStack
  * Query hook mocks:
@@ -8,6 +9,11 @@
  *   - `useProfileQuery`          — resolves the viewed UserProfile
  *   - `useAcceptFriendRequestMutation` / `useDeclineFriendRequestMutation`
  *
+ * Story 17.F4.4 adds a `BlockActionButton` row to `ContactActionsSection`:
+ *   - Visible for source='friend' and source='request'.
+ *   - Hidden for source='deck'.
+ *   - Two-step Alert.alert confirm → mutation.mutate + navigation.goBack().
+ *
  * Access-guard behaviour (unchanged from 15.x):
  *   source='friend'  → authorized iff userId in friends list
  *   source='request' → authorized iff userId in requests list OR friends list
@@ -15,8 +21,8 @@
  * AC coverage:
  * (a) source='friend' for Mehvish → scroll view shown, ContactActionsSection present,
  *     no request-action bar.
- * (b) source='request' for Qurat → scroll view shown, ContactActionsSection absent,
- *     Accept + Decline buttons present.
+ * (b) source='request' for Qurat → scroll view shown, ContactActionsSection present
+ *     (block button visible), Accept + Decline buttons present.
  * (c) Access-guard: unknown userId + source='friend' → EmptyState shown.
  * (d) Access-guard: unknown userId + source='request' → EmptyState shown.
  * (e) Accept no-flicker: fire Accept on Qurat, screen still shows scroll view during
@@ -28,6 +34,9 @@
  * (j) Accepted snackbar visible during the 1499ms window.
  * (k) Decline shows local snackbar (story 16.FR3 changed from cross-screen handoff).
  * (l) Chat FAB press → calls openChatRoom spy with profile.user_id.
+ * (m) Block button — 17.F4.4: visible for friend, visible for request, hidden for deck.
+ * (n) Block button — 17.F4.4: two-step confirm fires mutation + goBack on confirm.
+ * (o) Block button — 17.F4.4: cancelling first alert does NOT fire mutation.
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
@@ -233,9 +242,11 @@ describe('OtherProfileScreen — AC (b): source=request for Qurat', () => {
     expect(screen.getByTestId('other-profile-scroll')).toBeTruthy();
   });
 
-  it('ContactActionsSection is NOT in the tree (request view hides contact)', () => {
+  it('ContactActionsSection IS in the tree for request view (block button visible — 17.F4.4)', () => {
+    // Story 17.F4.4: the section now renders for 'request' so the block button
+    // is accessible. Phone/share are hidden inside the section for 'request'.
     renderScreen();
-    expect(screen.queryByTestId('contact-actions-section')).toBeNull();
+    expect(screen.getByTestId('contact-actions-section')).toBeTruthy();
   });
 
   it('Accept button is rendered in the request-action bar', () => {
@@ -573,5 +584,151 @@ describe('OtherProfileScreen — block action (story 16.10)', () => {
     renderScreen();
     fireEvent.press(screen.getByTestId('back-header-menu-button'));
     expect(mockGoBack).toHaveBeenCalled();
+  });
+});
+
+// ── AC (m): Block button — 17.F4.4 visibility by source ───────────────────────
+//
+// Block button (testID='contact-block-action-button') is in ContactActionsSection.
+// Visible for source='friend' and source='request'. Hidden for source='deck'
+// (but OtherProfileScreen does not support source='deck'; tests cover the
+// ContactActionsSection source logic via OtherProfileScreen with friend/request).
+
+describe('OtherProfileScreen — block button visibility (story 17.F4.4)', () => {
+  it('block button IS visible when source=friend', () => {
+    mockRoute = { params: { userId: dummyMehvish.user_id, source: 'friend' } };
+    mockProfileData = dummyMehvish;
+    renderScreen();
+    expect(screen.getByTestId('contact-block-action-button')).toBeTruthy();
+  });
+
+  it('block button IS visible when source=request', () => {
+    mockRoute = { params: { userId: dummyQurat.user_id, source: 'request' } };
+    mockProfileData = dummyQurat;
+    renderScreen();
+    expect(screen.getByTestId('contact-block-action-button')).toBeTruthy();
+  });
+});
+
+// ── AC (n): Block button — two-step confirm fires mutation + goBack ────────────
+//
+// Tapping the block row opens an action sheet (Alert 1). Tapping "Block" in the
+// action sheet opens a confirm dialog (Alert 2). Confirming fires mutation + goBack.
+
+describe('OtherProfileScreen — block button two-step confirm (story 17.F4.4)', () => {
+  beforeEach(() => {
+    mockRoute = { params: { userId: dummyMehvish.user_id, source: 'friend' } };
+    mockProfileData = dummyMehvish;
+  });
+
+  it('tapping the block row opens Alert.alert (action sheet)', () => {
+    const alertSpy = jest.spyOn(Alert, 'alert');
+    renderScreen();
+    fireEvent.press(screen.getByTestId('contact-block-action-button'));
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('tapping Block in the action sheet opens a confirm dialog (second Alert)', () => {
+    // Action sheet: index 0 = "Block" (destructive).
+    jest.spyOn(Alert, 'alert').mockImplementation(
+      (_title, _msg, buttons) => {
+        // Simulate pressing the first button (Block) on the first call.
+        const btns = buttons as Array<{ onPress?: () => void }>;
+        btns[0]?.onPress?.();
+      },
+    );
+    renderScreen();
+    fireEvent.press(screen.getByTestId('contact-block-action-button'));
+    // Alert called twice: action sheet + confirm dialog.
+    expect(Alert.alert).toHaveBeenCalledTimes(2);
+  });
+
+  it('confirming Block fires blockMutation.mutate with the viewed userId', () => {
+    // Action sheet: index 0 = "Block". Confirm dialog: index 1 = "Block" (confirm).
+    let alertCallCount = 0;
+    jest.spyOn(Alert, 'alert').mockImplementation(
+      (_title, _msg, buttons) => {
+        alertCallCount += 1;
+        const btns = buttons as Array<{ onPress?: () => void }>;
+        if (alertCallCount === 1) {
+          btns[0]?.onPress?.();
+        } else {
+          btns[1]?.onPress?.();
+        }
+      },
+    );
+    renderScreen();
+    fireEvent.press(screen.getByTestId('contact-block-action-button'));
+    expect(mockBlockMutate).toHaveBeenCalledTimes(1);
+    expect(mockBlockMutate).toHaveBeenCalledWith({ userId: dummyMehvish.user_id });
+  });
+
+  it('confirming Block calls navigation.goBack()', () => {
+    let alertCallCount = 0;
+    jest.spyOn(Alert, 'alert').mockImplementation(
+      (_title, _msg, buttons) => {
+        alertCallCount += 1;
+        const btns = buttons as Array<{ onPress?: () => void }>;
+        if (alertCallCount === 1) {
+          btns[0]?.onPress?.();
+        } else {
+          btns[1]?.onPress?.();
+        }
+      },
+    );
+    renderScreen();
+    fireEvent.press(screen.getByTestId('contact-block-action-button'));
+    expect(mockGoBack).toHaveBeenCalled();
+  });
+});
+
+// ── AC (o): Block button — cancel does NOT fire mutation ──────────────────────
+
+describe('OtherProfileScreen — block button cancel path (story 17.F4.4)', () => {
+  beforeEach(() => {
+    mockRoute = { params: { userId: dummyMehvish.user_id, source: 'friend' } };
+    mockProfileData = dummyMehvish;
+  });
+
+  it('cancelling in the action sheet (pressing Cancel at index 1) does NOT fire mutation', () => {
+    // Action sheet has: index 0 = "Block", index 1 = "Cancel".
+    // We simulate pressing "Cancel" (index 1) — its onPress is undefined (style 'cancel').
+    // No second Alert should be shown; mutation should not fire.
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(
+      (_title, _msg, buttons) => {
+        const btns = buttons as Array<{ onPress?: () => void; style?: string }>;
+        // Simulate pressing the cancel button (last button, style: 'cancel').
+        const cancelBtn = btns.find((b) => b.style === 'cancel');
+        cancelBtn?.onPress?.();
+      },
+    );
+    renderScreen();
+    fireEvent.press(screen.getByTestId('contact-block-action-button'));
+    // Only the action sheet fired (1 Alert), not the confirm dialog.
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(mockBlockMutate).not.toHaveBeenCalled();
+  });
+
+  it('cancelling in the confirm dialog does NOT fire mutation', () => {
+    // Step through both alerts: action sheet → Block, confirm dialog → Cancel.
+    let alertCallCount = 0;
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(
+      (_title, _msg, buttons) => {
+        alertCallCount += 1;
+        const btns = buttons as Array<{ onPress?: () => void; style?: string }>;
+        if (alertCallCount === 1) {
+          // First Alert (action sheet): press "Block" (index 0).
+          btns[0]?.onPress?.();
+        } else {
+          // Second Alert (confirm dialog): press "Cancel" (index 0, style 'cancel').
+          const cancelBtn = btns.find((b) => b.style === 'cancel');
+          cancelBtn?.onPress?.();
+        }
+      },
+    );
+    renderScreen();
+    fireEvent.press(screen.getByTestId('contact-block-action-button'));
+    expect(alertSpy).toHaveBeenCalledTimes(2);
+    expect(mockBlockMutate).not.toHaveBeenCalled();
   });
 });

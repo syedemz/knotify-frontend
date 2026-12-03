@@ -640,7 +640,12 @@
     },
     "actions": {
       "accept": "قبول کریں",
-      "decline": "رد کریں"
+      "decline": "رد کریں",
+      "block": "بلاک کریں",
+      "blockConfirmTitle": "اس صارف کو بلاک کریں؟",
+      "blockConfirmBody": "وہ آپ سے مزید رابطہ نہیں کر سکیں گے۔",
+      "blockConfirmYes": "بلاک کریں",
+      "blockConfirmCancel": "منسوخ کریں"
     },
     "menu": {
       "accessibility": "مزید اختیارات",
