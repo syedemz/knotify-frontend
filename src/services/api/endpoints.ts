@@ -24,6 +24,7 @@ import type {
   AppNotification,
   NotificationsResponse,
 } from '@/types/api/Notification';
+import type { FiltersPayload } from '@/types/api/DeckFilterPreferences';
 
 // ── Profile ──────────────────────────────────────────────────────────────────
 
@@ -382,3 +383,46 @@ export const notificationsApi = {
 
 // Re-export the Notification type for convenience.
 export type { AppNotification } from '@/types/api/Notification';
+
+// ── Filters ───────────────────────────────────────────────────────────────────
+
+/**
+ * Typed helpers for `/v1/profile/filters` endpoints.
+ *
+ * Both endpoints require a valid session JWT. The shape of the request and
+ * response body is {@link FiltersPayload} defined in
+ * `src/types/api/DeckFilterPreferences.ts`.
+ */
+export const filtersApi = {
+  /**
+   * `GET /v1/profile/filters` — fetch the signed-in user's saved deck-filter
+   * preferences and inbound-profession gate settings.
+   *
+   * Returns the full {@link FiltersPayload} envelope including
+   * `deck_filter_preferences`, `inbound_profession_filter_enabled`, and
+   * `inbound_profession_filter_values`.
+   *
+   * @returns The caller's current {@link FiltersPayload}.
+   */
+  get: (): Promise<FiltersPayload> =>
+    request<FiltersPayload>({ method: 'GET', path: '/v1/profile/filters' }),
+
+  /**
+   * `PATCH /v1/profile/filters` — replace the signed-in user's saved
+   * deck-filter preferences.
+   *
+   * The backend performs a full replacement (not a merge) of all three stored
+   * columns on each call. Throws {@link ApiError} with code
+   * `'invalid_filter_value'` on enum-validation failures, or
+   * `'invalid_filter'` on range violations.
+   *
+   * @param payload - Full {@link FiltersPayload} to persist.
+   * @returns The updated {@link FiltersPayload} as confirmed by the backend.
+   */
+  update: (payload: FiltersPayload): Promise<FiltersPayload> =>
+    request<FiltersPayload>({
+      method: 'PATCH',
+      path: '/v1/profile/filters',
+      body: payload,
+    }),
+} as const;

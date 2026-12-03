@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-03 (story 17.F4.7 shipped: useCanRequestQuery added to friendRequests/api.ts (GET /v1/users/:userId/can-request, 30s staleTime, ['can-request', userId] key); SendRequestModal extended with preflight layer — loading spinner, cannot_send (blocked+criteria_not_met collapsed per B4), already_friends, request_pending dismiss-only variants; deck invalidation on any false branch; userId prop added; MarriageLandingScreen + BookmarkDeckViewScreen callers updated; EN+UR labels: sendRequest.cannotSend*, alreadyFriends*, requestPending* + common.dismiss; +36 SendRequestModal tests (all pass); 3026 tests total; tsc: zero errors; eslint: zero new errors)
+last_updated: 2026-12-03 (story 17.F5.5 shipped: new DeckFilterPreferences type + FiltersPayload type at src/types/api/DeckFilterPreferences.ts; filtersApi.get()/filtersApi.update(payload) added to endpoints.ts; src/features/filter/api.ts exports DECK_FILTERS_QUERY_KEY, useDeckFiltersQuery, useUpdateDeckFiltersMutation with predicate-based deck invalidation and onError code extraction; 15 tests pass in __tests__/features/filter/api.test.tsx; tsc: zero errors; eslint: zero new errors)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -283,7 +283,7 @@ stories:
   - id: 17.F5.5
     title: Filter state persistence hook (GET + PATCH /v1/profile/filters)
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 182
     depends_on: [backend:F5.2]
     acceptance_criteria:
