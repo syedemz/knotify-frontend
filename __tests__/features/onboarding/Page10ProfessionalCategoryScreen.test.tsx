@@ -337,6 +337,39 @@ describe('Page10ProfessionalCategoryScreen — back-navigation overwrite (AC 4)'
   });
 });
 
+// ── New Medicine options (story 17.F1.1) ─────────────────────────────────────
+
+describe('Page10ProfessionalCategoryScreen — Medicine category split (story 17.F1.1)', () => {
+  it('given the screen renders, then "Medicine — Doctor (MBBS / MD / MS / DM)" option is present and selectable', () => {
+    const { nav } = renderScreen();
+    const doctorOption = 'Medicine — Doctor (MBBS / MD / MS / DM)';
+    const row = screen.getByLabelText(doctorOption);
+    expect(row).toBeTruthy();
+    expect(row.props.accessibilityState.checked).toBe(false);
+    fireEvent.press(row);
+    expect(mockUpdate).toHaveBeenCalledWith({ professional_category: doctorOption });
+    expect(mockAdvance).toHaveBeenCalledWith(11);
+    expect(nav.navigate).toHaveBeenCalledWith('Page11WorkDetailsScreen');
+  });
+
+  it('given the screen renders, then "Medicine — PhD / Research" option is present and selectable', () => {
+    const { nav } = renderScreen();
+    const phdOption = 'Medicine — PhD / Research';
+    const row = screen.getByLabelText(phdOption);
+    expect(row).toBeTruthy();
+    expect(row.props.accessibilityState.checked).toBe(false);
+    fireEvent.press(row);
+    expect(mockUpdate).toHaveBeenCalledWith({ professional_category: phdOption });
+    expect(mockAdvance).toHaveBeenCalledWith(11);
+    expect(nav.navigate).toHaveBeenCalledWith('Page11WorkDetailsScreen');
+  });
+
+  it('given the screen renders, then the old "Medicine" option is no longer present', () => {
+    renderScreen();
+    expect(screen.queryByLabelText('Medicine')).toBeNull();
+  });
+});
+
 // ── WizardHeader back ─────────────────────────────────────────────────────────
 
 describe('Page10ProfessionalCategoryScreen — WizardHeader', () => {
