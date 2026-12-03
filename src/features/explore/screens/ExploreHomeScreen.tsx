@@ -1,9 +1,11 @@
 /**
- * ExploreHomeScreen — Friends + Requests + Bookmarks subtabs for the Explore tab.
+ * ExploreHomeScreen — Friends + Requests + Bookmarks + Blocked subtabs for the Explore tab.
  *
  * Phase 13 (story 13.5) shipped Friends + Requests. Phase 14 story 14.3 adds
  * a third **Bookmarks** subtab showing the user's saved deck profiles as a
- * 2-column grid of `BookmarkCard` components.
+ * 2-column grid of `BookmarkCard` components. Phase 17 story 17.F4.6 adds a
+ * fourth **Blocked** subtab showing the user's blocked profiles as a 2-column
+ * grid of `BlockedCard` components.
  *
  * Story 16.FR3: rewired from `useFriendship()` to direct TanStack Query hooks:
  * - Friends: `useFriendsQuery()` returns `Friend[]` (each is a full UserProfile).
@@ -13,7 +15,7 @@
  * - `pendingToast` cross-screen handoff REMOVED — Decline no longer propagates a
  *   toast to this screen via provider state; each screen shows its own toast.
  *
- * Subtab order: Friends | Requests | Bookmarks.
+ * Subtab order: Friends | Requests | Bookmarks | Blocked.
  *
  * - **Friends**: flat list of current friends. Row press → `OtherProfileScreen`
  *   with `source='friend'`.
@@ -23,6 +25,10 @@
  *   Decline buttons.
  * - **Bookmarks**: 2-column `FlatList` of `BookmarkCard` components read from
  *   `useBookmarks()`. Card press → `BookmarkDeckViewScreen` with `{ userId }`.
+ * - **Blocked**: 2-column `FlatList` of `BlockedCard` components read from
+ *   `useBlockedUsersQuery()`. Card press → `Alert.alert` unblock confirmation.
+ *   Confirm → `useUnblockUserMutation.mutate({ userId })` → card disappears on
+ *   cache invalidation.
  *
  * **Note 1 — touch-scoping:** The requests row uses a sibling structure rather than
  * a single outer `TouchableArea`. This avoids RN's default touch propagation firing
@@ -34,7 +40,7 @@
  */
 
 import React, { useCallback, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -70,6 +76,12 @@ import type { FriendRequest } from '@/types/api/FriendRequest';
 import type { DummyDeckProfile } from '@/types/DummyDeckProfile';
 import { ProfileThumbnailCircle } from '@/features/profile/components/ProfileThumbnailCircle';
 import { BookmarkCard } from '@/features/bookmarks/components/BookmarkCard';
+import { BlockedCard } from '@/features/blocks/components/BlockedCard';
+import {
+  useBlockedUsersQuery,
+  useUnblockUserMutation,
+} from '@/features/blocks/api';
+import type { BlockedUser } from '@/services/api/endpoints';
 import type { ExploreStackParamList } from '@/navigation/types';
 
 // ── Navigation ────────────────────────────────────────────────────────────────
@@ -78,13 +90,13 @@ type ExploreNav = NativeStackNavigationProp<ExploreStackParamList, 'ExploreHomeS
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-/** The three in-screen subtabs. Order: Friends | Requests | Bookmarks. */
-type TabKey = 'friends' | 'requests' | 'bookmarks';
+/** The four in-screen subtabs. Order: Friends | Requests | Bookmarks | Blocked. */
+type TabKey = 'friends' | 'requests' | 'bookmarks' | 'blocked';
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
 /**
- * Explore tab home screen with Friends, Requests, and Bookmarks subtabs.
+ * Explore tab home screen with Friends, Requests, Bookmarks, and Blocked subtabs.
  *
  * - Friends tab: tap row → `OtherProfileScreen` with `source='friend'`.
  * - Requests tab: tap row body → `OtherProfileScreen` with `source='request'`;
@@ -92,6 +104,8 @@ type TabKey = 'friends' | 'requests' | 'bookmarks';
  *   tap Decline → `useDeclineFriendRequestMutation` + local snackbar.
  * - Bookmarks tab: 2-column grid of saved deck profiles; tap card →
  *   `BookmarkDeckViewScreen` with `{ userId }`.
+ * - Blocked tab: 2-column grid of blocked profiles; tap card →
+ *   `Alert.alert` unblock confirmation; confirm → `useUnblockUserMutation`.
  */
 export function ExploreHomeScreen(): React.ReactElement {
   const navigation = useNavigation<ExploreNav>();
@@ -104,6 +118,8 @@ export function ExploreHomeScreen(): React.ReactElement {
   const acceptMutation = useAcceptFriendRequestMutation();
   const declineMutation = useDeclineFriendRequestMutation();
   const { bookmarks } = useBookmarks();
+  const blockedQuery = useBlockedUsersQuery();
+  const unblockMutation = useUnblockUserMutation();
 
   // Refetch friends + incoming requests every time this screen focuses so a
   // counterpart's unfriend / block (performed from another device) is
@@ -156,6 +172,10 @@ export function ExploreHomeScreen(): React.ReactElement {
     setActiveTab('bookmarks');
   }, []);
 
+  const handleSelectBlocked = useCallback(() => {
+    setActiveTab('blocked');
+  }, []);
+
   // ── Friends list handlers ──────────────────────────────────────────────────
 
   const handleFriendRowPress = useCallback(
@@ -201,6 +221,36 @@ export function ExploreHomeScreen(): React.ReactElement {
       navigation.navigate('BookmarkDeckViewScreen', { userId });
     },
     [navigation],
+  );
+
+  // ── Blocked card handler ───────────────────────────────────────────────────
+
+  const handleBlockedCardPress = useCallback(
+    (item: BlockedUser) => {
+      // Derive the display name from the enriched profile snapshot when available,
+      // falling back to user_id so the confirm dialog is never empty.
+      const firstName: string =
+        item.first_name ??
+        (item.last_name !== undefined ? item.last_name : item.user_id);
+      Alert.alert(
+        t('explore.blocked.unblockConfirmTitle').replace('{firstName}', firstName),
+        t('explore.blocked.unblockConfirmBody').replace('{firstName}', firstName),
+        [
+          {
+            text: t('explore.blocked.unblockConfirmCancel'),
+            style: 'cancel',
+          },
+          {
+            text: t('explore.blocked.unblockConfirmYes'),
+            style: 'destructive',
+            onPress: () => {
+              unblockMutation.mutate({ userId: item.user_id });
+            },
+          },
+        ],
+      );
+    },
+    [unblockMutation],
   );
 
   // ── Render helpers ─────────────────────────────────────────────────────────
@@ -260,6 +310,19 @@ export function ExploreHomeScreen(): React.ReactElement {
     [handleBookmarkCardPress],
   );
 
+  // ── Blocked render helper ──────────────────────────────────────────────────
+
+  const renderBlockedCard = useCallback(
+    ({ item }: { item: BlockedUser }) => (
+      <BlockedCard
+        profile={item}
+        onPress={() => handleBlockedCardPress(item)}
+        testID={`blocked-card-${item.user_id}`}
+      />
+    ),
+    [handleBlockedCardPress],
+  );
+
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
@@ -269,7 +332,7 @@ export function ExploreHomeScreen(): React.ReactElement {
         <Heading variant="heading.md">{t('explore.title')}</Heading>
       </View>
 
-      {/* ── In-screen tab bar — Friends | Requests | Bookmarks ───────── */}
+      {/* ── In-screen tab bar — Friends | Requests | Bookmarks | Blocked ── */}
       <Row paddingX="lg" justify="center" gap="huge">
         <TouchableArea
           onPress={handleSelectFriends}
@@ -312,6 +375,21 @@ export function ExploreHomeScreen(): React.ReactElement {
               color={activeTab === 'bookmarks' ? 'brand' : 'secondary'}
             >
               {t('explore.bookmarks.tab')}
+            </Text>
+          </Column>
+        </TouchableArea>
+
+        <TouchableArea
+          onPress={handleSelectBlocked}
+          accessibilityLabel={t('explore.blocked.tab')}
+          testID="explore-tab-blocked"
+        >
+          <Column align="center" gap="xs">
+            <Text
+              variant="label.md"
+              color={activeTab === 'blocked' ? 'brand' : 'secondary'}
+            >
+              {t('explore.blocked.tab')}
             </Text>
           </Column>
         </TouchableArea>
@@ -366,8 +444,7 @@ export function ExploreHomeScreen(): React.ReactElement {
             contentContainerStyle={styles.listContent}
           />
         )
-      ) : (
-        /* activeTab === 'bookmarks' */
+      ) : activeTab === 'bookmarks' ? (
         bookmarks.length === 0 ? (
           <EmptyState
             title={t('explore.bookmarks.emptyTitle')}
@@ -384,6 +461,33 @@ export function ExploreHomeScreen(): React.ReactElement {
             numColumns={2}
             columnWrapperStyle={styles.bookmarksColumnWrapper}
             contentContainerStyle={styles.bookmarksContent}
+          />
+        )
+      ) : (
+        /* activeTab === 'blocked' */
+        blockedQuery.isLoading ? (
+          <LoadingState message={t('common.loading')} testID="loading-state" />
+        ) : blockedQuery.isError ? (
+          <ErrorState
+            title={t('common.error')}
+            description={t('common.error')}
+          />
+        ) : (blockedQuery.data ?? []).length === 0 ? (
+          <EmptyState
+            title={t('explore.blocked.emptyTitle')}
+            description={t('explore.blocked.emptyDescription')}
+            accessibilityLabel={t('explore.blocked.emptyTitle')}
+          />
+        ) : (
+          <FlatList
+            key="blocked-list"
+            testID="explore-blocked-list"
+            data={blockedQuery.data}
+            keyExtractor={(item) => item.user_id}
+            renderItem={renderBlockedCard}
+            numColumns={2}
+            columnWrapperStyle={styles.blockedColumnWrapper}
+            contentContainerStyle={styles.blockedContent}
           />
         )
       )}
@@ -423,6 +527,14 @@ const styles = StyleSheet.create({
   },
   bookmarksColumnWrapper: {
     // Column gap between the two cards per row.
+    gap: 12,
+  },
+  // Blocked 2-column grid — mirrors the bookmarks grid layout.
+  blockedContent: {
+    paddingHorizontal: 12,
+    paddingBottom: 120,
+  },
+  blockedColumnWrapper: {
     gap: 12,
   },
 });

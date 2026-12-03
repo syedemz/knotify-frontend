@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-03 (story 17.F4.5 shipped: Ban icon ghost button added to DeckCard hero area (bottom-left, 36px circle, zIndex 20); two-step Alert confirm mirrors 17.F4.4 pattern; onBlockSuccess callback prop threads animateDeckTransition(1) from MarriageLandingScreen; useBlockUserMutation in DeckBlockButton sub-component; +6 new DeckCard block-button tests, 3 MarriageLandingScreen test files patched with blocks/api mock; pre-existing stale eslint-disable comments removed from MarriageLandingScreen.tsx)
+last_updated: 2026-12-03 (story 17.F4.6 shipped: BlockedCard.tsx standalone portrait card matching BookmarkCard visuals (3px accent.primary border, rgba(0,0,0,0.55) scrim, Heading+Text overlay, shadows.sm); ExploreHomeScreen 4th Blocked subtab wired to useBlockedUsersQuery + Alert.alert unblock confirm + useUnblockUserMutation; BlockedUser type extended with optional enrichment fields (first_name, last_name, photo_url, sex, age, job_title); EN+UR labels added; +12 BlockedCard tests, +10 ExploreHomeScreen tests; tsc: zero errors; eslint: zero new errors)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -214,7 +214,7 @@ stories:
   - id: 17.F4.6
     title: Blocked subtab on ExploreHomeScreen + standalone BlockedCard component
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 179
     depends_on: [backend:F4.1]
     acceptance_criteria:

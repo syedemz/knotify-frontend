@@ -694,6 +694,15 @@
       "emptyTitle": "ابھی کوئی بک مارک نہیں",
       "emptyDescription": "نکاح ٹیب سے کوئی پروفائل اسٹار کریں تاکہ یہاں محفوظ ہو۔",
       "tab": "بک مارکس"
+    },
+    "blocked": {
+      "tab": "بلاک شدہ",
+      "emptyTitle": "کوئی بلاک شدہ صارف نہیں",
+      "emptyDescription": "جن صارفین کو آپ بلاک کریں گے وہ یہاں نظر آئیں گے۔",
+      "unblockConfirmTitle": "{firstName} کو بلاک سے ہٹائیں؟",
+      "unblockConfirmBody": "{firstName} آپ کی پروفائل دیکھنے اور دوبارہ درخواست بھیجنے کے قابل ہو جائے گا۔",
+      "unblockConfirmYes": "بلاک ہٹائیں",
+      "unblockConfirmCancel": "منسوخ کریں"
     }
   },
   "bookmarks": {

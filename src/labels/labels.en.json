@@ -694,6 +694,15 @@
       "emptyTitle": "No bookmarks yet",
       "emptyDescription": "Star a profile from the Marriage tab to save it here.",
       "tab": "Bookmarks"
+    },
+    "blocked": {
+      "tab": "Blocked",
+      "emptyTitle": "No blocked users",
+      "emptyDescription": "Users you block will appear here.",
+      "unblockConfirmTitle": "Unblock {firstName}?",
+      "unblockConfirmBody": "{firstName} will be able to see your profile and send you a request again.",
+      "unblockConfirmYes": "Unblock",
+      "unblockConfirmCancel": "Cancel"
     }
   },
   "bookmarks": {

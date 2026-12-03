@@ -245,15 +245,49 @@ export const friendRequestsApi = {
  * Minimal shape of a blocked-user record returned by `GET /blocks`.
  *
  * Per architecture §11.2.8: each row contains the `user_id` of the user the
- * signed-in user has blocked. Additional fields (e.g. profile snapshot) may
- * be added by the backend; the client only requires `user_id` for the
- * BlockedUsersScreen list (story 16.10).
+ * signed-in user has blocked. Backend phase-15 story F4.1 enriches the
+ * response with a lightweight profile snapshot so the Blocked grid in
+ * ExploreHomeScreen (story 17.F4.6) can render the name and photo without
+ * a secondary profile fetch per card. All enrichment fields are optional so
+ * the existing `BlockedUsersScreen` (story 16.10) continues to work if the
+ * backend rolls out the enrichment gradually.
  */
 export interface BlockedUser {
   /** `user_id` of the blocked user. */
   user_id: string;
   /** ISO-8601 timestamp when the block was created. */
   created_at: string;
+  /**
+   * Given name snapshot — populated by backend phase-15 F4.1.
+   * Absent when the backend has not yet enriched the response.
+   */
+  first_name?: string;
+  /**
+   * Family name snapshot — populated by backend phase-15 F4.1.
+   * Absent when the backend has not yet enriched the response.
+   */
+  last_name?: string;
+  /**
+   * Primary photo URL or asset path snapshot.
+   * Absent when the backend has not yet enriched the response.
+   */
+  photo_url?: string;
+  /**
+   * Biological sex of the blocked user, used to select the gender-based
+   * avatar placeholder when no photo is available.
+   * Absent when the backend has not yet enriched the response.
+   */
+  sex?: 'Male' | 'Female';
+  /**
+   * Age in years at time of block.
+   * Absent when the backend has not yet enriched the response.
+   */
+  age?: number | null;
+  /**
+   * Job title snapshot.
+   * Absent when the backend has not yet enriched the response.
+   */
+  job_title?: string | null;
 }
 
 /**
