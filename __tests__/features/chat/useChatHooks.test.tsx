@@ -285,6 +285,75 @@ describe('useMessagesQuery — error', () => {
   });
 });
 
+// ─── Story 17.F3.1: asymmetric 20/30 limit ────────────────────────────────
+
+describe('useMessagesQuery — 17.F3.1 — first page uses limit=20', () => {
+  it(
+    'given useMessagesQuery is called, when the first fetch fires, then graphql receives limit=20',
+    async () => {
+      const conn = makeMessageConnection({ nextToken: 'cursor-next' });
+      mockGraphql.mockResolvedValueOnce({ data: { messagesByChatRoom: conn } });
+
+      const client = makeClient();
+      const { result } = renderHook(() => useMessagesQuery(ROOM_ID), {
+        wrapper: makeWrapper(client),
+      });
+
+      await waitFor(() => {
+        expect(result.current.isSuccess).toBe(true);
+      });
+
+      expect(mockGraphql).toHaveBeenCalledWith(
+        expect.objectContaining({
+          variables: expect.objectContaining({ limit: 20 }),
+        }),
+      );
+    },
+  );
+});
+
+describe('useMessagesQuery — 17.F3.1 — subsequent pages use limit=30', () => {
+  it(
+    'given the first page resolves with a nextToken, when fetchNextPage is called, then graphql receives limit=30',
+    async () => {
+      const firstPage = makeMessageConnection({ nextToken: 'cursor-abc' });
+      const secondPage = makeMessageConnection({ nextToken: null });
+      mockGraphql
+        .mockResolvedValueOnce({ data: { messagesByChatRoom: firstPage } })
+        .mockResolvedValueOnce({ data: { messagesByChatRoom: secondPage } });
+
+      const client = makeClient();
+      const { result } = renderHook(() => useMessagesQuery(ROOM_ID), {
+        wrapper: makeWrapper(client),
+      });
+
+      // Wait for the first page to resolve.
+      await waitFor(() => {
+        expect(result.current.isSuccess).toBe(true);
+      });
+
+      expect(result.current.hasNextPage).toBe(true);
+
+      // Trigger the second page fetch inside act so React processes state updates.
+      act(() => {
+        void result.current.fetchNextPage();
+      });
+
+      // Wait for the second graphql call to have been issued — that is what
+      // we are asserting (the variables sent), not whether TanStack has
+      // committed the pages update.
+      await waitFor(() => {
+        expect(mockGraphql).toHaveBeenCalledTimes(2);
+      });
+
+      // The second call to graphql must have used limit=30.
+      const secondCallArgs = mockGraphql.mock.calls[1] as [{ variables: { limit: number; nextToken: string | null } }];
+      expect(secondCallArgs[0].variables.limit).toBe(30);
+      expect(secondCallArgs[0].variables.nextToken).toBe('cursor-abc');
+    },
+  );
+});
+
 // ═════════════════════════════════════════════════════════════════════════════
 // (d) useCreateOrGetRoomMutation
 // ═════════════════════════════════════════════════════════════════════════════

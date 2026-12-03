@@ -693,6 +693,9 @@
       }
     }
   },
+  "chatRoom": {
+    "conversationStart": "یہ آپ کی گفتگو کا آغاز ہے"
+  },
   "friendRequests": {
     "incoming": {
       "title": "دوستی کی درخواست",

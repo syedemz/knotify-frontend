@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-03 (story 17.F1.1 shipped: professionalCategory.json split "Medicine" → two entries; Page10 tests +3; stale wip_deck_backend_wiring memory note deleted)
+last_updated: 2026-12-03 (story 17.F3.1 shipped: asymmetric 20/30 message pagination + onEndReached guard + conversation-start label; +12 new tests)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -165,7 +165,7 @@ stories:
   - id: 17.F3.1
     title: Chat message pagination UX — asymmetric 20/30 via onEndReached
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 176
     depends_on: []
     acceptance_criteria:

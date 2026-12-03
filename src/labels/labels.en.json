@@ -693,6 +693,9 @@
       }
     }
   },
+  "chatRoom": {
+    "conversationStart": "That's the beginning of your conversation"
+  },
   "friendRequests": {
     "incoming": {
       "title": "Friend Request",

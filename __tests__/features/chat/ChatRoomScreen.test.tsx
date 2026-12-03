@@ -148,12 +148,20 @@ type MessagesQueryResult = {
   data: { pages: { items: any[]; nextToken: string | null }[] } | undefined;
   isLoading: boolean;
   isError: boolean;
+  fetchNextPage?: jest.Mock;
+  isFetchingNextPage?: boolean;
+  hasNextPage?: boolean;
 };
+
+const mockFetchNextPage = jest.fn().mockResolvedValue(undefined);
 
 let mockMessagesQueryResult: MessagesQueryResult = {
   data: { pages: [{ items: [], nextToken: null }] },
   isLoading: false,
   isError: false,
+  fetchNextPage: mockFetchNextPage,
+  isFetchingNextPage: false,
+  hasNextPage: false,
 };
 
 // ── useSendMessageMutation mock ───────────────────────────────────────────────
@@ -328,6 +336,7 @@ beforeEach(() => {
   mockGoBack.mockClear();
   mockNavigate.mockClear();
   mockMutateAsync.mockClear();
+  mockFetchNextPage.mockClear();
   mockUseOnMessageInRoomSubscription.mockClear();
   mockUseOnReadReceiptSubscription.mockClear();
   mockMarkReadMutate.mockClear();
@@ -372,6 +381,9 @@ beforeEach(() => {
     },
     isLoading: false,
     isError: false,
+    fetchNextPage: mockFetchNextPage,
+    isFetchingNextPage: false,
+    hasNextPage: false,
   };
 });
 
@@ -1534,4 +1546,141 @@ describe('ChatRoomScreen — send failure: generic (non-RoomReadOnly)', () => {
     // No new invalidations after the send attempt.
     expect(mockInvalidateQueries.mock.calls.length).toBe(invalidationsBefore);
   });
+});
+
+// ── Story 17.F3.1: onEndReached pagination UX ────────────────────────────────
+//
+// (x) onEndReached triggers fetchNextPage when hasNextPage=true + not fetching.
+// (y) duplicate onEndReached fires are suppressed (isFetchingNextPage guard).
+// (z) "conversation start" label appears when !hasNextPage && messages > 0.
+
+describe('ChatRoomScreen — 17.F3.1 — onEndReached triggers fetchNextPage', () => {
+  it(
+    'given hasNextPage=true and isFetchingNextPage=false, when FlatList onEndReached fires, then fetchNextPage is called',
+    () => {
+      mockMessagesQueryResult = {
+        ...mockMessagesQueryResult,
+        hasNextPage: true,
+        isFetchingNextPage: false,
+        fetchNextPage: mockFetchNextPage,
+      };
+
+      const { getByTestId } = renderScreen();
+      const flatlist = getByTestId('chat-room-flatlist');
+
+      act(() => {
+        // Simulate FlatList calling onEndReached.
+        (flatlist.props as any).onEndReached?.();
+      });
+
+      expect(mockFetchNextPage).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it(
+    'given hasNextPage=false, when FlatList onEndReached fires, then fetchNextPage is NOT called',
+    () => {
+      mockMessagesQueryResult = {
+        ...mockMessagesQueryResult,
+        hasNextPage: false,
+        isFetchingNextPage: false,
+        fetchNextPage: mockFetchNextPage,
+      };
+
+      const { getByTestId } = renderScreen();
+      const flatlist = getByTestId('chat-room-flatlist');
+
+      act(() => {
+        (flatlist.props as any).onEndReached?.();
+      });
+
+      expect(mockFetchNextPage).not.toHaveBeenCalled();
+    },
+  );
+
+  it(
+    'given isFetchingNextPage=true (duplicate fire), when FlatList onEndReached fires again, then fetchNextPage is NOT called a second time',
+    () => {
+      mockMessagesQueryResult = {
+        ...mockMessagesQueryResult,
+        hasNextPage: true,
+        isFetchingNextPage: true,
+        fetchNextPage: mockFetchNextPage,
+      };
+
+      const { getByTestId } = renderScreen();
+      const flatlist = getByTestId('chat-room-flatlist');
+
+      act(() => {
+        (flatlist.props as any).onEndReached?.();
+        (flatlist.props as any).onEndReached?.();
+      });
+
+      // Guard prevents any call while already fetching.
+      expect(mockFetchNextPage).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe('ChatRoomScreen — 17.F3.1 — conversation-start label', () => {
+  it(
+    'given !hasNextPage and messages present, when ChatRoomScreen renders, then conversation-start label is shown',
+    () => {
+      mockMessagesQueryResult = {
+        data: {
+          pages: [{
+            items: [makeSentMessage('msg-1'), makeReceivedMessage('msg-2')],
+            nextToken: null,
+          }],
+        },
+        isLoading: false,
+        isError: false,
+        fetchNextPage: mockFetchNextPage,
+        isFetchingNextPage: false,
+        hasNextPage: false,
+      };
+
+      const { getByTestId } = renderScreen();
+      expect(getByTestId('chat-room-conversation-start')).toBeTruthy();
+    },
+  );
+
+  it(
+    'given hasNextPage=true (more pages remain), when ChatRoomScreen renders, then conversation-start label is NOT shown',
+    () => {
+      mockMessagesQueryResult = {
+        data: {
+          pages: [{
+            items: [makeSentMessage('msg-1')],
+            nextToken: 'cursor-next',
+          }],
+        },
+        isLoading: false,
+        isError: false,
+        fetchNextPage: mockFetchNextPage,
+        isFetchingNextPage: false,
+        hasNextPage: true,
+      };
+
+      const { queryByTestId } = renderScreen();
+      expect(queryByTestId('chat-room-conversation-start')).toBeNull();
+    },
+  );
+
+  it(
+    'given !hasNextPage but messages list is empty, when ChatRoomScreen renders, then conversation-start label is NOT shown',
+    () => {
+      mockMessagesQueryResult = {
+        data: { pages: [{ items: [], nextToken: null }] },
+        isLoading: false,
+        isError: false,
+        fetchNextPage: mockFetchNextPage,
+        isFetchingNextPage: false,
+        hasNextPage: false,
+      };
+
+      const { queryByTestId } = renderScreen();
+      expect(queryByTestId('chat-room-conversation-start')).toBeNull();
+    },
+  );
 });
