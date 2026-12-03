@@ -40,9 +40,8 @@
  * The reset happens between the exit and enter phases of the animation, so
  * the outer scroll snap is invisible (the card is offscreen at that moment).
  *
- * **HeaderBar unread-dot (AC4 / S1):** derived from the CURRENT USER's
- * `dummyprofile.__dummy_display_only?.has_unread_notifications` — read once
- * at module scope. NOT derived from the deck card.
+ * **HeaderBar unread-dot (story 17.F2.5):** driven by real `useNotificationsQuery`
+ * data inside `HeaderBar`. The dummy-profile coupling has been removed.
  *
  * **Scroll-driven tab-bar collapse:** preserved from phase 12 — the
  * `useAnimatedScrollHandler` with 8 px delta threshold is unchanged.
@@ -83,13 +82,6 @@ import { DeckCard } from '../components/DeckCard';
 import { CollapsingActionBar } from '../components/CollapsingActionBar';
 import { SendRequestModal } from '../components/SendRequestModal';
 import { tabBarHidden } from '@/state/ui/tabBarHidden';
-
-// Current-user profile — read once at module scope for the bell-dot (AC4 / S1).
-// The dot reflects THIS user's unread state, not the deck candidate's.
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const dummyprofile = require('../../../../assets/dummyprofile.json') as {
-  __dummy_display_only?: { has_unread_notifications?: boolean };
-};
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -135,14 +127,6 @@ const PINCH_SCALE = 0.86;
 const PINCH_EASING = Easing.out(Easing.quad);
 const EXIT_EASING = Easing.inOut(Easing.cubic);
 const ENTER_EASING = Easing.inOut(Easing.cubic);
-
-/**
- * Whether the current user has unread notifications.
- * Derived from `dummyprofile.__dummy_display_only?.has_unread_notifications`.
- * Read at module scope — static per app session (matches AC4 semantics).
- */
-const CURRENT_USER_HAS_UNREAD =
-  dummyprofile.__dummy_display_only?.has_unread_notifications === true;
 
 // ── Backend → UI adapter ──────────────────────────────────────────────────────
 
@@ -471,7 +455,7 @@ export function MarriageLandingScreen(): React.ReactElement {
   if (deckQuery.isLoading && deck.length === 0) {
     return (
       <View testID="marriage-landing-screen" style={{ flex: 1 }}>
-        <HeaderBar hasUnreadNotifications={CURRENT_USER_HAS_UNREAD} />
+        <HeaderBar />
         <LoadingState message={t('common.loading')} />
       </View>
     );
@@ -480,7 +464,7 @@ export function MarriageLandingScreen(): React.ReactElement {
   if (deckQuery.isError && deck.length === 0) {
     return (
       <View testID="marriage-landing-screen" style={{ flex: 1 }}>
-        <HeaderBar hasUnreadNotifications={CURRENT_USER_HAS_UNREAD} />
+        <HeaderBar />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 }}>
           <EmptyState
             title={t('common.error')}
@@ -501,8 +485,8 @@ export function MarriageLandingScreen(): React.ReactElement {
 
   return (
     <View testID="marriage-landing-screen" style={{ flex: 1 }}>
-      {/* Sticky header — derived from current user, not deck card (AC4) */}
-      <HeaderBar hasUnreadNotifications={CURRENT_USER_HAS_UNREAD} />
+      {/* Sticky header — unread dot driven by real useNotificationsQuery (17.F2.5) */}
+      <HeaderBar />
 
       {/* Scrollable content */}
       <Animated.ScrollView

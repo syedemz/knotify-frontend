@@ -43,6 +43,32 @@ jest.mock('@/features/landing/hooks/useDeckQuery', () => {
   };
 });
 
+// ── Notifications mocks (story 17.F2.5) ──────────────────────────────────────
+// HeaderBar now calls useNotificationsQuery + useMarkAllNotificationsReadMutation.
+
+jest.mock('@/features/notifications/api', () => ({
+  useNotificationsQuery: () => ({ data: [] }),
+  useMarkAllNotificationsReadMutation: () => ({ mutate: jest.fn() }),
+  NOTIFICATIONS_QUERY_KEY: ['notifications'],
+}));
+
+jest.mock('@/features/notifications/components/NotificationsDropdown', () => ({
+  NotificationsDropdown: function ({
+    visible,
+    testID,
+  }: {
+    visible: boolean;
+    testID?: string;
+    onClose: () => void;
+    notifications: unknown[];
+  }) {
+    const Rct = require('react') as typeof import('react');
+    const RN = require('react-native') as typeof import('react-native');
+    if (!visible) return null;
+    return Rct.createElement(RN.View, { testID: testID ?? 'notifications-dropdown' });
+  },
+}));
+
 // ── Native-module mocks ───────────────────────────────────────────────────────
 
 jest.mock('react-native-safe-area-context', () => {

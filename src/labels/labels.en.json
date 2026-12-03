@@ -780,5 +780,23 @@
       "confirmBlock": "Block",
       "cancel": "Cancel"
     }
+  },
+  "notifications": {
+    "empty": "No notifications yet",
+    "friend_request": {
+      "body": "{name} sent you a connection request"
+    },
+    "friend_request_accepted": {
+      "body": "{name} accepted your connection request"
+    },
+    "chat_message": {
+      "body": "{name} sent you a message"
+    },
+    "timestamp": {
+      "justNow": "just now",
+      "minutesAgo": "{n}m ago",
+      "hoursAgo": "{n}h ago",
+      "daysAgo": "{n}d ago"
+    }
   }
 }

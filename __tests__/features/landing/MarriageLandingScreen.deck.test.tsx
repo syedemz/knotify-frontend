@@ -41,6 +41,33 @@ jest.mock('@/features/landing/hooks/useDeckQuery', () => {
   };
 });
 
+// ── Notifications mocks (story 17.F2.5) ──────────────────────────────────────
+// HeaderBar now calls useNotificationsQuery + useMarkAllNotificationsReadMutation.
+// Mock these so the screen renders without a QueryClientProvider.
+
+jest.mock('@/features/notifications/api', () => ({
+  useNotificationsQuery: () => ({ data: [] }),
+  useMarkAllNotificationsReadMutation: () => ({ mutate: jest.fn() }),
+  NOTIFICATIONS_QUERY_KEY: ['notifications'],
+}));
+
+jest.mock('@/features/notifications/components/NotificationsDropdown', () => ({
+  NotificationsDropdown: function ({
+    visible,
+    testID,
+  }: {
+    visible: boolean;
+    testID?: string;
+    onClose: () => void;
+    notifications: unknown[];
+  }) {
+    const Rct = require('react') as typeof import('react');
+    const RN = require('react-native') as typeof import('react-native');
+    if (!visible) return null;
+    return Rct.createElement(RN.View, { testID: testID ?? 'notifications-dropdown' });
+  },
+}));
+
 // ── useSendFriendRequestMutation mock (story 16.FR3) ─────────────────────────
 
 const mockSendMutate = jest.fn();

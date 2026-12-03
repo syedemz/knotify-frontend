@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-03 (story 17.F2.4 shipped: useNotificationTapListener hook + navigationRef; dispatches chat_message / friend_request / friend_request_accepted / unknown types; mounted in AppTabs; +17 new tests)
+last_updated: 2026-12-03 (story 17.F2.5 shipped: Bell icon dropdown + unread-dot wiring on landing header; new notifications API module with optimistic mark-all-read; NotificationsDropdown component; dispatchNotification() extracted as shared module-level function; HeaderBar fully self-contained via hooks; +25 new tests)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -132,7 +132,7 @@ stories:
   - id: 17.F2.5
     title: Bell icon dropdown + unread-dot wiring on landing header
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 174
     depends_on: [backend:F2.2, 17.F2.4]
     acceptance_criteria:

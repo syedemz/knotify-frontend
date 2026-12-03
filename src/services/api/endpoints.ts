@@ -20,6 +20,10 @@ import type {
 import type { DeckProfile, DeckResponse } from '@/types/api/DeckProfile';
 import type { Friend } from '@/types/api/Friend';
 import type { FriendRequest } from '@/types/api/FriendRequest';
+import type {
+  AppNotification,
+  NotificationsResponse,
+} from '@/types/api/Notification';
 
 // ── Profile ──────────────────────────────────────────────────────────────────
 
@@ -300,3 +304,47 @@ export const blocksApi = {
   unblock: (userId: string): Promise<BlockedUser> =>
     request<BlockedUser>({ method: 'DELETE', path: `/blocks/${userId}` }),
 } as const;
+
+// ── Notifications ─────────────────────────────────────────────────────────────
+
+/**
+ * Typed helpers for `/v1/notifications/*` endpoints.
+ *
+ * Both endpoints require a valid session JWT.
+ */
+export const notificationsApi = {
+  /**
+   * `GET /v1/notifications?limit=N` — fetch the most recent N notifications
+   * for the signed-in user, sorted newest-first.
+   *
+   * @param limit - Maximum number of rows to return (backend default: 10).
+   * @returns An array of {@link AppNotification} rows (may be empty).
+   */
+  list: async (limit: number): Promise<readonly AppNotification[]> => {
+    const resp = await request<NotificationsResponse | readonly AppNotification[]>({
+      method: 'GET',
+      path: '/v1/notifications',
+      query: { limit },
+    });
+    if (Array.isArray(resp)) return resp;
+    // resp is NotificationsResponse when not an array
+    const envelope = resp as NotificationsResponse;
+    return envelope.notifications ?? [];
+  },
+
+  /**
+   * `POST /v1/notifications/mark-all-read` — mark every unread notification
+   * as read for the signed-in user.
+   *
+   * Returns `void` — the client performs an optimistic cache update rather
+   * than relying on the response body.
+   */
+  markAllRead: (): Promise<void> =>
+    request<void>({
+      method: 'POST',
+      path: '/v1/notifications/mark-all-read',
+    }),
+} as const;
+
+// Re-export the Notification type for convenience.
+export type { AppNotification } from '@/types/api/Notification';

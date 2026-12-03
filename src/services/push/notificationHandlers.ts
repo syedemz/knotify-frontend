@@ -8,6 +8,10 @@
  * - `Notifications.addNotificationReceivedListener` — fires when a push
  *   arrives while the app is in the foreground.
  *
+ * Both listeners call the shared `dispatchNotification()` module-level
+ * function, which is **also** exported for use by `NotificationsDropdown` so
+ * that the routing logic lives in exactly one place.
+ *
  * Both listeners dispatch navigation + cache invalidation based on the
  * `notification.request.content.data.type` field:
  *
@@ -35,6 +39,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import * as Notifications from 'expo-notifications';
 import type { NavigationContainerRefWithCurrent } from '@react-navigation/native';
+import type { QueryClient } from '@tanstack/react-query';
 
 import { useAuth } from '@/state/auth/AuthProvider';
 import { useQueryClient } from '@tanstack/react-query';
@@ -51,7 +56,7 @@ import type { RootParamList } from '@/navigation/types';
  * All fields beyond `type` are optional because the backend may send a subset
  * depending on the notification category.
  */
-interface NotificationData {
+export interface NotificationData {
   /** Discriminant field — determines the navigation target. */
   readonly type: string;
   /**
@@ -67,6 +72,31 @@ interface NotificationData {
    * (the acceptor) when `room_id` is absent.
    */
   readonly user_id?: string;
+}
+
+/**
+ * Dependencies required by `dispatchNotification`.
+ *
+ * Both `useNotificationTapListener` and `NotificationsDropdown`'s item-tap
+ * handler pass these in, ensuring the routing logic lives in one place.
+ */
+export interface DispatchDependencies {
+  /**
+   * The global navigation container ref used to perform cross-stack navigation
+   * from outside the React component tree.
+   */
+  navigation: NavigationContainerRefWithCurrent<RootParamList>;
+  /** TanStack React Query client for cache invalidation. */
+  queryClient: QueryClient;
+  /**
+   * Async function that resolves or creates a chat room for a given
+   * `otherUserId`. Used when a `friend_request_accepted` payload omits
+   * `room_id`.
+   *
+   * @param args - `{ otherUserId: string }`.
+   * @returns A promise resolving to `{ roomId: string }`.
+   */
+  createRoom: (args: { otherUserId: string }) => Promise<{ roomId: string }>;
 }
 
 // ── Navigation helpers ────────────────────────────────────────────────────────
@@ -108,6 +138,96 @@ function navigateToOtherProfile(ref: AppNavigationRef, userId: string): void {
     screen: 'OtherProfileScreen',
     params: { userId, source: 'request' },
   });
+}
+
+// ── Shared dispatch function ──────────────────────────────────────────────────
+
+/**
+ * Dispatches navigation + cache invalidation for a single notification
+ * payload.
+ *
+ * This is the **single source of truth** for notification routing. Both
+ * `useNotificationTapListener` and `NotificationsDropdown`'s item-tap handler
+ * delegate to this function so the type→destination mapping is never
+ * duplicated.
+ *
+ * The function is `async` because `friend_request_accepted` without a
+ * `room_id` requires an async room-resolution call.
+ *
+ * @param data - Notification payload (from push data or REST notification row).
+ * @param deps - Navigation ref, query client, and room-resolver.
+ * @returns A promise that resolves when navigation has been dispatched (or
+ *   the notification has been safely ignored for unknown types).
+ */
+export async function dispatchNotification(
+  data: NotificationData,
+  deps: DispatchDependencies,
+): Promise<void> {
+  const { navigation, queryClient, createRoom } = deps;
+  const { type } = data;
+
+  if (type === 'chat_message') {
+    const roomId = data.room_id;
+    if (typeof roomId !== 'string' || roomId === '') {
+      console.warn(
+        '[dispatchNotification] chat_message notification missing room_id',
+        data,
+      );
+      return;
+    }
+    void queryClient.invalidateQueries({ queryKey: messagesQueryKey(roomId) });
+    void queryClient.invalidateQueries({ queryKey: ROOMS_QUERY_KEY });
+    navigateToChatRoom(navigation, roomId);
+    return;
+  }
+
+  if (type === 'friend_request') {
+    const userId = data.user_id;
+    if (typeof userId !== 'string' || userId === '') {
+      console.warn(
+        '[dispatchNotification] friend_request notification missing user_id',
+        data,
+      );
+      return;
+    }
+    void queryClient.invalidateQueries({ queryKey: INCOMING_REQUESTS_QUERY_KEY });
+    navigateToOtherProfile(navigation, userId);
+    return;
+  }
+
+  if (type === 'friend_request_accepted') {
+    const payloadRoomId = data.room_id;
+    if (typeof payloadRoomId === 'string' && payloadRoomId !== '') {
+      navigateToChatRoom(navigation, payloadRoomId);
+      return;
+    }
+
+    const userId = data.user_id;
+    if (typeof userId !== 'string' || userId === '') {
+      console.warn(
+        '[dispatchNotification] friend_request_accepted notification missing both room_id and user_id',
+        data,
+      );
+      return;
+    }
+
+    try {
+      const room = await createRoom({ otherUserId: userId });
+      navigateToChatRoom(navigation, room.roomId);
+    } catch (err) {
+      console.warn(
+        '[dispatchNotification] friend_request_accepted room resolution failed',
+        err,
+      );
+    }
+    return;
+  }
+
+  // Unknown type — log and ignore.
+  console.warn(
+    '[dispatchNotification] unknown notification type, ignoring',
+    type,
+  );
 }
 
 // ── Hook ─────────────────────────────────────────────────────────────────────
@@ -155,8 +275,9 @@ export function useNotificationTapListener(): void {
   // ── Dispatch helper ───────────────────────────────────────────────────────
 
   /**
-   * Dispatches navigation + cache invalidation for a single notification data
-   * payload. Called by both the tap listener and the foreground listener.
+   * Wraps `dispatchNotification` with the hook's auth guard and concurrent-
+   * resolution guard. Called by both the tap listener and the foreground
+   * listener.
    *
    * @param data - The `notification.request.content.data` field.
    */
@@ -164,78 +285,32 @@ export function useNotificationTapListener(): void {
     async (data: NotificationData): Promise<void> => {
       if (statusRef.current !== 'authenticated') return;
 
-      const { type } = data;
-
-      if (type === 'chat_message') {
-        const roomId = data.room_id;
-        if (typeof roomId !== 'string' || roomId === '') {
-          console.warn(
-            '[useNotificationTapListener] chat_message notification missing room_id',
-            data,
-          );
-          return;
-        }
-        // Invalidate before navigating so the screen loads fresh data.
-        void queryClient.invalidateQueries({ queryKey: messagesQueryKey(roomId) });
-        void queryClient.invalidateQueries({ queryKey: ROOMS_QUERY_KEY });
-        navigateToChatRoom(navigationRef, roomId);
-        return;
-      }
-
-      if (type === 'friend_request') {
-        const userId = data.user_id;
-        if (typeof userId !== 'string' || userId === '') {
-          console.warn(
-            '[useNotificationTapListener] friend_request notification missing user_id',
-            data,
-          );
-          return;
-        }
-        void queryClient.invalidateQueries({ queryKey: INCOMING_REQUESTS_QUERY_KEY });
-        navigateToOtherProfile(navigationRef, userId);
-        return;
-      }
-
-      if (type === 'friend_request_accepted') {
-        // Prefer a pre-computed room_id from the payload to avoid a round-trip.
-        const payloadRoomId = data.room_id;
-        if (typeof payloadRoomId === 'string' && payloadRoomId !== '') {
-          navigateToChatRoom(navigationRef, payloadRoomId);
-          return;
-        }
-
-        // Fallback: resolve via createOrGetRoom. Guard against concurrent calls.
-        const userId = data.user_id;
-        if (typeof userId !== 'string' || userId === '') {
-          console.warn(
-            '[useNotificationTapListener] friend_request_accepted notification missing both room_id and user_id',
-            data,
-          );
-          return;
-        }
-
+      // For `friend_request_accepted` without `room_id` we guard against
+      // concurrent calls here before delegating to dispatchNotification so
+      // the guard ref is still respected.
+      if (
+        data.type === 'friend_request_accepted' &&
+        (typeof data.room_id !== 'string' || data.room_id === '')
+      ) {
         if (isResolvingRoomRef.current) return;
         isResolvingRoomRef.current = true;
-
         try {
-          const room = await mutateAsyncRef.current({ otherUserId: userId });
-          navigateToChatRoom(navigationRef, room.roomId);
-        } catch (err) {
-          console.warn(
-            '[useNotificationTapListener] friend_request_accepted room resolution failed',
-            err,
-          );
+          await dispatchNotification(data, {
+            navigation: navigationRef,
+            queryClient,
+            createRoom: mutateAsyncRef.current,
+          });
         } finally {
           isResolvingRoomRef.current = false;
         }
         return;
       }
 
-      // Unknown type — log and ignore.
-      console.warn(
-        '[useNotificationTapListener] unknown notification type, ignoring',
-        type,
-      );
+      await dispatchNotification(data, {
+        navigation: navigationRef,
+        queryClient,
+        createRoom: mutateAsyncRef.current,
+      });
     },
     [queryClient],
   );
