@@ -507,8 +507,10 @@ export function MarriageLandingScreen(): React.ReactElement {
             />
           ) : (
             /* Active deck card — index is in bounds because !isExhausted */
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-            <DeckCard deck={deck[currentDeckIndex]!} />
+            <DeckCard
+              deck={deck[currentDeckIndex]!}
+              onBlockSuccess={() => { animateDeckTransition(1); }}
+            />
           )}
         </Animated.View>
       </Animated.ScrollView>
@@ -539,8 +541,7 @@ export function MarriageLandingScreen(): React.ReactElement {
         visible={requestModalVisible}
         targetName={
           !isExhausted
-            ? // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-              `${deck[currentDeckIndex]!.first_name ?? ''} ${deck[currentDeckIndex]!.last_name ?? ''}`.trim()
+            ? `${deck[currentDeckIndex]!.first_name ?? ''} ${deck[currentDeckIndex]!.last_name ?? ''}`.trim()
             : ''
         }
         onCancel={handleRequestCancel}

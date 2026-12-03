@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-03 (story 17.F4.4 shipped: BlockActionButton row in ContactActionsSection for source=friend|request; Ban icon, two-step Alert confirm, useBlockUserMutation + goBack; source prop threaded through ProfileScrollView; phone/share hidden for request source; +10 OtherProfileScreen tests, +8 ContactActionsSection tests)
+last_updated: 2026-12-03 (story 17.F4.5 shipped: Ban icon ghost button added to DeckCard hero area (bottom-left, 36px circle, zIndex 20); two-step Alert confirm mirrors 17.F4.4 pattern; onBlockSuccess callback prop threads animateDeckTransition(1) from MarriageLandingScreen; useBlockUserMutation in DeckBlockButton sub-component; +6 new DeckCard block-button tests, 3 MarriageLandingScreen test files patched with blocks/api mock; pre-existing stale eslint-disable comments removed from MarriageLandingScreen.tsx)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -199,7 +199,7 @@ stories:
   - id: 17.F4.5
     title: Block button on deck swipe card
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 178
     depends_on: [backend:F4.1]
     acceptance_criteria:

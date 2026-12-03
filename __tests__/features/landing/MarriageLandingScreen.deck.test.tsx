@@ -86,6 +86,23 @@ jest.mock('@/features/friendRequests/api', () => ({
   INCOMING_REQUESTS_QUERY_KEY: ['friend-requests', 'incoming'] as const,
 }));
 
+// ── useBlockUserMutation mock (story 17.F4.5) ─────────────────────────────────
+// DeckCard now mounts useBlockUserMutation. Mock it so the screen renders
+// without a QueryClientProvider in this test file.
+
+jest.mock('@/features/blocks/api', () => ({
+  useBlockUserMutation: () => ({
+    mutate: jest.fn(),
+    isPending: false,
+  }),
+  useUnblockUserMutation: () => ({
+    mutate: jest.fn(),
+    isPending: false,
+  }),
+  useBlockedUsersQuery: () => ({ data: [], isLoading: false, isError: false }),
+  BLOCKED_USERS_QUERY_KEY: ['blocked-users'] as const,
+}));
+
 // Preflight guard — returns `canSend: true` by default. Deck tests that
 // want to exercise the guard override this via the exported mock ref.
 const mockPreflightDeck = jest.fn(() => ({ canSend: true }));

@@ -72,6 +72,22 @@ jest.mock('@/features/friendRequests/api', () => ({
   INCOMING_REQUESTS_QUERY_KEY: ['friend-requests', 'incoming'] as const,
 }));
 
+// ── useBlockUserMutation mock (story 17.F4.5) ─────────────────────────────────
+// DeckCard now mounts useBlockUserMutation. Mock it so the screen renders
+// without a QueryClientProvider in this test file.
+jest.mock('@/features/blocks/api', () => ({
+  useBlockUserMutation: () => ({
+    mutate: jest.fn(),
+    isPending: false,
+  }),
+  useUnblockUserMutation: () => ({
+    mutate: jest.fn(),
+    isPending: false,
+  }),
+  useBlockedUsersQuery: () => ({ data: [], isLoading: false, isError: false }),
+  BLOCKED_USERS_QUERY_KEY: ['blocked-users'] as const,
+}));
+
 // Preflight guard + QueryClient stub for focus-driven refetch. Default:
 // preflight always allows; invalidations are tracked but ignored.
 jest.mock('@/features/friendRequests/useFriendRequestPreflight', () => ({
