@@ -53,6 +53,7 @@ import { tabBarHidden } from '@/state/ui/tabBarHidden';
 import { resolvePhotoOrGenderPlaceholder } from '@/assets/dummyPhotoRegistry';
 import { useOwnProfile } from '@/state/ownProfile/OwnProfileProvider';
 import { FriendRequestSubscriptionListener } from '@/features/friendRequests/FriendRequestSubscriptionListener';
+import { useNotificationTapListener } from '@/services/push/notificationHandlers';
 import type { AppTabsParamList } from './types';
 
 // ---------------------------------------------------------------------------
@@ -224,6 +225,11 @@ export function AppTabs(): React.JSX.Element {
     profile?.photo_url ?? undefined,
     profile?.sex ?? undefined,
   );
+
+  // Mount the push-notification tap + foreground-delivery handler.
+  // Called unconditionally per Rules of Hooks; the hook guards internally
+  // against unauthenticated state via a stable ref check.
+  useNotificationTapListener();
 
   return (
     <>

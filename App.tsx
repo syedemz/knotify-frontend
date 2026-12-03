@@ -18,6 +18,7 @@ import { OnboardingCompletionProvider } from "@/state/onboardingCompletion/Onboa
 import { BookmarksProvider } from "@/state/bookmarks/BookmarksProvider";
 import { RootNavigator } from "@/navigation/RootNavigator";
 import { linking } from "@/navigation/linking";
+import { navigationRef } from "@/navigation/navigationRef";
 
 // Mock-mode dispatch (EXPO_PUBLIC_API_MODE=mock) is handled inside
 // httpClient.request() — it forwards to src/services/api/mocks/mockRequest.ts
@@ -151,7 +152,7 @@ export default function App() {
                 <OnboardingCompletionProvider>
                   {/* TODO(mock-only): remove BookmarksProvider when real bookmark backend ships */}
                   <BookmarksProvider>
-                    <NavigationContainer linking={linking}>
+                    <NavigationContainer ref={navigationRef} linking={linking}>
                       <RootNavigator />
                     </NavigationContainer>
                   </BookmarksProvider>

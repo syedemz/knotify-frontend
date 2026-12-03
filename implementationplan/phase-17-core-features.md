@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-03 (story 17.F2.3 shipped: push-token registration on first authenticated boot; platform field added to POST body; OS notification handler + Android channel in App.tsx; mock-auth guard in expoPush.ts; +27 new tests)
+last_updated: 2026-12-03 (story 17.F2.4 shipped: useNotificationTapListener hook + navigationRef; dispatches chat_message / friend_request / friend_request_accepted / unknown types; mounted in AppTabs; +17 new tests)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -115,7 +115,7 @@ stories:
   - id: 17.F2.4
     title: Deep-link tap handler + foreground-event handler for incoming notifications
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 173
     depends_on: [17.F2.3]
     acceptance_criteria:

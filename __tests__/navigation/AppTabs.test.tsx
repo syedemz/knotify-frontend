@@ -193,6 +193,13 @@ jest.mock("@/features/friendRequests/FriendRequestSubscriptionListener", () => {
   };
 });
 
+// useNotificationTapListener (story 17.F2.4) is called inside AppTabs.
+// Mock it so AppTabs tests do not pull in expo-notifications / AuthProvider /
+// QueryClient / chat api dependency chain.
+jest.mock("@/services/push/notificationHandlers", () => ({
+  useNotificationTapListener: jest.fn(),
+}));
+
 /* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
 
 // ── Imports under test ────────────────────────────────────────────────────────
