@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-03 (story 17.F3.1 shipped: asymmetric 20/30 message pagination + onEndReached guard + conversation-start label; +12 new tests)
+last_updated: 2026-12-03 (story 17.F7.2 shipped: EditModal shell + SectionPencil icons on MyProfileScreen edit tab; stub dispatch map for 10 editable sections; expo-blur ~56.0.4 added; +24 new tests)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -358,7 +358,7 @@ stories:
   - id: 17.F7.2
     title: EditModal shell + SectionPencil icons on MyProfileScreen
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 187
     depends_on: []
     acceptance_criteria:

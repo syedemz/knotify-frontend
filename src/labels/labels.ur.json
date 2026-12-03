@@ -592,6 +592,42 @@
       "loadFailed": "ہم آپ کی پروفائل لوڈ نہیں کر سکے۔ براہ کرم دوبارہ کوشش کریں۔"
     }
   },
+  "profileEdit": {
+    "cancel": "منسوخ کریں",
+    "save": "محفوظ کریں",
+    "editSection": "سیکشن میں ترمیم کریں",
+    "aboutMe": {
+      "title": "میرے بارے میں"
+    },
+    "marriageIntentions": {
+      "title": "شادی کے ارادے"
+    },
+    "futurePlans": {
+      "title": "مستقبل کے منصوبے"
+    },
+    "personality": {
+      "title": "شخصیت"
+    },
+    "professionalCareer": {
+      "title": "پیشہ ورانہ کیریئر"
+    },
+    "address": {
+      "title": "پتہ"
+    },
+    "parents": {
+      "title": "والدین"
+    },
+    "education": {
+      "title": "تعلیم"
+    },
+    "faith": {
+      "title": "عقیدہ"
+    },
+    "siblings": {
+      "title": "بہن بھائی"
+    },
+    "placeholder": "ترمیم کا انٹرفیس بعد کی کہانی میں آئے گا"
+  },
   "otherProfile": {
     "back": "واپس جائیں",
     "acceptedToast": "دوست شامل کیا گیا",

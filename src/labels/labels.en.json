@@ -592,6 +592,42 @@
       "loadFailed": "We couldn't load your profile. Please try again."
     }
   },
+  "profileEdit": {
+    "cancel": "Cancel",
+    "save": "Save",
+    "editSection": "Edit section",
+    "aboutMe": {
+      "title": "About me"
+    },
+    "marriageIntentions": {
+      "title": "Marriage intentions"
+    },
+    "futurePlans": {
+      "title": "Future plans"
+    },
+    "personality": {
+      "title": "Personality"
+    },
+    "professionalCareer": {
+      "title": "Professional career"
+    },
+    "address": {
+      "title": "Address"
+    },
+    "parents": {
+      "title": "Parents"
+    },
+    "education": {
+      "title": "Education"
+    },
+    "faith": {
+      "title": "Faith"
+    },
+    "siblings": {
+      "title": "Siblings"
+    },
+    "placeholder": "Edit UI coming in a later story"
+  },
   "otherProfile": {
     "back": "Go back",
     "acceptedToast": "Friend added",

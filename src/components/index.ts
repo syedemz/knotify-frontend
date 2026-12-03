@@ -155,3 +155,10 @@ export type { CountryPickerProps } from "./CountryPicker";
 // Catalog — pill pick-one group (story 8.1)
 export { PillPickOneGroup } from "./PillPickOneGroup";
 export type { PillPickOneGroupProps } from "./PillPickOneGroup";
+
+// Catalog — profile edit shell + pencil trigger (story 17.F7.2)
+export { EditModal } from "./catalog/EditModal";
+export type { EditModalProps } from "./catalog/EditModal";
+
+export { SectionPencil } from "./catalog/SectionPencil";
+export type { SectionPencilProps } from "./catalog/SectionPencil";

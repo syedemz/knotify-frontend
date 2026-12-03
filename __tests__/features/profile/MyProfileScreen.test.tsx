@@ -1,8 +1,10 @@
 /**
- * Screen-wiring tests for MyProfileScreen (story 12.5 + story 16.FR3).
+ * Screen-wiring tests for MyProfileScreen (story 12.5, 16.FR3, 17.F7.2).
  *
- * Story 16.FR3: FriendshipProvider removed from MyProfileScreen.
- * Edit tab now shows "Coming soon" EmptyState (DevTriggersPanel deleted).
+ * Story 17.F7.2: Edit tab now shows each editable section with a SectionPencil
+ * in the top-right corner. Tapping a pencil opens a stub EditModal for that
+ * section. Non-editable sections (HeroBlock, VerifiedProfileSection,
+ * PhotoBlockSection) have no pencil.
  *
  * (a) Preview tab (default) renders HeroBlock (self variant), AboutMe,
  *     MarriageIntentions, Faith, FuturePlans, Personality, Education,
@@ -10,10 +12,11 @@
  *     SiblingsSection NOT rendered (dummyprofile.siblings is empty);
  *     PhotoBlockSection NOT rendered (dummyprofile.photos.length === 1);
  *     ContactActionsSection NOT rendered (viewer === 'self').
- * (b) Edit tab renders EmptyState "Coming soon" (DevTriggersPanel removed in 16.FR3).
+ * (b) Edit tab renders SectionPencil icons on editable sections only.
  * (c) top-right icon-only Share triggers Share.share.
  * (d) bottom row-link Share triggers Share.share.
  * (e) tapping the close X calls navigation.goBack.
+ * (f) tapping a pencil opens the right modal.
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
@@ -191,31 +194,106 @@ describe('(a) Preview tab renders expected sections', () => {
   });
 });
 
-// ── (b) Edit tab renders "Coming soon" EmptyState (story 16.FR3) ─────────────
+// ── (b) Edit tab — pencil icons on editable sections (story 17.F7.2) ─────────
 //
-// DevTriggersPanel was removed in story 16.FR3. The Edit tab now shows a
-// "Coming soon" EmptyState with testID="my-profile-edit-empty-state".
+// The Edit tab now renders profile sections with SectionPencil icons.
+// HeroBlock, VerifiedProfileSection, and PhotoBlockSection do NOT get pencils.
 
-describe('(b) Edit tab renders "Coming soon" EmptyState (16.FR3)', () => {
-  it('tapping the Edit tab shows the EmptyState', () => {
-    renderScreen('preview');
-    fireEvent.press(screen.getByTestId('my-profile-tab-edit'));
-    expect(screen.getByTestId('my-profile-edit-empty-state')).toBeTruthy();
+describe('(b) Edit tab renders SectionPencil icons on editable sections only', () => {
+  beforeEach(() => {
+    renderScreen('edit');
   });
 
-  it('rendering with initialTab="edit" directly shows the EmptyState', () => {
-    renderScreen('edit');
-    expect(screen.getByTestId('my-profile-edit-empty-state')).toBeTruthy();
+  it('renders the edit scroll container', () => {
+    expect(screen.getByTestId('my-profile-edit-scroll')).toBeTruthy();
   });
 
-  it('Edit tab shows "Coming soon" text', () => {
-    renderScreen('edit');
-    expect(screen.getByText('Coming soon')).toBeTruthy();
+  it('pencil-about-me is present', () => {
+    expect(screen.getByTestId('pencil-about-me')).toBeTruthy();
   });
 
-  it('Edit tab does NOT render DevTriggersPanel (removed in 16.FR3)', () => {
+  it('pencil-marriage-intentions is present', () => {
+    expect(screen.getByTestId('pencil-marriage-intentions')).toBeTruthy();
+  });
+
+  it('pencil-faith is present', () => {
+    expect(screen.getByTestId('pencil-faith')).toBeTruthy();
+  });
+
+  it('pencil-future-plans is present', () => {
+    expect(screen.getByTestId('pencil-future-plans')).toBeTruthy();
+  });
+
+  it('pencil-personality is present', () => {
+    expect(screen.getByTestId('pencil-personality')).toBeTruthy();
+  });
+
+  it('pencil-education is present', () => {
+    expect(screen.getByTestId('pencil-education')).toBeTruthy();
+  });
+
+  it('pencil-professional-career is present', () => {
+    expect(screen.getByTestId('pencil-professional-career')).toBeTruthy();
+  });
+
+  it('pencil-parents is present', () => {
+    expect(screen.getByTestId('pencil-parents')).toBeTruthy();
+  });
+
+  it('pencil-address is present', () => {
+    expect(screen.getByTestId('pencil-address')).toBeTruthy();
+  });
+
+  // SiblingsSection returns null for dummyprofile (siblings empty) so its pencil
+  // wrapper still exists in the tree but the section itself is hidden.
+  it('pencil-siblings wrapper is present', () => {
+    expect(screen.getByTestId('pencil-siblings')).toBeTruthy();
+  });
+
+  it('no pencil is rendered for HeroBlock (non-editable)', () => {
+    expect(screen.queryByTestId('pencil-hero-block')).toBeNull();
+  });
+
+  it('no pencil is rendered for VerifiedProfileSection (non-editable)', () => {
+    expect(screen.queryByTestId('pencil-verified-profile')).toBeNull();
+  });
+
+  it('no pencil is rendered for PhotoBlockSection (non-editable, gallery deferred)', () => {
+    expect(screen.queryByTestId('pencil-photo-block')).toBeNull();
+  });
+
+  it('does NOT render the old "Coming soon" EmptyState', () => {
+    expect(screen.queryByTestId('my-profile-edit-empty-state')).toBeNull();
+  });
+});
+
+// ── (f) Pencil tap opens the correct modal ─────────────────────────────────────
+
+describe('(f) pencil tap opens the correct stub modal', () => {
+  it('tapping pencil-about-me renders the edit-modal-sheet', () => {
     renderScreen('edit');
-    expect(screen.queryByTestId('dev-triggers-panel')).toBeNull();
+    fireEvent.press(screen.getByTestId('pencil-about-me'));
+    expect(screen.getByTestId('edit-modal-sheet')).toBeTruthy();
+  });
+
+  it('tapping pencil-faith renders the edit-modal-sheet', () => {
+    renderScreen('edit');
+    fireEvent.press(screen.getByTestId('pencil-faith'));
+    expect(screen.getByTestId('edit-modal-sheet')).toBeTruthy();
+  });
+
+  it('tapping pencil-education renders the edit-modal-sheet', () => {
+    renderScreen('edit');
+    fireEvent.press(screen.getByTestId('pencil-education'));
+    expect(screen.getByTestId('edit-modal-sheet')).toBeTruthy();
+  });
+
+  it('tapping pencil-about-me and then Cancel closes the modal', () => {
+    renderScreen('edit');
+    fireEvent.press(screen.getByTestId('pencil-about-me'));
+    expect(screen.getByTestId('edit-modal-sheet')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('edit-modal-cancel'));
+    expect(screen.queryByTestId('edit-modal-sheet')).toBeNull();
   });
 });
 

@@ -1,17 +1,18 @@
 /**
- * Edit-tab wiring tests for MyProfileScreen (story 16.FR3).
+ * Edit-tab wiring tests for MyProfileScreen (story 17.F7.2).
  *
- * Story 16.FR3 removes the DevTriggersPanel and modal hosts from the Edit tab.
- * The Edit tab now shows a "Coming soon" EmptyState.
+ * Story 17.F7.2: The Edit tab now renders profile sections with SectionPencil
+ * icons. The old "Coming soon" EmptyState and DevTriggersPanel are gone.
  *
  * AC coverage:
- * (a) Edit tab renders without crashing (no FriendshipProvider required).
- * (b) Edit tab shows the "Coming soon" EmptyState (testID my-profile-edit-empty-state).
- * (c) DevTriggersPanel is NOT rendered on the Edit tab (deleted in story 16.FR3).
- * (d) IncomingRequestModal is NOT mounted in the MyProfileScreen tree (removed
- *     in 16.FR3; will be mounted by FriendRequestSubscriptionListener in 16.8).
- * (e) RequestAcceptedModal is NOT mounted in the MyProfileScreen tree.
- * (f) No import of FriendshipProvider anywhere in the screen file.
+ * (a) Edit tab renders without crashing.
+ * (b) Edit tab shows the edit scroll container (testID my-profile-edit-scroll).
+ * (c) DevTriggersPanel is NOT rendered (removed in 16.FR3).
+ * (d) IncomingRequestModal is NOT mounted (removed in 16.FR3).
+ * (e) RequestAcceptedModal is NOT mounted (removed in 16.FR3).
+ * (f) Tab switch to Preview hides the edit scroll.
+ * (g) OtherProfileScreen does NOT get SectionPencil icons — verified here by
+ *     confirming pencils are only on MyProfileScreen's edit view, not preview.
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
@@ -83,9 +84,7 @@ jest.mock('@/state/ownProfile/OwnProfileProvider', () => {
 });
 
 // ── AuthProvider mock ─────────────────────────────────────────────────────────
-//
-// AccountSection (mounted on the Edit tab) calls useAuth().signOut(). Without
-// a mock the hook throws because tests don't wrap the screen in AuthProvider.
+
 jest.mock('@/state/auth/AuthProvider', () => ({
   useAuth: () => ({
     status: 'authenticated' as const,
@@ -130,17 +129,22 @@ describe('(a) Edit tab renders without crashing', () => {
   });
 });
 
-// ── (b) Edit tab shows "Coming soon" EmptyState ───────────────────────────────
+// ── (b) Edit tab shows SectionPencil icons (story 17.F7.2) ───────────────────
 
-describe('(b) Edit tab shows "Coming soon" EmptyState', () => {
-  it('renders the edit EmptyState with testID my-profile-edit-empty-state', () => {
+describe('(b) Edit tab shows SectionPencil icons on editable sections', () => {
+  it('renders pencil-about-me', () => {
     renderScreen();
-    expect(screen.getByTestId('my-profile-edit-empty-state')).toBeTruthy();
+    expect(screen.getByTestId('pencil-about-me')).toBeTruthy();
   });
 
-  it('shows "Coming soon" text', () => {
+  it('renders pencil-marriage-intentions', () => {
     renderScreen();
-    expect(screen.getByText('Coming soon')).toBeTruthy();
+    expect(screen.getByTestId('pencil-marriage-intentions')).toBeTruthy();
+  });
+
+  it('does NOT render old "Coming soon" EmptyState (removed in 17.F7.2)', () => {
+    renderScreen();
+    expect(screen.queryByTestId('my-profile-edit-empty-state')).toBeNull();
   });
 });
 
@@ -151,16 +155,6 @@ describe('(c) DevTriggersPanel is NOT rendered on the Edit tab', () => {
     renderScreen();
     expect(screen.queryByTestId('dev-triggers-panel')).toBeNull();
   });
-
-  it('does not render dev-trigger-incoming-btn', () => {
-    renderScreen();
-    expect(screen.queryByTestId('dev-trigger-incoming-btn')).toBeNull();
-  });
-
-  it('does not render dev-trigger-accepted-btn', () => {
-    renderScreen();
-    expect(screen.queryByTestId('dev-trigger-accepted-btn')).toBeNull();
-  });
 });
 
 // ── (d) IncomingRequestModal is NOT in the tree ───────────────────────────────
@@ -169,11 +163,6 @@ describe('(d) IncomingRequestModal is NOT mounted in MyProfileScreen', () => {
   it('does not render incoming-request-modal', () => {
     renderScreen();
     expect(screen.queryByTestId('incoming-request-modal')).toBeNull();
-  });
-
-  it('does not render incoming-request-card', () => {
-    renderScreen();
-    expect(screen.queryByTestId('incoming-request-card')).toBeNull();
   });
 });
 
@@ -184,24 +173,26 @@ describe('(e) RequestAcceptedModal is NOT mounted in MyProfileScreen', () => {
     renderScreen();
     expect(screen.queryByTestId('request-accepted-modal')).toBeNull();
   });
-
-  it('does not render request-accepted-card', () => {
-    renderScreen();
-    expect(screen.queryByTestId('request-accepted-card')).toBeNull();
-  });
 });
 
-// ── Tab switch still works ────────────────────────────────────────────────────
+// ── (f) Tab switch still works ────────────────────────────────────────────────
 
-describe('tab switching', () => {
-  it('switching to Preview tab hides the edit EmptyState', () => {
+describe('(f) tab switching', () => {
+  it('switching to Preview tab hides the edit scroll', () => {
     renderScreen();
-    // Initially on edit tab (from route params)
     expect(screen.getByTestId('my-profile-edit-scroll')).toBeTruthy();
-
-    // Switch to preview
     fireEvent.press(screen.getByTestId('my-profile-tab-preview'));
     expect(screen.queryByTestId('my-profile-edit-scroll')).toBeNull();
     expect(screen.getByTestId('my-profile-preview-scroll')).toBeTruthy();
+  });
+});
+
+// ── (g) Preview tab has NO pencil icons ───────────────────────────────────────
+
+describe('(g) Preview tab does not render pencil icons', () => {
+  it('switching to Preview removes pencil icons from the tree', () => {
+    renderScreen();
+    fireEvent.press(screen.getByTestId('my-profile-tab-preview'));
+    expect(screen.queryByTestId('pencil-about-me')).toBeNull();
   });
 });

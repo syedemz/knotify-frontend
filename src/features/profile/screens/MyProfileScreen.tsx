@@ -2,11 +2,15 @@
  * MyProfileScreen — own-profile preview and edit shell.
  *
  * Renders the logged-in user's own profile in two segments:
- * - **Preview tab**: `<ProfileScrollView profile={dummyprofile} viewer="self" />`
+ * - **Preview tab**: `<ProfileScrollView profile={profile} viewer="self" />`
  *   with `<ShareProfileButton variant="row-link" />` appended at the bottom.
- * - **Edit tab**: "Coming soon" `EmptyState` (dev-trigger buttons removed in
- *   story 16.FR3; subscription-driven modal triggers move to
- *   `FriendRequestSubscriptionListener` in story 16.8).
+ * - **Edit tab** (story 17.F7.2): Each editable section is rendered with a
+ *   `SectionPencil` in the top-right corner. Tapping a pencil sets `openModal`
+ *   to the section's `EditModalKey`; a dispatch map renders the corresponding
+ *   stub `<EditModal>`. Full modal content ships in stories 17.F7.3–17.F7.5.
+ *
+ * Non-editable sections (HeroBlock, VerifiedProfileSection, PhotoBlockSection)
+ * render without pencil icons per scope decision documented in the phase PRD.
  *
  * The header shows: close X (goBack) left, full name + verified tick centre,
  * share icon-only right. The in-screen tab bar is a lightweight two-segment
@@ -18,7 +22,7 @@
  */
 
 import React, { useCallback, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, CheckCircle } from 'lucide-react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -36,6 +40,8 @@ import {
   Button,
   LoadingState,
   EmptyState,
+  SectionPencil,
+  EditModal,
 } from '@/components';
 import { t } from '@/labels';
 import { ProfileScrollView } from '@/features/profile-sections';
@@ -47,23 +53,28 @@ import { ShareProfileButton } from '../components/ShareProfileButton';
 import { AppearanceSection } from '../components/AppearanceSection';
 import { AccountSection } from '../components/AccountSection';
 
+import { AboutMeSection } from '../../profile-sections/sections/AboutMeSection';
+import { MarriageIntentionsSection } from '../../profile-sections/sections/MarriageIntentionsSection';
+import { FaithSection } from '../../profile-sections/sections/FaithSection';
+import { FuturePlansSection } from '../../profile-sections/sections/FuturePlansSection';
+import { PersonalitySection } from '../../profile-sections/sections/PersonalitySection';
+import { EducationSection } from '../../profile-sections/sections/EducationSection';
+import { ProfessionalCareerSection } from '../../profile-sections/sections/ProfessionalCareerSection';
+import { ParentsSection } from '../../profile-sections/sections/ParentsSection';
+import { AddressSection } from '../../profile-sections/sections/AddressSection';
+import { SiblingsSection } from '../../profile-sections/sections/SiblingsSection';
+import { HeroBlock } from '../../profile-sections/sections/HeroBlock';
+import { VerifiedProfileSection } from '../../profile-sections/sections/VerifiedProfileSection';
+import { PhotoBlockSection } from '../../profile-sections/sections/PhotoBlockSection';
+
 // ── Navigation ────────────────────────────────────────────────────────────────
 
-/**
- * Minimal param list covering routes this screen participates in.
- * The full `MenuStackParamList` is declared in story 12.6.
- */
 type MenuLocalParamList = {
   MenuHomeScreen: undefined;
   MyProfileScreen: { initialTab?: 'preview' | 'edit' } | undefined;
 };
 
 type MyProfileRoute = RouteProp<MenuLocalParamList, 'MyProfileScreen'>;
-
-/**
- * Cross-tab navigation type that covers both the Menu stack (goBack, close)
- * and the top-level tab navigator.
- */
 type MyProfileNav = NativeStackNavigationProp<AppTabsParamList>;
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -71,13 +82,83 @@ type MyProfileNav = NativeStackNavigationProp<AppTabsParamList>;
 /** The two in-screen segments. */
 type TabKey = 'preview' | 'edit';
 
+/**
+ * Keys identifying each editable profile section.
+ * Maps 1:1 to the modals shipped in stories 17.F7.3–17.F7.5.
+ */
+export type EditModalKey =
+  | 'aboutMe'
+  | 'marriageIntentions'
+  | 'futurePlans'
+  | 'personality'
+  | 'professionalCareer'
+  | 'address'
+  | 'parents'
+  | 'education'
+  | 'faith'
+  | 'siblings';
+
+// ── EditSectionRow ─────────────────────────────────────────────────────────────
+
+interface EditSectionRowProps {
+  readonly children: React.ReactNode;
+  readonly onEdit: () => void;
+  readonly pencilTestID: string;
+}
+
+/**
+ * Wraps a profile section with an absolutely-positioned `SectionPencil`
+ * in the top-right corner so the pencil sits on top of the section header.
+ */
+function EditSectionRow({
+  children,
+  onEdit,
+  pencilTestID,
+}: EditSectionRowProps): React.ReactElement {
+  return (
+    <View style={rowStyles.wrapper}>
+      {children}
+      <View style={rowStyles.pencilContainer}>
+        <SectionPencil onPress={onEdit} testID={pencilTestID} />
+      </View>
+    </View>
+  );
+}
+
+const rowStyles = StyleSheet.create({
+  wrapper: {
+    position: 'relative',
+  },
+  pencilContainer: {
+    position: 'absolute',
+    top: 16,
+    right: 16,
+    zIndex: 1,
+  },
+});
+
+// ── Stub modal body ──────────────────────────────────────────────────────────
+
+/**
+ * Minimal placeholder body rendered inside every stub `EditModal`.
+ * Full contents ship in 17.F7.3 / 17.F7.4 / 17.F7.5.
+ */
+function StubModalBody(): React.ReactElement {
+  return (
+    <Text variant="body.md" color="secondary">
+      {t('profileEdit.placeholder')}
+    </Text>
+  );
+}
+
 // ── Component ─────────────────────────────────────────────────────────────────
 
 /**
  * Renders the user's own profile with Preview / Edit tabs.
  *
  * - Preview: read-only `ProfileScrollView` + bottom share row-link.
- * - Edit: "Coming soon" `EmptyState` (dev-trigger panel removed in story 16.FR3).
+ * - Edit: editable sections each decorated with a `SectionPencil`. Tapping a
+ *   pencil opens a stub `EditModal` keyed to that section.
  * - Header: close X → goBack, verified name centre, share icon-only right.
  */
 export function MyProfileScreen(): React.ReactElement {
@@ -90,6 +171,8 @@ export function MyProfileScreen(): React.ReactElement {
     route.params?.initialTab === 'edit' ? 'edit' : 'preview';
 
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
+  /** Which section's edit modal is currently open, or null if none. */
+  const [openModal, setOpenModal] = useState<EditModalKey | null>(null);
 
   const handleClose = useCallback(() => {
     navigation.goBack();
@@ -103,10 +186,15 @@ export function MyProfileScreen(): React.ReactElement {
     setActiveTab('edit');
   }, []);
 
-  // ── Loading / error gating ─────────────────────────────────────────────────
-  // Show a spinner while the first hydration (cache or network) is in flight.
-  // If the network errored AND we have no cached snapshot, show a retry CTA.
+  const handleOpenModal = useCallback((key: EditModalKey) => {
+    setOpenModal(key);
+  }, []);
 
+  const handleCloseModal = useCallback(() => {
+    setOpenModal(null);
+  }, []);
+
+  // ── Loading / error gating ─────────────────────────────────────────────────
   if (ownProfile === null) {
     return (
       <View testID="my-profile-screen" style={{ flex: 1, paddingTop: insets.top }}>
@@ -144,16 +232,146 @@ export function MyProfileScreen(): React.ReactElement {
     first_name: ownProfile.first_name,
   };
 
-  // Real `UserProfile` satisfies `UserProfile & DummyOverlay` — every
-  // DummyOverlay field is optional, so sections like PhotoBlockSection and
-  // VerifiedProfileSection simply hide until the real backend equivalents ship.
   const profileForSections = ownProfile as UserProfile & DummyOverlay;
+
+  // ── Dispatch map: EditModalKey → () => ReactNode ───────────────────────────
+  // Full contents ship in 17.F7.3 / 17.F7.4 / 17.F7.5.
+  // Each entry renders a stub EditModal whose `visible` prop is true only
+  // when `openModal === <key>`. F7.3–F7.5 replace StubModalBody in-place.
+  const editModalDispatch: Record<EditModalKey, () => React.ReactNode> = {
+    aboutMe: () => (
+      <EditModal
+        title={t('profileEdit.aboutMe.title')}
+        visible={openModal === 'aboutMe'}
+        onSave={handleCloseModal}
+        onCancel={handleCloseModal}
+        saving={false}
+        dirty={false}
+      >
+        <StubModalBody />
+      </EditModal>
+    ),
+    marriageIntentions: () => (
+      <EditModal
+        title={t('profileEdit.marriageIntentions.title')}
+        visible={openModal === 'marriageIntentions'}
+        onSave={handleCloseModal}
+        onCancel={handleCloseModal}
+        saving={false}
+        dirty={false}
+      >
+        <StubModalBody />
+      </EditModal>
+    ),
+    futurePlans: () => (
+      <EditModal
+        title={t('profileEdit.futurePlans.title')}
+        visible={openModal === 'futurePlans'}
+        onSave={handleCloseModal}
+        onCancel={handleCloseModal}
+        saving={false}
+        dirty={false}
+      >
+        <StubModalBody />
+      </EditModal>
+    ),
+    personality: () => (
+      <EditModal
+        title={t('profileEdit.personality.title')}
+        visible={openModal === 'personality'}
+        onSave={handleCloseModal}
+        onCancel={handleCloseModal}
+        saving={false}
+        dirty={false}
+      >
+        <StubModalBody />
+      </EditModal>
+    ),
+    professionalCareer: () => (
+      <EditModal
+        title={t('profileEdit.professionalCareer.title')}
+        visible={openModal === 'professionalCareer'}
+        onSave={handleCloseModal}
+        onCancel={handleCloseModal}
+        saving={false}
+        dirty={false}
+      >
+        <StubModalBody />
+      </EditModal>
+    ),
+    address: () => (
+      <EditModal
+        title={t('profileEdit.address.title')}
+        visible={openModal === 'address'}
+        onSave={handleCloseModal}
+        onCancel={handleCloseModal}
+        saving={false}
+        dirty={false}
+      >
+        <StubModalBody />
+      </EditModal>
+    ),
+    parents: () => (
+      <EditModal
+        title={t('profileEdit.parents.title')}
+        visible={openModal === 'parents'}
+        onSave={handleCloseModal}
+        onCancel={handleCloseModal}
+        saving={false}
+        dirty={false}
+      >
+        <StubModalBody />
+      </EditModal>
+    ),
+    education: () => (
+      <EditModal
+        title={t('profileEdit.education.title')}
+        visible={openModal === 'education'}
+        onSave={handleCloseModal}
+        onCancel={handleCloseModal}
+        saving={false}
+        dirty={false}
+      >
+        <StubModalBody />
+      </EditModal>
+    ),
+    faith: () => (
+      <EditModal
+        title={t('profileEdit.faith.title')}
+        visible={openModal === 'faith'}
+        onSave={handleCloseModal}
+        onCancel={handleCloseModal}
+        saving={false}
+        dirty={false}
+      >
+        <StubModalBody />
+      </EditModal>
+    ),
+    siblings: () => (
+      <EditModal
+        title={t('profileEdit.siblings.title')}
+        visible={openModal === 'siblings'}
+        onSave={handleCloseModal}
+        onCancel={handleCloseModal}
+        saving={false}
+        dirty={false}
+      >
+        <StubModalBody />
+      </EditModal>
+    ),
+  };
+
+  // Render the currently-open modal (if any).
+  const activeModalNode: React.ReactNode =
+    openModal !== null ? editModalDispatch[openModal]() : null;
 
   return (
     <View testID="my-profile-screen" style={{ flex: 1, paddingTop: insets.top }}>
+      {/* ── Active edit modal (rendered outside scroll) ─────────────── */}
+      {activeModalNode}
+
       {/* ── Header ──────────────────────────────────────────────────── */}
       <Row paddingX="lg" paddingY="md" align="center" justify="space-between">
-        {/* Close X */}
         <TouchableArea
           onPress={handleClose}
           accessibilityLabel={t('myProfile.close')}
@@ -162,7 +380,6 @@ export function MyProfileScreen(): React.ReactElement {
           <Icon icon={X} size="lg" color="primary" />
         </TouchableArea>
 
-        {/* Name + verified tick */}
         <Row gap="xs" align="center">
           <Heading variant="heading.sm">{fullName}</Heading>
           {isVerified && (
@@ -170,7 +387,6 @@ export function MyProfileScreen(): React.ReactElement {
           )}
         </Row>
 
-        {/* Share icon-only */}
         <ShareProfileButton
           profile={profileSlice}
           variant="icon-only"
@@ -229,17 +445,88 @@ export function MyProfileScreen(): React.ReactElement {
           testID="my-profile-edit-scroll"
           contentContainerStyle={{ paddingBottom: 120 }}
         >
-          {/* Edit functionality ships in a later phase. */}
-          <EmptyState
-            title={t('myProfile.editComingSoon.title')}
-            description={t('myProfile.editComingSoon.description')}
-            testID="my-profile-edit-empty-state"
-          />
+          {/* Non-editable: HeroBlock (no pencil per scope decision) */}
+          <HeroBlock profile={profileForSections} viewer="self" />
 
-          {/* Appearance — light / dark / system theme selector */}
+          {/* Editable sections — each wrapped with a SectionPencil overlay */}
+          <EditSectionRow
+            onEdit={() => handleOpenModal('aboutMe')}
+            pencilTestID="pencil-about-me"
+          >
+            <AboutMeSection profile={profileForSections} />
+          </EditSectionRow>
+
+          <EditSectionRow
+            onEdit={() => handleOpenModal('marriageIntentions')}
+            pencilTestID="pencil-marriage-intentions"
+          >
+            <MarriageIntentionsSection profile={profileForSections} />
+          </EditSectionRow>
+
+          <EditSectionRow
+            onEdit={() => handleOpenModal('faith')}
+            pencilTestID="pencil-faith"
+          >
+            <FaithSection profile={profileForSections} />
+          </EditSectionRow>
+
+          <EditSectionRow
+            onEdit={() => handleOpenModal('futurePlans')}
+            pencilTestID="pencil-future-plans"
+          >
+            <FuturePlansSection profile={profileForSections} />
+          </EditSectionRow>
+
+          {/* Non-editable: PhotoBlockSection (pencil-free — gallery deferred) */}
+          <PhotoBlockSection profile={profileForSections} />
+
+          <EditSectionRow
+            onEdit={() => handleOpenModal('personality')}
+            pencilTestID="pencil-personality"
+          >
+            <PersonalitySection profile={profileForSections} />
+          </EditSectionRow>
+
+          <EditSectionRow
+            onEdit={() => handleOpenModal('education')}
+            pencilTestID="pencil-education"
+          >
+            <EducationSection profile={profileForSections} />
+          </EditSectionRow>
+
+          <EditSectionRow
+            onEdit={() => handleOpenModal('professionalCareer')}
+            pencilTestID="pencil-professional-career"
+          >
+            <ProfessionalCareerSection profile={profileForSections} />
+          </EditSectionRow>
+
+          <EditSectionRow
+            onEdit={() => handleOpenModal('parents')}
+            pencilTestID="pencil-parents"
+          >
+            <ParentsSection profile={profileForSections} />
+          </EditSectionRow>
+
+          <EditSectionRow
+            onEdit={() => handleOpenModal('address')}
+            pencilTestID="pencil-address"
+          >
+            <AddressSection profile={profileForSections} />
+          </EditSectionRow>
+
+          <EditSectionRow
+            onEdit={() => handleOpenModal('siblings')}
+            pencilTestID="pencil-siblings"
+          >
+            <SiblingsSection profile={profileForSections} />
+          </EditSectionRow>
+
+          {/* Non-editable: VerifiedProfileSection (no pencil per scope decision) */}
+          <VerifiedProfileSection profile={profileForSections} />
+
+          {/* Appearance + Account settings */}
           <AppearanceSection />
-
-          {/* Account — logout action (destructive, two-step confirm) */}
           <AccountSection />
         </ScrollView>
       )}
