@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-03 (story 17.F7.2 shipped: EditModal shell + SectionPencil icons on MyProfileScreen edit tab; stub dispatch map for 10 editable sections; expo-blur ~56.0.4 added; +24 new tests)
+last_updated: 2026-12-03 (story 17.F2.3 shipped: push-token registration on first authenticated boot; platform field added to POST body; OS notification handler + Android channel in App.tsx; mock-auth guard in expoPush.ts; +27 new tests)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -100,7 +100,7 @@ stories:
   - id: 17.F2.3
     title: Push-token registration on first authenticated boot + OS notification handler
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 172
     depends_on: []
     acceptance_criteria:
