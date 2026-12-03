@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-11-27 (phase created from `docs/superpowers/specs/2026-11-27-phase-17-core-features-design.md`; renumbered previous phase 17 Settings → phase 18)
+last_updated: 2026-12-03 (pre-dispatch review applied: A1 dropped phantom `backend:F1.7` on 17.F2.3 — push stack already shipped pre-phase-15; A2 Page29→Page28 fix on 17.F8.4; B4 collapsed `blocked`/`criteria_not_met` reason copy on 17.F4.7 to prevent identity leak; C1 added backend-only comment headers to F2/F5/F8; C2 reshaped 17.F4.6 to add a separate `BlockedCard.tsx` (visually matches `BookmarkCard`, no refactor — `BookmarkCard.tsx` untouched); C5 added `['can-request']` predicate-invalidation to 17.F7.6)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -88,12 +88,19 @@ stories:
   # stories F2.3 onwards carry `backend:F1.<n>` cross-refs where appropriate.
 
   # ─── F2: EXPO NOTIFICATIONS END-TO-END ────────────────────────────────────
+  # F2.1 – F2.2 live in the backend PRD (knotify-backend/phase-15 F2.1 writes
+  # the Notifications DynamoDB row; F2.2 exposes GET /v1/notifications and
+  # POST /v1/notifications/mark-all-read). The downstream push-tokens Lambda,
+  # push_devices DynamoDB table, push_fanout fan-out Lambda, and
+  # Secrets-Manager Expo credential (`knotify-prod-expo-push-credential`) were
+  # all shipped pre-phase-15 — see backend PRD lines 187–198. No backend story
+  # gates frontend push-token registration, so 17.F2.3 depends_on is empty.
 
   - id: 17.F2.3
     title: Push-token registration on first authenticated boot + OS notification handler
     agent: frontenddeveloper
     done: false
-    depends_on: [backend:F1.7]
+    depends_on: []
     acceptance_criteria:
       - `src/state/auth/AuthProvider.tsx` calls `registerForPushNotifications()` (already defined in `src/services/push/expoPush.ts`) exactly once per auth session the moment `status` flips to `'authenticated'`. Guard with a `useRef<boolean>` sentinel to avoid double-fires across remounts.
       - `src/services/push/expoPush.ts`'s `request<void>` POST body is extended to include `platform: 'ios' | 'android'` (derived from `Platform.OS`) matching the backend contract for `POST /v1/push-tokens`.
@@ -101,7 +108,7 @@ stories:
       - Android — register a notification channel on `android.setNotificationChannelAsync('default', { name: 'Default', importance: 'MAX', lightColor: theme.colors.notification.dot })`. Logo asset stub with `TODO(asset)` tag for the real icon.
       - New unit tests in `__tests__/state/auth/AuthProvider.test.tsx` verify the registration is called once on `authenticated` transition and NOT called again on remount.
       - New unit tests in `__tests__/services/push/expoPush.test.ts` verify the new `platform` field is included in POST body.
-    notes: "Builds on existing expoPush.ts helper. User-visible only via push delivery itself."
+    notes: "Builds on existing expoPush.ts helper. User-visible only via push delivery itself. Backend push-tokens endpoint (POST /v1/push-tokens), push_devices DynamoDB table, and push_fanout Lambda are already live pre-phase-15 — no backend story to wait on."
 
   - id: 17.F2.4
     title: Deep-link tap handler + foreground-event handler for incoming notifications
@@ -197,19 +204,20 @@ stories:
     notes: ""
 
   - id: 17.F4.6
-    title: Blocked subtab on ExploreHomeScreen + shared ProfileCardTile component
+    title: Blocked subtab on ExploreHomeScreen + standalone BlockedCard component
     agent: frontenddeveloper
     done: false
     depends_on: [backend:F4.1]
     acceptance_criteria:
-      - Extract the `BookmarkCard` styling into a new reusable component `src/components/catalog/ProfileCardTile.tsx` (portrait 3:4, scrim, avatar, name overlay, border, shadow). Props accept `profile`, `onPress`, `testID`. Replace the existing `BookmarkCard` usage with `ProfileCardTile` (or keep `BookmarkCard` as a thin wrapper — your call, but the new tile must be reusable by the Blocked tab).
+      - New component `src/features/blocks/components/BlockedCard.tsx`. Visually matches `BookmarkCard` (portrait 3:4 aspect, full-bleed `Image` via `resolveDummyPhoto()`, flat `rgba(0,0,0,0.55)` scrim, `Heading` + `Text` overlay, `accent.primary` 3px border, `shadows.sm`) so the Blocked grid feels consistent with the Bookmarks grid. Props: `{ profile, onPress, testID }`. **Do NOT touch `src/features/bookmarks/components/BookmarkCard.tsx` — leave it exactly as-is.** No shared extraction, no renaming, no "thin wrapper." Two sibling components by design per user decision 2026-12-03 (C2 Option 2 in `QA/concerns.txt`).
       - `src/features/explore/screens/ExploreHomeScreen.tsx` — add a 4th subtab `Blocked` after Bookmarks. Subtab order becomes `Friends | Requests | Bookmarks | Blocked`.
-      - Blocked tab content: 2-column grid of `ProfileCardTile` rendered from `useBlockedUsersQuery()` (existing from phase 16 story 16.9). Loading / empty / error states use the catalog `LoadingState` / `EmptyState` / `ErrorState`.
-      - Tile tap → confirm-unblock modal (NOT profile navigation): `Alert.alert` with title `t('explore.blocked.unblockConfirmTitle')` and body `t('explore.blocked.unblockConfirmBody')` interpolated with `{firstName}`. Confirm → `useUnblockUserMutation.mutate({ userId })` → tile disappears from grid on cache invalidation.
+      - Blocked tab content: 2-column grid of `BlockedCard` rendered from `useBlockedUsersQuery()` (existing from phase 16 story 16.9). Loading / empty / error states use the catalog `LoadingState` / `EmptyState` / `ErrorState`.
+      - Card tap → confirm-unblock modal (NOT profile navigation): `Alert.alert` with title `t('explore.blocked.unblockConfirmTitle')` and body `t('explore.blocked.unblockConfirmBody')` interpolated with `{firstName}`. Confirm → `useUnblockUserMutation.mutate({ userId })` → card disappears from grid on cache invalidation.
       - New labels EN + UR: `explore.blocked.tab`, `explore.blocked.emptyTitle`, `explore.blocked.emptyDescription`, `explore.blocked.unblockConfirmTitle`, `explore.blocked.unblockConfirmBody`, `explore.blocked.unblockConfirmYes`, `explore.blocked.unblockConfirmCancel`.
-      - Phase-16's `BlockedUsersScreen` (reached from profile triple-dot menu) is NOT deleted — remains as a secondary entry point.
-      - Tests in `__tests__/features/explore/screens/ExploreHomeScreen.test.tsx`: 4-tab layout, Blocked tab renders tiles from query, tile tap opens confirm dialog, confirm fires unblock mutation.
-    notes: ""
+      - Phase-16's `BlockedUsersScreen` (reached from profile triple-dot menu) is NOT deleted — remains as a secondary entry point. It continues to use its existing `ListRow`-based layout; it does NOT get retrofitted to `BlockedCard`.
+      - Tests in `__tests__/features/blocks/components/BlockedCard.test.tsx` (new): renders with profile, tap fires `onPress`, loading / border / scrim styles present.
+      - Tests in `__tests__/features/explore/screens/ExploreHomeScreen.test.tsx`: 4-tab layout, Blocked tab renders cards from query, card tap opens confirm dialog, confirm fires unblock mutation, cancel does not fire mutation.
+    notes: "Deliberately duplicates BookmarkCard styling in a new file rather than extracting a shared component. If a third grid (e.g. nearby, history) ever appears, revisit extraction at that point — rule-of-three. User-approved approach 2026-12-03."
 
   - id: 17.F4.7
     title: Preflight can-request check wired into SendRequestModal
@@ -221,16 +229,20 @@ stories:
       - `src/features/landing/components/SendRequestModal.tsx` — on modal `visible` transition to `true`, fire `useCanRequestQuery(userId)`. States:
           - Loading: show spinner inside modal card.
           - `can_request: true` → existing confirmation flow (Send button → `useSendFriendRequestMutation`).
-          - `can_request: false, reason: 'blocked'` → render dismiss-only variant with `t('sendRequest.blockedTitle')` + `t('sendRequest.blockedBody')` ("You can't send this request" / "This user has blocked you"). No identity leak.
-          - `can_request: false, reason: 'criteria_not_met'` → dismiss-only variant with `t('sendRequest.criteriaNotMetTitle')` + `t('sendRequest.criteriaNotMetBody')` ("You don't match this user's criteria" / "no more details").
+          - **Collapsed-reason branch (per B4 decision 2026-12-03):** both `can_request: false, reason: 'blocked'` AND `can_request: false, reason: 'criteria_not_met'` render the SAME dismiss-only variant with `t('sendRequest.cannotSendTitle')` + `t('sendRequest.cannotSendBody')`. Suggested copy — title: "You can't send this request right now", body: "This person isn't accepting a request from you." No identity leak: the sender cannot distinguish whether they've been blocked or merely don't meet the recipient's filter criteria. The backend still returns the distinct `reason` for audit / telemetry, but the UI must NOT branch on it for these two cases.
           - `can_request: false, reason: 'already_friends'` → dismiss-only, `t('sendRequest.alreadyFriendsTitle')` + `t('sendRequest.alreadyFriendsBody')`.
           - `can_request: false, reason: 'request_pending'` → dismiss-only, `t('sendRequest.requestPendingTitle')` + `t('sendRequest.requestPendingBody')`.
       - On any `can_request: false` branch, also invalidate `['deck']` so the user doesn't re-see this profile immediately.
-      - New labels for all four reason copies, EN + UR parity.
-      - Tests in `__tests__/features/landing/components/SendRequestModal.test.tsx`: each of the 5 branches renders the right content, Send button only wires `sendRequest` on `true` branch, `['deck']` invalidation fires on each `false` branch.
-    notes: "Requires backend:F4.3 for the endpoint."
+      - New labels EN + UR (parity required): `sendRequest.cannotSendTitle`, `sendRequest.cannotSendBody`, `sendRequest.alreadyFriendsTitle`, `sendRequest.alreadyFriendsBody`, `sendRequest.requestPendingTitle`, `sendRequest.requestPendingBody`. Note: the former `sendRequest.blockedTitle` / `sendRequest.blockedBody` / `sendRequest.criteriaNotMetTitle` / `sendRequest.criteriaNotMetBody` keys are intentionally NOT added — both reasons share the `cannotSend` keys.
+      - Tests in `__tests__/features/landing/components/SendRequestModal.test.tsx`: each of the 5 branches renders the right content, the `'blocked'` and `'criteria_not_met'` branches render *identical* modal text (snapshot or exact string equality), Send button only wires `sendRequest` on `true` branch, `['deck']` invalidation fires on each `false` branch.
+    notes: "Requires backend:F4.3 for the endpoint. B4 decision: collapsed `blocked` and `criteria_not_met` into one generic copy to avoid identity leak (user-approved 2026-12-03)."
 
   # ─── F5: FILTERING ────────────────────────────────────────────────────────
+  # F5.1 – F5.3 live in the backend PRD (knotify-backend/phase-15 F5.1 =
+  # deck Lambda filter application + profession-first tiered sort; F5.2 =
+  # GET /v1/profile/filters + PATCH /v1/profile/filters endpoints;
+  # F5.3 = POST /v1/friend-requests defense-in-depth inbound-profession
+  # filter). Frontend F5 starts at F5.4 (the first frontend-owned story).
 
   - id: 17.F5.4
     title: FilterScreen UI with 7 filter sections + inbound-profession switch
@@ -400,11 +412,15 @@ stories:
           - `useUpdateProfileMutation()` — accepts a partial `UserProfileWritable` body; calls `PATCH /v1/profile/me`.
           - `onMutate`: optimistic update of `['profile','me']` cache via `setQueryData(prev => ({ ...prev, ...patch }))`. Returns context `{ previous: prev }` for rollback.
           - `onError(error, variables, context)`: rollback via `setQueryData(['profile','me'], context.previous)`. Surface a toast: generic error, with a special-case branch for backend error code `immutable_field` that renders `t('profileEdit.immutableFieldError')`.
-          - `onSuccess`: invalidate `['profile','me']`, `['deck']` (predicate-match on tuple prefix per 17.F5.6), `['profile', <any userId>]` (predicate-match), `['friends']`, `['rooms']`.
-      - Tests in `__tests__/features/profile/api.test.tsx`: optimistic cache write + rollback on error; immutable_field error code renders distinct toast; all five invalidation targets fire on success.
+          - `onSuccess`: invalidate `['profile','me']`, `['deck']` (predicate-match on tuple prefix per 17.F5.6), `['profile', <any userId>]` (predicate-match), `['friends']`, `['rooms']`, and `['can-request', <any userId>]` (predicate-match `q => q.queryKey[0] === 'can-request'` — added per C5 decision 2026-12-03 because profile edits can change inbound-request eligibility introduced in 17.F4.7).
+      - Tests in `__tests__/features/profile/api.test.tsx`: optimistic cache write + rollback on error; immutable_field error code renders distinct toast; all six invalidation targets fire on success (`['profile','me']`, `['deck']` prefix, `['profile', <userId>]` prefix, `['friends']`, `['rooms']`, `['can-request']` prefix).
     notes: ""
 
   # ─── F8: S3 UPLOAD DURING REGISTRATION ────────────────────────────────────
+  # F8.1 – F8.2 live in the backend PRD (knotify-backend/phase-15 F8.1 =
+  # `users.selfie_key` + `users.profile_image_keys` schema additions;
+  # F8.2 = PATCH /v1/profile/me accepts selfie_key + profile_image_keys
+  # with ownership validation). Frontend F8 starts at F8.3.
 
   - id: 17.F8.3
     title: Frontend upload service (presign + PUT + typed errors)
@@ -425,21 +441,21 @@ stories:
     notes: ""
 
   - id: 17.F8.4
-    title: Page 29 profile-image upload integration
+    title: Page 28 profile-image upload integration
     agent: frontenddeveloper
     done: false
     depends_on: [17.F8.3]
     acceptance_criteria:
       - `src/features/onboarding/draftSchema.ts` — add two new fields: `selfie_key: string | null` and `profile_image_keys: string[]` (default `[]`).
       - `src/features/onboarding/buildPatchBody.ts` — include `selfie_key` and `profile_image_keys` in the final PATCH payload when non-null / non-empty.
-      - `src/features/onboarding/screens/Page29PhotosScreen.tsx`:
+      - `src/features/onboarding/screens/Page28PhotosScreen.tsx`:
           - On each image pick, immediately call `uploadPhoto(file, 'profile_image')`. Show a per-tile inline spinner overlay while in flight.
           - On upload success, push `objectKey` into `draft.profile_image_keys`. Clear the tile's spinner.
           - On upload failure, show a toast with the error code + a retry button on the tile. Do NOT push to `draft.profile_image_keys`.
-          - User cannot proceed to Page 30 until every picked image has an `objectKey` (i.e. no pending upload). The Continue button is disabled while any tile is uploading or in an error state.
+          - User cannot proceed to the next page (Page 29 — phone) until every picked image has an `objectKey` (i.e. no pending upload). The Continue button is disabled while any tile is uploading or in an error state.
           - User-removed images: remove the `objectKey` from `draft.profile_image_keys`. No S3 delete call — orphaned S3 objects are cleaned by the lifecycle rule in backend F1.4.
-      - Tests in `__tests__/features/onboarding/screens/Page29PhotosScreen.test.tsx`: image pick triggers upload; success writes `draft.profile_image_keys`; failure shows toast + retry; Continue disabled while uploading; remove drops the key from draft.
-    notes: ""
+      - Tests in `__tests__/features/onboarding/screens/Page28PhotosScreen.test.tsx`: image pick triggers upload; success writes `draft.profile_image_keys`; failure shows toast + retry; Continue disabled while uploading; remove drops the key from draft.
+    notes: "A2 correction (2026-12-03): PRD originally said Page 29; the actual photos screen is Page 28. Page 29 is now the phone-number screen (`Page29PhoneScreen.tsx`)."
 
   - id: 17.F8.5
     title: Page 31 selfie upload integration (coexists with mock-only secure-store)

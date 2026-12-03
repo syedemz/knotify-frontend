@@ -102,7 +102,7 @@ phases:
 - phase: 17
   title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
   file: implementationplan/phase-17-core-features.md
-  ready: false
+  ready: true
   done: false
 
 - phase: 18
