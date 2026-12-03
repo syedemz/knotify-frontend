@@ -3,7 +3,8 @@
     "notImplemented": "Not implemented yet",
     "loading": "Loading…",
     "error": "Something went wrong",
-    "retry": "Retry"
+    "retry": "Retry",
+    "dismiss": "Dismiss"
   },
   "auth": {
     "login": {
@@ -814,5 +815,13 @@
       "hoursAgo": "{n}h ago",
       "daysAgo": "{n}d ago"
     }
+  },
+  "sendRequest": {
+    "cannotSendTitle": "You can't send this request right now",
+    "cannotSendBody": "This person isn't accepting a request from you.",
+    "alreadyFriendsTitle": "You're already connected",
+    "alreadyFriendsBody": "You and this person are already friends.",
+    "requestPendingTitle": "Request already pending",
+    "requestPendingBody": "There is already a pending connection request between you and this person."
   }
 }

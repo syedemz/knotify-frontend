@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-03 (story 17.F4.6 shipped: BlockedCard.tsx standalone portrait card matching BookmarkCard visuals (3px accent.primary border, rgba(0,0,0,0.55) scrim, Heading+Text overlay, shadows.sm); ExploreHomeScreen 4th Blocked subtab wired to useBlockedUsersQuery + Alert.alert unblock confirm + useUnblockUserMutation; BlockedUser type extended with optional enrichment fields (first_name, last_name, photo_url, sex, age, job_title); EN+UR labels added; +12 BlockedCard tests, +10 ExploreHomeScreen tests; tsc: zero errors; eslint: zero new errors)
+last_updated: 2026-12-03 (story 17.F4.7 shipped: useCanRequestQuery added to friendRequests/api.ts (GET /v1/users/:userId/can-request, 30s staleTime, ['can-request', userId] key); SendRequestModal extended with preflight layer — loading spinner, cannot_send (blocked+criteria_not_met collapsed per B4), already_friends, request_pending dismiss-only variants; deck invalidation on any false branch; userId prop added; MarriageLandingScreen + BookmarkDeckViewScreen callers updated; EN+UR labels: sendRequest.cannotSend*, alreadyFriends*, requestPending* + common.dismiss; +36 SendRequestModal tests (all pass); 3026 tests total; tsc: zero errors; eslint: zero new errors)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -231,7 +231,7 @@ stories:
   - id: 17.F4.7
     title: Preflight can-request check wired into SendRequestModal
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 180
     depends_on: [backend:F4.3]
     acceptance_criteria:

@@ -6,7 +6,8 @@
  * `src/services/api/endpoints.ts` per architecture §8.2 (REST conventions)
  * and §7.3 (query-key tuple convention).
  *
- * Query hooks: `useIncomingRequestsQuery`, `useOutgoingRequestsQuery`.
+ * Query hooks: `useIncomingRequestsQuery`, `useOutgoingRequestsQuery`,
+ * `useCanRequestQuery`.
  * Mutation hooks (story 16.FR2): `useSendFriendRequestMutation`,
  * `useAcceptFriendRequestMutation`, `useDeclineFriendRequestMutation`,
  * `useCancelOutgoingRequestMutation`.
@@ -20,6 +21,7 @@ import { Alert } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getAppsyncClient } from '@/services/graphql/appsyncClient';
 import type { Notification } from '@/services/graphql/types';
+import { request } from '@/services/api/httpClient';
 
 import { friendRequestsApi } from '@/services/api/endpoints';
 import { ApiError } from '@/services/api/errors';
@@ -61,6 +63,32 @@ function tempLogIncoming(data: readonly FriendRequest[] | undefined, err: unknow
  * this cache entry without touching the incoming list.
  */
 export const OUTGOING_REQUESTS_QUERY_KEY = ['friend-requests', 'outgoing'] as const;
+
+// ── Can-request types ─────────────────────────────────────────────────────────
+
+/**
+ * Reason codes returned by `GET /v1/users/:userId/can-request` when
+ * `can_request` is `false`.
+ *
+ * - `blocked`           — the target user has blocked the current user.
+ * - `criteria_not_met`  — the current user doesn't meet the target's filter
+ *                         criteria. UI collapses this with `blocked` to avoid
+ *                         identity leak (B4 decision 2026-12-03).
+ * - `already_friends`   — the two users are already friends.
+ * - `request_pending`   — a pending request (in either direction) already exists.
+ */
+export type CanRequestDeniedReason =
+  | 'blocked'
+  | 'criteria_not_met'
+  | 'already_friends'
+  | 'request_pending';
+
+/**
+ * Response shape for `GET /v1/users/:userId/can-request`.
+ */
+export type CanRequestResponse =
+  | { can_request: true }
+  | { can_request: false; reason: CanRequestDeniedReason };
 
 // ── Hooks ─────────────────────────────────────────────────────────────────────
 
@@ -134,6 +162,33 @@ export function useOutgoingRequestsQuery() {
   return useQuery<readonly FriendRequest[], Error>({
     queryKey: OUTGOING_REQUESTS_QUERY_KEY,
     queryFn: () => friendRequestsApi.listOutgoing(),
+  });
+}
+
+/**
+ * Preflight check: can the current user send a friend request to `userId`?
+ *
+ * Fetches `GET /v1/users/:userId/can-request` and returns a
+ * {@link CanRequestResponse}. A 30-second `staleTime` limits backend load
+ * from repeated modal opens against the same target.
+ *
+ * Query key: `['can-request', userId]`.
+ *
+ * The query is disabled when `userId` is an empty string to guard against
+ * accidental fires before the caller has a resolved user ID.
+ *
+ * @param userId - `user_id` of the potential request target.
+ */
+export function useCanRequestQuery(userId: string) {
+  return useQuery<CanRequestResponse, Error>({
+    queryKey: ['can-request', userId],
+    queryFn: () =>
+      request<CanRequestResponse>({
+        method: 'GET',
+        path: `/users/${userId}/can-request`,
+      }),
+    staleTime: 30_000,
+    enabled: userId !== '',
   });
 }
 

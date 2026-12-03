@@ -539,6 +539,7 @@ export function MarriageLandingScreen(): React.ReactElement {
           advance only fires after the two-step Yes + pleasewait sequence. */}
       <SendRequestModal
         visible={requestModalVisible}
+        userId={!isExhausted ? (deck[currentDeckIndex]?.user_id ?? '') : ''}
         targetName={
           !isExhausted
             ? `${deck[currentDeckIndex]!.first_name ?? ''} ${deck[currentDeckIndex]!.last_name ?? ''}`.trim()

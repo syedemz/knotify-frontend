@@ -54,6 +54,9 @@ jest.mock('@/features/friendRequests/api', () => ({
   useAcceptFriendRequestMutation: () => ({ mutate: jest.fn(), isPending: false }),
   useDeclineFriendRequestMutation: () => ({ mutate: jest.fn(), isPending: false }),
   useCancelOutgoingRequestMutation: () => ({ mutate: jest.fn(), isPending: false }),
+  // story 17.F4.7 — preflight hook; default to can_request: true so existing
+  // confirmation-flow tests continue to exercise the full ask → confirm path.
+  useCanRequestQuery: () => ({ data: { can_request: true }, isLoading: false }),
   OUTGOING_REQUESTS_QUERY_KEY: ['friend-requests', 'outgoing'] as const,
   INCOMING_REQUESTS_QUERY_KEY: ['friend-requests', 'incoming'] as const,
 }));

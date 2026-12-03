@@ -3,7 +3,8 @@
     "notImplemented": "ابھی نافذ نہیں کیا گیا",
     "loading": "لوڈ ہو رہا ہے…",
     "error": "کچھ غلط ہو گیا",
-    "retry": "دوبارہ کوشش کریں"
+    "retry": "دوبارہ کوشش کریں",
+    "dismiss": "خارج کریں"
   },
   "auth": {
     "login": {
@@ -814,5 +815,13 @@
       "hoursAgo": "{n} گھنٹے پہلے",
       "daysAgo": "{n} دن پہلے"
     }
+  },
+  "sendRequest": {
+    "cannotSendTitle": "آپ ابھی یہ درخواست نہیں بھیج سکتے",
+    "cannotSendBody": "یہ شخص آپ سے درخواست قبول نہیں کر رہا ہے۔",
+    "alreadyFriendsTitle": "آپ پہلے سے جڑے ہوئے ہیں",
+    "alreadyFriendsBody": "آپ اور یہ شخص پہلے سے دوست ہیں۔",
+    "requestPendingTitle": "درخواست پہلے سے زیر التواء ہے",
+    "requestPendingBody": "آپ اور اس شخص کے درمیان پہلے سے ایک درخواست زیر التواء ہے۔"
   }
 }

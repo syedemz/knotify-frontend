@@ -1,18 +1,29 @@
 /**
  * SendRequestModal — two-step confirmation modal for the Like button on
  * the Marriage-tab deck. Sits centered over the landing page and gates the
- * deck advance behind an ask → confirm → sending sequence.
+ * deck advance behind a preflight check and an ask → confirm → sending
+ * sequence.
  *
- * **State machine:**
- * 1. `ask`     — "Do you wish to send {name} a connection request?"
- *                 Lottie sendRequest plays. Buttons: Yes / No.
- * 2. `confirm` — "CONFIRM?" with the same Lottie still playing. Yes / No.
- * 3. `sending` — Lottie swaps to pleasewait for ~1 s; buttons hidden;
- *                 timer fires `onConfirmed()` at the end.
+ * **State machine (story 17.F4.7 preflight layer):**
  *
- * Either No at any step calls `onCancel()` (modal dismisses, no state
- * change on the parent). Only the full ask→confirm→sending path calls
- * `onConfirmed()`, at which point the parent triggers the deck advance.
+ * When `visible` transitions to `true` the modal immediately fires
+ * `useCanRequestQuery(userId)` to validate the send is permitted.
+ *
+ * - `preflight_loading` — spinner while the check is in-flight.
+ * - `cannot_send`       — `can_request: false, reason: 'blocked'` OR
+ *                          `can_request: false, reason: 'criteria_not_met'`.
+ *                          Both reasons collapse to the same dismiss-only
+ *                          copy (B4 decision 2026-12-03: avoid identity leak).
+ * - `already_friends`   — dismiss-only variant with `alreadyFriends` copy.
+ * - `request_pending`   — dismiss-only variant with `requestPending` copy.
+ * - `ask`               — "Do you wish to send {name} a connection request?"
+ *                          Lottie sendRequest plays. Buttons: Yes / No.
+ * - `confirm`           — "CONFIRM?" — Yes / No.
+ * - `sending`           — Lottie swaps to pleasewait for ~1 s; buttons hidden;
+ *                          timer fires `onConfirmed()` at the end.
+ *
+ * On any `can_request: false` branch the `['deck']` query cache is invalidated
+ * via a predicate match so the user does not re-see the same profile.
  *
  * **Theme coloring:** Lottie `colorFilters` retint the letter-mask fills
  * and the button background to `theme.colors.accent.primary` so the
@@ -23,6 +34,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Dimensions,
   Modal,
   Pressable,
@@ -30,11 +42,13 @@ import {
   View,
 } from 'react-native';
 import LottieView from 'lottie-react-native';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { Row, Heading, Text, Button } from '@/components';
 import { t } from '@/labels';
 import { useTheme } from '@/theme';
 import type { Theme } from '@/theme/theme';
+import { useCanRequestQuery } from '@/features/friendRequests/api';
 
 // ── Lottie sources ────────────────────────────────────────────────────────────
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -57,17 +71,26 @@ const LOTTIE_SIZE = 140;
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-type ModalStep = 'ask' | 'confirm' | 'sending';
+type ModalStep =
+  | 'preflight_loading'
+  | 'cannot_send'
+  | 'already_friends'
+  | 'request_pending'
+  | 'ask'
+  | 'confirm'
+  | 'sending';
 
 export interface SendRequestModalProps {
   /** Whether the modal is currently visible. */
   readonly visible: boolean;
+  /** `user_id` of the target — used to key the preflight query. */
+  readonly userId: string;
   /** Full name of the target friend — interpolated into the ask question. */
   readonly targetName: string;
   /**
-   * Called when the user cancels (No at any step) OR after `onConfirmed` has
-   * fired and the modal should dismiss. The parent uses this to flip its
-   * `visible` prop back to `false`.
+   * Called when the user cancels (No at any step, Dismiss on blocked/pending
+   * variants) OR after `onConfirmed` has fired and the modal should dismiss.
+   * The parent uses this to flip its `visible` prop back to `false`.
    */
   readonly onCancel: () => void;
   /**
@@ -83,29 +106,71 @@ export interface SendRequestModalProps {
 
 export function SendRequestModal({
   visible,
+  userId,
   targetName,
   onCancel,
   onConfirmed,
 }: SendRequestModalProps): React.ReactElement {
   const theme = useTheme();
+  const queryClient = useQueryClient();
   const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
   const styles = useMemo(
     () => createStyles(theme, screenWidth, screenHeight),
     [theme, screenWidth, screenHeight],
   );
 
-  const [step, setStep] = useState<ModalStep>('ask');
+  const [step, setStep] = useState<ModalStep>('preflight_loading');
 
-  // Reset to the first step whenever `visible` changes — on open (so a
-  // re-open starts fresh) AND on close (so a lingering `step === 'sending'`
-  // can't re-fire the send-timer effect when parent-provided callbacks
-  // change identity). Without the on-close reset, the sending useEffect
-  // below would re-fire every time `onConfirmed` gets a new identity
-  // (which happens whenever the parent's deck index changes during the
-  // slide-out animation), scheduling another setTimeout that then fires
-  // another `onConfirmed()` — an infinite advance loop.
+  // Preflight query — enabled only while the modal is visible and userId is
+  // non-empty. The 30-second staleTime keeps repeat opens cheap.
+  const {
+    data: canRequestData,
+    isLoading: isPreflightLoading,
+  } = useCanRequestQuery(visible ? userId : '');
+
+  // ── Drive the step from preflight query state ──────────────────────────────
   useEffect(() => {
-    setStep('ask');
+    if (!visible) return;
+
+    if (isPreflightLoading || canRequestData === undefined) {
+      setStep('preflight_loading');
+      return;
+    }
+
+    if (canRequestData.can_request) {
+      setStep((prev) =>
+        // Preserve the ask/confirm/sending state once we've progressed past
+        // the initial load — avoids a re-render resetting the user mid-flow.
+        prev === 'preflight_loading' ? 'ask' : prev,
+      );
+      return;
+    }
+
+    // can_request: false — resolve reason and invalidate deck
+    void queryClient.invalidateQueries({
+      predicate: (q) => q.queryKey[0] === 'deck',
+    });
+
+    const reason = canRequestData.reason;
+    // B4 decision 2026-12-03: 'blocked' and 'criteria_not_met' collapse to the
+    // same dismiss-only UI to avoid identity leak. The backend still surfaces
+    // the distinct reason for audit/telemetry, but the UI must not branch on it.
+    if (reason === 'blocked' || reason === 'criteria_not_met') {
+      setStep('cannot_send');
+    } else if (reason === 'already_friends') {
+      setStep('already_friends');
+    } else {
+      // 'request_pending'
+      setStep('request_pending');
+    }
+  }, [visible, isPreflightLoading, canRequestData, queryClient]);
+
+  // Reset to loading state whenever visible flips so a re-open starts fresh
+  // (the preflight query will re-evaluate from its cache / network).
+  useEffect(() => {
+    if (!visible) {
+      setStep('preflight_loading');
+    }
   }, [visible]);
 
   // On the sending step, hold for SENDING_HOLD_MS then fire onConfirmed + onCancel.
@@ -124,10 +189,11 @@ export function SendRequestModal({
   const handleYesConfirm = useCallback(() => setStep('sending'), []);
   const handleNo = useCallback(() => onCancel(), [onCancel]);
 
-  // ── Retint the Lottie layers to brand-primary. Layer keypaths were derived
-  //    by inspecting the JSON (letter masks + Button). Colors in the source
-  //    JSON are cyan/teal; overriding with theme.colors.accent.primary makes
-  //    the animation read as brand pink regardless of theme mode.
+  // ── Lottie color filters ────────────────────────────────────────────────────
+  // Retint the Lottie layers to brand-primary. Layer keypaths were derived
+  // by inspecting the JSON (letter masks + Button). Colors in the source
+  // JSON are cyan/teal; overriding with theme.colors.accent.primary makes
+  // the animation read as brand pink regardless of theme mode.
   const brandColor = theme.colors.accent.primary;
   const sendRequestColorFilters = useMemo(
     () => [
@@ -142,16 +208,6 @@ export function SendRequestModal({
     [brandColor],
   );
 
-  // ── Render ─────────────────────────────────────────────────────────────────
-
-  const questionText =
-    step === 'confirm'
-      ? t('landing.request.confirmDouble')
-      : t('landing.request.confirmQuestion').replace('{name}', targetName);
-  const showButtons = step !== 'sending';
-  const lottieSource = step === 'sending' ? PLEASE_WAIT_ANIM : SEND_REQUEST_ANIM;
-  const lottieFilters = step === 'sending' ? undefined : sendRequestColorFilters;
-
   // Runtime text override for the pleasewait animation — the JSON ships
   // with "Please wait..." baked in; swap to "Sending Request" via Lottie's
   // per-platform text filter APIs. Only applied during the sending step.
@@ -164,6 +220,17 @@ export function SendRequestModal({
     () => [{ keypath: 'Please wait..', text: sendingText }],
     [sendingText],
   );
+
+  // ── Render ─────────────────────────────────────────────────────────────────
+
+  const isConfirmationFlow = step === 'ask' || step === 'confirm' || step === 'sending';
+  const questionText =
+    step === 'confirm'
+      ? t('landing.request.confirmDouble')
+      : t('landing.request.confirmQuestion').replace('{name}', targetName);
+  const showLottieButtons = step !== 'sending';
+  const lottieSource = step === 'sending' ? PLEASE_WAIT_ANIM : SEND_REQUEST_ANIM;
+  const lottieFilters = step === 'sending' ? undefined : sendRequestColorFilters;
 
   return (
     <Modal
@@ -186,70 +253,123 @@ export function SendRequestModal({
           onPress={(e) => e.stopPropagation?.()}
           testID="send-request-card"
         >
-          {/* Lottie at the top, compact fixed size */}
-          <View style={styles.lottieWrapper}>
-            <LottieView
-              key={step === 'sending' ? 'sending' : 'ask'}
-              source={lottieSource}
-              autoPlay
-              loop
-              style={styles.lottie}
-              colorFilters={lottieFilters}
-              textFiltersAndroid={
-                step === 'sending' ? sendingTextFiltersAndroid : undefined
-              }
-              textFiltersIOS={
-                step === 'sending' ? sendingTextFiltersIOS : undefined
-              }
-              testID={
-                step === 'sending' ? 'send-request-lottie-wait' : 'send-request-lottie-send'
-              }
-            />
-          </View>
 
-          {/* Question text — larger + bolder now that the card is compact */}
-          <View style={styles.textBlock}>
-            {step === 'confirm' ? (
-              <Heading variant="heading.lg" color="primary" align="center">
-                {questionText}
-              </Heading>
-            ) : (
-              <Heading variant="heading.md" color="primary" align="center">
-                {questionText}
-              </Heading>
-            )}
-          </View>
+          {/* ── Preflight loading ─────────────────────────────────────────── */}
+          {step === 'preflight_loading' && (
+            <View style={styles.spinnerBlock} testID="send-request-preflight-spinner">
+              <ActivityIndicator
+                size="large"
+                color={theme.colors.accent.primary}
+              />
+            </View>
+          )}
 
-          {showButtons && (
-            <View style={styles.buttonRow}>
-              <Row gap="lg" justify="center">
+          {/* ── Dismiss-only variants (can_request: false) ────────────────── */}
+          {(step === 'cannot_send' ||
+            step === 'already_friends' ||
+            step === 'request_pending') && (
+            <View style={styles.dismissBlock} testID={`send-request-blocked-${step}`}>
+              <View style={styles.textBlock}>
+                <Heading variant="heading.md" color="primary" align="center">
+                  {step === 'cannot_send'
+                    ? t('sendRequest.cannotSendTitle')
+                    : step === 'already_friends'
+                    ? t('sendRequest.alreadyFriendsTitle')
+                    : t('sendRequest.requestPendingTitle')}
+                </Heading>
+              </View>
+              <View style={styles.textBlock}>
+                <Text variant="body.md" color="secondary" align="center">
+                  {step === 'cannot_send'
+                    ? t('sendRequest.cannotSendBody')
+                    : step === 'already_friends'
+                    ? t('sendRequest.alreadyFriendsBody')
+                    : t('sendRequest.requestPendingBody')}
+                </Text>
+              </View>
+              <View style={styles.buttonRow}>
                 <Button
-                  label={t('landing.request.yes')}
+                  label={t('common.dismiss')}
                   variant="primary"
                   size="md"
                   fullWidth={false}
-                  onPress={step === 'confirm' ? handleYesConfirm : handleYesAsk}
-                  testID={
-                    step === 'confirm'
-                      ? 'send-request-yes-confirm'
-                      : 'send-request-yes-ask'
-                  }
-                />
-                <Button
-                  label={t('landing.request.no')}
-                  variant="ghost"
-                  size="md"
-                  fullWidth={false}
                   onPress={handleNo}
-                  testID={
-                    step === 'confirm'
-                      ? 'send-request-no-confirm'
-                      : 'send-request-no-ask'
-                  }
+                  testID="send-request-dismiss"
                 />
-              </Row>
+              </View>
             </View>
           )}
+
+          {/* ── Confirmation flow (can_request: true) ─────────────────────── */}
+          {isConfirmationFlow && (
+            <>
+              {/* Lottie at the top, compact fixed size */}
+              <View style={styles.lottieWrapper}>
+                <LottieView
+                  key={step === 'sending' ? 'sending' : 'ask'}
+                  source={lottieSource}
+                  autoPlay
+                  loop
+                  style={styles.lottie}
+                  colorFilters={lottieFilters}
+                  textFiltersAndroid={
+                    step === 'sending' ? sendingTextFiltersAndroid : undefined
+                  }
+                  textFiltersIOS={
+                    step === 'sending' ? sendingTextFiltersIOS : undefined
+                  }
+                  testID={
+                    step === 'sending' ? 'send-request-lottie-wait' : 'send-request-lottie-send'
+                  }
+                />
+              </View>
+
+              {/* Question text — larger + bolder now that the card is compact */}
+              <View style={styles.textBlock}>
+                {step === 'confirm' ? (
+                  <Heading variant="heading.lg" color="primary" align="center">
+                    {questionText}
+                  </Heading>
+                ) : (
+                  <Heading variant="heading.md" color="primary" align="center">
+                    {questionText}
+                  </Heading>
+                )}
+              </View>
+
+              {showLottieButtons && (
+                <View style={styles.buttonRow}>
+                  <Row gap="lg" justify="center">
+                    <Button
+                      label={t('landing.request.yes')}
+                      variant="primary"
+                      size="md"
+                      fullWidth={false}
+                      onPress={step === 'confirm' ? handleYesConfirm : handleYesAsk}
+                      testID={
+                        step === 'confirm'
+                          ? 'send-request-yes-confirm'
+                          : 'send-request-yes-ask'
+                      }
+                    />
+                    <Button
+                      label={t('landing.request.no')}
+                      variant="ghost"
+                      size="md"
+                      fullWidth={false}
+                      onPress={handleNo}
+                      testID={
+                        step === 'confirm'
+                          ? 'send-request-no-confirm'
+                          : 'send-request-no-ask'
+                      }
+                    />
+                  </Row>
+                </View>
+              )}
+            </>
+          )}
+
         </Pressable>
       </Pressable>
     </Modal>
@@ -281,6 +401,16 @@ function createStyles(theme: Theme, screenWidth: number, screenHeight: number) {
       alignItems: 'center',
       ...theme.shadows.lg,
     },
+    spinnerBlock: {
+      paddingVertical: theme.spacing.xxl,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    dismissBlock: {
+      width: '100%',
+      alignItems: 'center',
+      paddingTop: theme.spacing.lg,
+    },
     lottieWrapper: {
       width: LOTTIE_SIZE,
       height: LOTTIE_SIZE,
@@ -299,6 +429,7 @@ function createStyles(theme: Theme, screenWidth: number, screenHeight: number) {
     },
     buttonRow: {
       width: '100%',
+      alignItems: 'center',
     },
   });
 }
