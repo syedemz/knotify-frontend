@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-04 (story 17.F6.1 shipped: useDeckQuery converted from useQuery → useInfiniteQuery with cursor pagination; DECK_PAGE_SIZE=20 exported; matchApi.getDeck extended with optional cursor query param; MarriageLandingScreen auto-fetch trigger (near-end useEffect + nextPageFiredRef guard); between-deck LoadingState in card slot; "come back later" / deckExhausted empty-state branch removed; labels.en.json + labels.ur.json: deckExhausted.title + deckExhausted.description deleted; existing landing screen tests updated for new useInfiniteQuery mock shape; +11 new tests (7 deckAutoFetch + 4 useDeckQuery); 3102 total tests pass; tsc: zero errors; eslint: zero warnings (208 pre-existing))
+last_updated: 2026-12-04 (story 17.F6.2 shipped: new DeckRefreshingAnimation component (three-dot native-driver pulse animation in accent.primary, staggered 150ms, infinite loop); replaces LoadingState in MarriageLandingScreen between-deck slot; testID deck-next-page-loading preserved on DeckRefreshingAnimation so existing deckAutoFetch tests pass unchanged; +8 new tests in DeckRefreshingAnimation.test.tsx; tsc: zero errors; eslint: zero warnings)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -343,7 +343,7 @@ stories:
   - id: 17.F6.2
     title: Themed between-deck loading animation (DeckRefreshingAnimation)
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 186
     depends_on: [17.F6.1]
     acceptance_criteria:

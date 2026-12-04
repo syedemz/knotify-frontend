@@ -33,10 +33,10 @@
  * **Auto-fetch next page (story 17.F6.1):** when `currentDeckIndex` nears the
  * end of the loaded pool (`currentDeckIndex >= deck.length - NEAR_END_THRESHOLD`)
  * AND `hasNextPage` AND `!isFetchingNextPage`, the screen automatically calls
- * `fetchNextPage()`. While the fetch is in-flight, `LoadingState` is rendered
- * in the card slot. The "come back later" / `deckExhausted` empty-state has
- * been removed — the endless-loop cursor-advance backend means a new page is
- * always available.
+ * `fetchNextPage()`. While the fetch is in-flight, `DeckRefreshingAnimation`
+ * (three-dot pulse, story 17.F6.2) is rendered in the card slot. The
+ * "come back later" / `deckExhausted` empty-state has been removed — the
+ * endless-loop cursor-advance backend means a new page is always available.
  *
  * **Deck-advance resets (AC5 + S4):** a `useEffect` on `currentDeckIndex`
  * resets `tabBarHidden.value` to 0 AND scrolls to the top, so both
@@ -85,6 +85,7 @@ import { HeaderBar } from '../components/HeaderBar';
 import { DeckCard } from '../components/DeckCard';
 import { CollapsingActionBar } from '../components/CollapsingActionBar';
 import { SendRequestModal } from '../components/SendRequestModal';
+import { DeckRefreshingAnimation } from '../components/DeckRefreshingAnimation';
 import { tabBarHidden } from '@/state/ui/tabBarHidden';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -529,10 +530,8 @@ export function MarriageLandingScreen(): React.ReactElement {
         <Animated.View style={cardAnimatedStyle} testID="deck-card-wrapper">
           {currentDeckIndex >= deck.length ? (
             /* Between-deck loading state — next page is in-flight (or pending
-               the auto-fetch trigger). Replaced by a polished animation in
-               story 17.F6.2. */
-            <LoadingState
-              message={t('common.loading')}
+               the auto-fetch trigger). Three-dot pulse animation (story 17.F6.2). */
+            <DeckRefreshingAnimation
               testID="deck-next-page-loading"
             />
           ) : (

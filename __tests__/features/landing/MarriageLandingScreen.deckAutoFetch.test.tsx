@@ -7,8 +7,8 @@
  * (AC2) When the user advances to the end of the loaded pool (currentDeckIndex >= deck.length),
  *       `fetchNextPage` is called (auto-fetch trigger).
  * (AC3) While the next-page fetch is in-flight (`isFetchingNextPage: true` AND
- *       `currentDeckIndex >= deck.length`), `deck-next-page-loading` renders in
- *       the card slot.
+ *       `currentDeckIndex >= deck.length`), `deck-next-page-loading`
+ *       (`DeckRefreshingAnimation`) renders in the card slot.
  * (AC4) `CollapsingActionBar` is hidden while loading state renders.
  * (AC5) When a new page lands (deck.length grows), the user can keep swiping.
  */
@@ -226,7 +226,7 @@ describe('AC2: fetchNextPage triggered when currentDeckIndex nears deck.length',
   });
 });
 
-// ── (AC3) LoadingState renders when currentDeckIndex >= deck.length ───────────
+// ── (AC3) DeckRefreshingAnimation renders when currentDeckIndex >= deck.length ──
 
 describe('AC3: loading state renders in card slot when deck is exhausted', () => {
   it('after advancing past all loaded cards, deck-next-page-loading is visible', async () => {
