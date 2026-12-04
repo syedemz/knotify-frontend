@@ -88,6 +88,8 @@ function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
     partners_religious_level: null, professional_category: null,
     profile_complete_verified: true, relation: null, salary_range: null,
     preferences: null,
+    selfie_key: null,
+    profile_image_keys: [],
     created_at: "2026-11-13T13:00:00.000Z", updated_at: "2026-11-13T13:00:00.000Z",
     deleted_at: null,
     ...overrides,

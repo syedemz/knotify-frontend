@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-03 (pre-dispatch review applied: A1 dropped phantom `backend:F1.7` on 17.F2.3 — push stack already shipped pre-phase-15; A2 Page29→Page28 fix on 17.F8.4; B4 collapsed `blocked`/`criteria_not_met` reason copy on 17.F4.7 to prevent identity leak; C1 added backend-only comment headers to F2/F5/F8; C2 reshaped 17.F4.6 to add a separate `BlockedCard.tsx` (visually matches `BookmarkCard`, no refactor — `BookmarkCard.tsx` untouched); C5 added `['can-request']` predicate-invalidation to 17.F7.6)
+last_updated: 2026-12-04 (story 17.F8.5 shipped: Page31FaceCaptureScreen selfie upload integration; SelfieUploadState machine; dual-write TODO(mock-only) setFaceSelfieUri + real setSelfieKey; upload failure shows retry button, blocks navigation; Continue gated on uploaded state only; selfie-upload error labels added to EN + UR; 15 new Page31 tests all pass; 898 onboarding tests pass; tsc zero errors; eslint zero src warnings)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -75,7 +75,8 @@ stories:
   - id: 17.F1.1
     title: Professional-category dropdown split (MBBS/MD vs PhD) + stale-memory housekeeping
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 171
     depends_on: []
     acceptance_criteria:
       - `src/config/options/professionalCategory.json` has `"Medicine"` removed and two new entries added in its place `"Medicine — Doctor (MBBS / MD / MS / DM)"` and `"Medicine — PhD / Research"`.
@@ -99,7 +100,8 @@ stories:
   - id: 17.F2.3
     title: Push-token registration on first authenticated boot + OS notification handler
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 172
     depends_on: []
     acceptance_criteria:
       - `src/state/auth/AuthProvider.tsx` calls `registerForPushNotifications()` (already defined in `src/services/push/expoPush.ts`) exactly once per auth session the moment `status` flips to `'authenticated'`. Guard with a `useRef<boolean>` sentinel to avoid double-fires across remounts.
@@ -113,7 +115,8 @@ stories:
   - id: 17.F2.4
     title: Deep-link tap handler + foreground-event handler for incoming notifications
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 173
     depends_on: [17.F2.3]
     acceptance_criteria:
       - New module `src/services/push/notificationHandlers.ts` exports `useNotificationTapListener()` that mounts `Notifications.addNotificationResponseReceivedListener` (backgrounded/killed-app taps) and `addNotificationReceivedListener` (foreground delivery) and cleans up on unmount.
@@ -129,7 +132,8 @@ stories:
   - id: 17.F2.5
     title: Bell icon dropdown + unread-dot wiring on landing header
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 174
     depends_on: [backend:F2.2, 17.F2.4]
     acceptance_criteria:
       - New module `src/features/notifications/api.ts` exports `NOTIFICATIONS_QUERY_KEY = ['notifications'] as const`, `useNotificationsQuery()` (`GET /v1/notifications?limit=10`), and `useMarkAllNotificationsReadMutation()` (`POST /v1/notifications/mark-all-read`; invalidates `['notifications']` on success + optimistically sets every `read_at` to `now()` in the cache so the bell dot disappears instantly).
@@ -144,7 +148,8 @@ stories:
   - id: 17.F2.6
     title: Chat tab count badge + Explore tab dot + per-chat-row unread pill
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 175
     depends_on: [backend:F2.2, 17.F2.5]
     acceptance_criteria:
       - `src/navigation/AppTabs.tsx` — Chat tab icon renders a small count badge pill (circle, `theme.colors.notification.dot` bg, white text, positioned top-right of the icon) when `useRoomsQuery()` has at least one room with `unreadCount > 0`. Badge content = sum of all rooms' `unreadCount`. Hidden when total = 0.
@@ -160,7 +165,8 @@ stories:
   - id: 17.F3.1
     title: Chat message pagination UX — asymmetric 20/30 via onEndReached
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 176
     depends_on: []
     acceptance_criteria:
       - `src/features/chat/api.ts` — `useMessagesQuery(roomId)` adjusts the `limit` per call:
@@ -178,7 +184,8 @@ stories:
   - id: 17.F4.4
     title: Block button on OtherProfileScreen (ContactActionsSection)
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 177
     depends_on: [backend:F4.1]
     acceptance_criteria:
       - `src/features/profile-sections/sections/ContactActionsSection.tsx` — add a `BlockActionButton` row. Rendered only when the props indicate `source: 'friend' | 'request'` (NOT on deck preview, NOT on self-profile).
@@ -192,7 +199,8 @@ stories:
   - id: 17.F4.5
     title: Block button on deck swipe card
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 178
     depends_on: [backend:F4.1]
     acceptance_criteria:
       - `src/features/landing/components/DeckCard.tsx` — add a small ghost icon button in the **bottom-left corner** of the card, inside card bounds.
@@ -206,7 +214,8 @@ stories:
   - id: 17.F4.6
     title: Blocked subtab on ExploreHomeScreen + standalone BlockedCard component
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 179
     depends_on: [backend:F4.1]
     acceptance_criteria:
       - New component `src/features/blocks/components/BlockedCard.tsx`. Visually matches `BookmarkCard` (portrait 3:4 aspect, full-bleed `Image` via `resolveDummyPhoto()`, flat `rgba(0,0,0,0.55)` scrim, `Heading` + `Text` overlay, `accent.primary` 3px border, `shadows.sm`) so the Blocked grid feels consistent with the Bookmarks grid. Props: `{ profile, onPress, testID }`. **Do NOT touch `src/features/bookmarks/components/BookmarkCard.tsx` — leave it exactly as-is.** No shared extraction, no renaming, no "thin wrapper." Two sibling components by design per user decision 2026-12-03 (C2 Option 2 in `QA/concerns.txt`).
@@ -222,7 +231,8 @@ stories:
   - id: 17.F4.7
     title: Preflight can-request check wired into SendRequestModal
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 180
     depends_on: [backend:F4.3]
     acceptance_criteria:
       - `src/features/friendRequests/api.ts` gains `useCanRequestQuery(userId)` keyed `['can-request', userId]`, 30-second `staleTime`. Fetches `GET /v1/users/:userId/can-request`. Return shape: `{ can_request: true } | { can_request: false, reason: 'blocked' | 'criteria_not_met' | 'already_friends' | 'request_pending' }`.
@@ -247,7 +257,8 @@ stories:
   - id: 17.F5.4
     title: FilterScreen UI with 7 filter sections + inbound-profession switch
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 181
     depends_on: [17.F1.1, 17.F5.5]
     acceptance_criteria:
       - New dependency `@miblanchard/react-native-slider` added to `package.json` (used for the age range dual-thumb slider). If an alternative RN-only slider in the existing catalog works, use it instead and skip the new dep (record decision in story completion notes).
@@ -272,7 +283,8 @@ stories:
   - id: 17.F5.5
     title: Filter state persistence hook (GET + PATCH /v1/profile/filters)
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 182
     depends_on: [backend:F5.2]
     acceptance_criteria:
       - New module `src/features/filter/api.ts` exports:
@@ -287,7 +299,8 @@ stories:
   - id: 17.F5.6
     title: Deck query includes filter signature so Apply refreshes the deck
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 183
     depends_on: [17.F5.5]
     acceptance_criteria:
       - Locate the existing `useDeckQuery` (likely in `src/features/landing/api.ts` or similar). Extend its `queryKey` from `['deck']` to `['deck', filterSignature]` where `filterSignature` is a deterministic hash of the current `useDeckFiltersQuery().data` (stable `JSON.stringify` with sorted keys, SHA-1 or simpler deterministic string — SHA-1 preferred via `crypto-js` if already in deps, otherwise a plain sort-and-stringify is acceptable).
@@ -299,7 +312,8 @@ stories:
   - id: 17.F5.7
     title: FilterScreen empty-state when filters exclude every candidate
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 184
     depends_on: [17.F5.6, 17.F6.1]
     acceptance_criteria:
       - `src/features/landing/screens/MarriageLandingScreen.tsx` — when `useDeckQuery` returns `deck.length === 0 && !isLoading && !isFetchingNextPage`, render a dedicated empty state:
@@ -316,7 +330,8 @@ stories:
   - id: 17.F6.1
     title: Delete "come back later" copy; auto-fetch next page when current deck exhausts
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 185
     depends_on: [backend:F1.3]
     acceptance_criteria:
       - Locate the current deck-exhausted copy in `MarriageLandingScreen` (grep "come back later" or "SEEN ALL PROFILES"). Delete the branch entirely — remove the empty-state component mount at that location and delete the strings from `labels.en.json` + `labels.ur.json`.
@@ -328,7 +343,8 @@ stories:
   - id: 17.F6.2
     title: Themed between-deck loading animation (DeckRefreshingAnimation)
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 186
     depends_on: [17.F6.1]
     acceptance_criteria:
       - New component `src/features/landing/components/DeckRefreshingAnimation.tsx`. Pure RN implementation — three dots pulsing in `theme.colors.accent.primary`, staggered 150ms, infinite loop while mounted. Uses `Animated.View` + `useNativeDriver: true`. No new animation library.
@@ -342,7 +358,8 @@ stories:
   - id: 17.F7.2
     title: EditModal shell + SectionPencil icons on MyProfileScreen
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 187
     depends_on: []
     acceptance_criteria:
       - New dependency `expo-blur` added to `package.json` (used by `EditModal` backdrop). Recorded in the PRD teardown section if ever reverted.
@@ -358,7 +375,8 @@ stories:
   - id: 17.F7.3
     title: Fully-editable section modals (AboutMe, MarriageIntentions, FuturePlans, Personality, ProfessionalCareer, Address)
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 188
     depends_on: [17.F7.2, 17.F7.6]
     acceptance_criteria:
       - Six new modal components, co-located with their sections:
@@ -377,7 +395,8 @@ stories:
   - id: 17.F7.4
     title: Mixed-section edit modals (Parents, Education, Faith) with locked rows
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 189
     depends_on: [17.F7.2, 17.F7.6]
     acceptance_criteria:
       - Three new modal components:
@@ -392,7 +411,8 @@ stories:
   - id: 17.F7.5
     title: Siblings list editor modal (add/edit/remove)
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 190
     depends_on: [17.F7.2, 17.F7.6]
     acceptance_criteria:
       - New component `src/features/profile-sections/sections/SiblingsEditModal.tsx`.
@@ -405,7 +425,8 @@ stories:
   - id: 17.F7.6
     title: useUpdateProfileMutation with optimistic update + cross-surface cache invalidation
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 191
     depends_on: [backend:F7.1]
     acceptance_criteria:
       - New hook in `src/features/profile/api.ts`:
@@ -425,7 +446,8 @@ stories:
   - id: 17.F8.3
     title: Frontend upload service (presign + PUT + typed errors)
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 192
     depends_on: [backend:F1.5]
     acceptance_criteria:
       - New module `src/services/uploads/photoUpload.ts`. Exports `uploadPhoto(file: { uri: string, contentType: string, fileName: string }, kind: 'selfie' | 'profile_image'): Promise<string>` — returns the S3 object key on success.
@@ -443,7 +465,8 @@ stories:
   - id: 17.F8.4
     title: Page 28 profile-image upload integration
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 193
     depends_on: [17.F8.3]
     acceptance_criteria:
       - `src/features/onboarding/draftSchema.ts` — add two new fields: `selfie_key: string | null` and `profile_image_keys: string[]` (default `[]`).
@@ -460,7 +483,8 @@ stories:
   - id: 17.F8.5
     title: Page 31 selfie upload integration (coexists with mock-only secure-store)
     agent: frontenddeveloper
-    done: false
+    done: true
+    tracking_issue: 194
     depends_on: [17.F8.3]
     acceptance_criteria:
       - `src/features/onboarding/screens/Page31FaceCaptureScreen.tsx`:

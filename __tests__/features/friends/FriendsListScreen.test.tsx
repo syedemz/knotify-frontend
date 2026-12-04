@@ -162,6 +162,8 @@ function makeProfile(user_id: string, first_name: string, last_name: string): Us
     relation: 'Marriage',
     salary_range: null,
     preferences: null,
+    selfie_key: null,
+    profile_image_keys: [],
     created_at: '2024-01-01T00:00:00.000Z',
     updated_at: '2024-01-01T00:00:00.000Z',
     deleted_at: null,

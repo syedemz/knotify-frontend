@@ -31,11 +31,30 @@ import { View } from "react-native";
 // ── Module mocks ──────────────────────────────────────────────────────────────
 
 // Stub MarriageLandingScreen so the first-tab render is lightweight.
+// Kept for completeness — AppTabs no longer imports it directly (it goes via
+// MarriageStack) but the stub ensures any deep import chain is short-circuited.
 jest.mock("@/features/landing/screens/MarriageLandingScreen", () => {
   const RN = require("react-native") as typeof import("react-native");
   const Rct = require("react") as typeof import("react");
   return {
     MarriageLandingScreen: function MockMarriageLandingScreen() {
+      return Rct.createElement(
+        RN.Text,
+        { testID: "marriage-landing-screen" },
+        "MARRIAGE_SCREEN",
+      );
+    },
+  };
+});
+
+// Stub MarriageStack (story 17.F5.4) — AppTabs now registers MarriageStack as
+// the Marriage tab component instead of MarriageLandingScreen directly.
+// The stub renders the same testID so existing test assertions continue to pass.
+jest.mock("@/navigation/MarriageStack", () => {
+  const RN = require("react-native") as typeof import("react-native");
+  const Rct = require("react") as typeof import("react");
+  return {
+    MarriageStack: function MockMarriageStack() {
       return Rct.createElement(
         RN.Text,
         { testID: "marriage-landing-screen" },
@@ -102,11 +121,17 @@ jest.mock("react-native-gesture-handler", () => {
 // directly with synthetic BottomTabBarProps.
 let capturedTabBarProp: ((props: any) => React.JSX.Element | null) | undefined;
 
+// Captured screen options keyed by screen name. The Navigator mock populates
+// this map so badge / dot tests can invoke the `tabBarIcon` render function
+// directly with synthetic icon props.
+const capturedScreenOptions: Record<string, any> = {};
+
 // Mock createBottomTabNavigator to avoid the native Animated driver call
 // that BottomTabBar triggers in Jest (React renderer version mismatch).
 // The stub renders the first registered screen component unconditionally —
 // this is enough to assert that AppTabs wires the correct placeholder screens.
-// It also captures the `tabBar` prop so CollapsingTabBar can be tested directly.
+// It also captures the `tabBar` prop so CollapsingTabBar can be tested directly,
+// and captures each Screen's `options` so icon-badge tests can call tabBarIcon.
 jest.mock("@react-navigation/bottom-tabs", () => {
   const Rct = require("react") as typeof import("react");
   const RN = require("react-native") as typeof import("react-native");
@@ -122,6 +147,15 @@ jest.mock("@react-navigation/bottom-tabs", () => {
         Rct.Children.forEach(props.children, function(child: any) {
           if (child && child.props && child.props.component) {
             screens.push(child.props.component);
+            // Capture the options (may be a function or object) keyed by name.
+            if (child.props.name) {
+              const rawOpts = child.props.options;
+              // Options can be a function (route) => opts or a plain object.
+              const opts = typeof rawOpts === 'function'
+                ? rawOpts({ route: { name: child.props.name, key: child.props.name + '-key' } })
+                : (rawOpts ?? {});
+              capturedScreenOptions[child.props.name as string] = opts;
+            }
           }
         });
         if (screens.length === 0) return null;
@@ -193,6 +227,39 @@ jest.mock("@/features/friendRequests/FriendRequestSubscriptionListener", () => {
   };
 });
 
+// useNotificationTapListener (story 17.F2.4) is called inside AppTabs.
+// Mock it so AppTabs tests do not pull in expo-notifications / AuthProvider /
+// QueryClient / chat api dependency chain.
+jest.mock("@/services/push/notificationHandlers", () => ({
+  useNotificationTapListener: jest.fn(),
+}));
+
+// ── 17.F2.6: Mocks for badge/dot data hooks ───────────────────────────────────
+
+// useRoomsQuery mock — tests override mockUseRoomsQuery.mockReturnValue.
+const mockUseRoomsQuery = jest.fn(() => ({ data: [] as any[] }));
+jest.mock("@/features/chat/api", () => ({
+  useRoomsQuery: function() { return mockUseRoomsQuery(); },
+  ROOMS_QUERY_KEY: ['rooms'],
+}));
+
+// useIncomingRequestsQuery mock — tests override mockUseIncomingRequestsQuery.
+const mockUseIncomingRequestsQuery = jest.fn(() => ({ data: [] as any[] }));
+
+// useNotificationsQuery mock.
+const mockUseNotificationsQuery = jest.fn(() => ({ data: [] as any[] }));
+
+jest.mock("@/features/friendRequests/api", () => ({
+  useIncomingRequestsQuery: function() { return mockUseIncomingRequestsQuery(); },
+  INCOMING_REQUESTS_QUERY_KEY: ['friend-requests', 'incoming'],
+}));
+
+jest.mock("@/features/notifications/api", () => ({
+  useNotificationsQuery: function() { return mockUseNotificationsQuery(); },
+  NOTIFICATIONS_QUERY_KEY: ['notifications'],
+  useMarkAllNotificationsReadMutation: () => ({ mutate: jest.fn() }),
+}));
+
 /* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
 
 // ── Imports under test ────────────────────────────────────────────────────────
@@ -234,7 +301,15 @@ function makeTabBarProps(tabName: string, route?: Record<string, unknown>) {
 describe("AppTabs", () => {
   beforeEach(() => {
     capturedTabBarProp = undefined;
+    // Clear captured screen options between tests so each renderAppTabs() call
+    // starts with a fresh capture.
+    Object.keys(capturedScreenOptions).forEach((k) => {
+      delete capturedScreenOptions[k];
+    });
     mockGetFocusedRouteNameFromRoute.mockReset();
+    mockUseRoomsQuery.mockReturnValue({ data: [] });
+    mockUseIncomingRequestsQuery.mockReturnValue({ data: [] });
+    mockUseNotificationsQuery.mockReturnValue({ data: [] });
   });
 
   it("given AppTabs renders, then it mounts without throwing", () => {
@@ -367,5 +442,97 @@ describe("CollapsingTabBar — non-Chat tabs", () => {
     const { queryByTestId } = renderTabBar(props);
 
     expect(queryByTestId("bottom-tab-bar")).not.toBeNull();
+  });
+});
+
+// ── 17.F2.6: Chat tab count badge ────────────────────────────────────────────
+//
+// Renders the `tabBarIcon` function captured from the Chat Screen's options
+// and asserts badge testID presence/absence.
+
+/**
+ * Renders the tabBarIcon for `screenName` from the captured screen options.
+ * Returns RNTL query utilities.
+ */
+function renderTabIcon(screenName: string, iconProps = { color: '#000', size: 24 }) {
+  const opts = capturedScreenOptions[screenName];
+  if (!opts || typeof opts.tabBarIcon !== 'function') {
+    throw new Error(`No tabBarIcon captured for screen "${screenName}"`);
+  }
+  const element = opts.tabBarIcon(iconProps) as React.ReactElement;
+  return render(<ThemeProvider>{element}</ThemeProvider>);
+}
+
+describe("AppTabs — 17.F2.6 Chat tab count badge", () => {
+  it("given summed unreadCount > 0, when Chat tab icon renders, then badge is visible", () => {
+    mockUseRoomsQuery.mockReturnValue({
+      data: [
+        { roomId: 'r1', userA: 'a', userB: 'b', lastMessageAt: null, lastMessagePreview: null, lastMessageSenderId: null, lastMessageId: null, unreadCount: 2 },
+        { roomId: 'r2', userA: 'a', userB: 'c', lastMessageAt: null, lastMessagePreview: null, lastMessageSenderId: null, lastMessageId: null, unreadCount: 3 },
+      ],
+    });
+    renderAppTabs();
+    const { queryByTestId } = renderTabIcon("Chat");
+    expect(queryByTestId("chat-tab-badge")).not.toBeNull();
+  });
+
+  it("given summed unreadCount === 0, when Chat tab icon renders, then badge is NOT visible", () => {
+    mockUseRoomsQuery.mockReturnValue({
+      data: [
+        { roomId: 'r1', userA: 'a', userB: 'b', lastMessageAt: null, lastMessagePreview: null, lastMessageSenderId: null, lastMessageId: null, unreadCount: 0 },
+      ],
+    });
+    renderAppTabs();
+    const { queryByTestId } = renderTabIcon("Chat");
+    expect(queryByTestId("chat-tab-badge")).toBeNull();
+  });
+
+  it("given no rooms (empty list), when Chat tab icon renders, then badge is NOT visible", () => {
+    mockUseRoomsQuery.mockReturnValue({ data: [] });
+    renderAppTabs();
+    const { queryByTestId } = renderTabIcon("Chat");
+    expect(queryByTestId("chat-tab-badge")).toBeNull();
+  });
+});
+
+// ── 17.F2.6: Explore tab dot ──────────────────────────────────────────────────
+
+describe("AppTabs — 17.F2.6 Explore tab dot", () => {
+  it("given incoming requests non-empty, when Explore tab icon renders, then dot is visible", () => {
+    mockUseIncomingRequestsQuery.mockReturnValue({
+      data: [{ request_id: 'req-1', from_user_id: 'u1', to_user_id: 'u2', status: 'pending', created_at: '' }],
+    });
+    mockUseNotificationsQuery.mockReturnValue({ data: [] });
+    renderAppTabs();
+    const { queryByTestId } = renderTabIcon("Explore");
+    expect(queryByTestId("explore-tab-dot")).not.toBeNull();
+  });
+
+  it("given unread friend_request_accepted notification exists, when Explore tab icon renders, then dot is visible", () => {
+    mockUseIncomingRequestsQuery.mockReturnValue({ data: [] });
+    mockUseNotificationsQuery.mockReturnValue({
+      data: [{ notification_id: 'n1', type: 'friend_request_accepted', actor_user_id: 'u1', actor_photo_url: null, actor_first_name: 'Alice', room_id: null, created_at: '', read_at: null }],
+    });
+    renderAppTabs();
+    const { queryByTestId } = renderTabIcon("Explore");
+    expect(queryByTestId("explore-tab-dot")).not.toBeNull();
+  });
+
+  it("given no incoming requests and no unread friend_request_accepted, when Explore tab icon renders, then dot is NOT visible", () => {
+    mockUseIncomingRequestsQuery.mockReturnValue({ data: [] });
+    mockUseNotificationsQuery.mockReturnValue({ data: [] });
+    renderAppTabs();
+    const { queryByTestId } = renderTabIcon("Explore");
+    expect(queryByTestId("explore-tab-dot")).toBeNull();
+  });
+
+  it("given friend_request_accepted notification with read_at set, when Explore tab icon renders, then dot is NOT visible (already read)", () => {
+    mockUseIncomingRequestsQuery.mockReturnValue({ data: [] });
+    mockUseNotificationsQuery.mockReturnValue({
+      data: [{ notification_id: 'n1', type: 'friend_request_accepted', actor_user_id: 'u1', actor_photo_url: null, actor_first_name: 'Alice', room_id: null, created_at: '', read_at: '2026-12-03T00:00:00.000Z' }],
+    });
+    renderAppTabs();
+    const { queryByTestId } = renderTabIcon("Explore");
+    expect(queryByTestId("explore-tab-dot")).toBeNull();
   });
 });

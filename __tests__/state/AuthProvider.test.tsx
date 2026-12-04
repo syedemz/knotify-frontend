@@ -6,10 +6,25 @@
  * - silent-refresh failure fallthrough: status becomes 'unauthenticated'.
  * - signOut clears the query cache (queryClient.clear() called after cognitoClient.signOut()).
  * - useAuth() throws when called outside AuthProvider.
+ *
+ * Acceptance criteria covered (story 17.F2.3):
+ * - registerForPushNotifications is called once when status transitions to 'authenticated'.
+ * - registerForPushNotifications is NOT called again on remount.
  */
 
 import React from "react";
 import { renderHook, act, waitFor } from "@testing-library/react-native";
+
+// ── push registration mock ─────────────────────────────────────────────────
+
+const mockRegisterForPushNotifications = jest.fn<Promise<string | null>, []>(
+  () => Promise.resolve(null),
+);
+
+jest.mock("@/services/push/expoPush", () => ({
+  registerForPushNotifications: (...args: unknown[]) =>
+    mockRegisterForPushNotifications(...(args as [])),
+}));
 
 // ── cognitoClient mock ─────────────────────────────────────────────────────
 
@@ -67,6 +82,7 @@ function makeWrapper() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockRegisterForPushNotifications.mockResolvedValue(null);
 });
 
 // ── Outside provider ───────────────────────────────────────────────────────
@@ -291,5 +307,72 @@ describe("AuthProvider signOut", () => {
     });
 
     expect(mockQueryClientClear).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ── Push-token registration on authenticated transition (story 17.F2.3) ───
+
+describe("AuthProvider push-token registration", () => {
+  it("given a successful silent-refresh, when status becomes authenticated, then registerForPushNotifications is called once", async () => {
+    mockRefreshSession.mockResolvedValue(MOCK_TOKENS);
+
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper() });
+
+    await waitFor(() => {
+      expect(result.current.status).toBe("authenticated");
+    });
+
+    // Allow the fire-and-forget effect to settle.
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(mockRegisterForPushNotifications).toHaveBeenCalledTimes(1);
+  });
+
+  it("given status is authenticated, when the hook remounts, then registerForPushNotifications is NOT called again", async () => {
+    mockRefreshSession.mockResolvedValue(MOCK_TOKENS);
+
+    const { result, rerender } = renderHook(() => useAuth(), {
+      wrapper: makeWrapper(),
+    });
+
+    await waitFor(() => {
+      expect(result.current.status).toBe("authenticated");
+    });
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const callCountAfterFirstMount = mockRegisterForPushNotifications.mock.calls.length;
+    expect(callCountAfterFirstMount).toBe(1);
+
+    // Trigger a remount of the hook consumer (the wrapper stays mounted,
+    // simulating a navigation stack remount).
+    rerender({});
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // Must still be 1 — the sentinel prevents double-registration.
+    expect(mockRegisterForPushNotifications).toHaveBeenCalledTimes(1);
+  });
+
+  it("given refresh fails, when status is unauthenticated, then registerForPushNotifications is NOT called", async () => {
+    mockRefreshSession.mockRejectedValue(new Error("Token expired"));
+
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper() });
+
+    await waitFor(() => {
+      expect(result.current.status).toBe("unauthenticated");
+    });
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(mockRegisterForPushNotifications).not.toHaveBeenCalled();
   });
 });

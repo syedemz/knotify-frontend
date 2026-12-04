@@ -34,6 +34,7 @@ import type { SignInOutput } from 'aws-amplify/auth';
 
 import { cognitoClient, type SessionTokens } from '@/services/auth/cognitoClient';
 import type { SignInInput } from '@/services/auth/cognitoClient';
+import { registerForPushNotifications } from '@/services/push/expoPush';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -199,6 +200,34 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
     silentRefresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // ── Push-token registration ───────────────────────────────────────────────
+
+  // Sentinel prevents double-fires on remounts within the same auth session.
+  // Reset to false on sign-out so a fresh sign-in registers again.
+  const pushRegisteredRef = useRef(false);
+
+  useEffect(() => {
+    if (status !== 'authenticated') {
+      // Reset sentinel when the session ends so the next login re-registers.
+      if (status === 'unauthenticated') {
+        pushRegisteredRef.current = false;
+      }
+      return;
+    }
+
+    if (pushRegisteredRef.current) {
+      return;
+    }
+
+    pushRegisteredRef.current = true;
+
+    // Fire-and-forget: errors are non-fatal (push is a best-effort feature).
+    registerForPushNotifications().catch(() => {
+      // Registration failed — reset sentinel so the next remount retries once.
+      pushRegisteredRef.current = false;
+    });
+  }, [status]);
 
   // ── Sign-in ───────────────────────────────────────────────────────────────
 

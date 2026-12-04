@@ -7,9 +7,9 @@
 import { createEmptyDraft } from '@/features/onboarding/draftSchema';
 
 describe('createEmptyDraft', () => {
-  it('returns a draft with schemaVersion 4', () => {
+  it('returns a draft with schemaVersion 5', () => {
     const draft = createEmptyDraft();
-    expect(draft.schemaVersion).toBe(4);
+    expect(draft.schemaVersion).toBe(5);
   });
 
   it('returns a draft with lastCheckpoint null', () => {
@@ -51,6 +51,16 @@ describe('createEmptyDraft', () => {
   it('returns a draft with faceSelfieUri null', () => {
     const draft = createEmptyDraft();
     expect(draft.faceSelfieUri).toBeNull();
+  });
+
+  it('returns a draft with selfie_key null', () => {
+    const draft = createEmptyDraft();
+    expect(draft.selfie_key).toBeNull();
+  });
+
+  it('returns a draft with empty profile_image_keys array', () => {
+    const draft = createEmptyDraft();
+    expect(draft.profile_image_keys).toEqual([]);
   });
 
   it('returns a draft with createdAt and updatedAt ISO strings', () => {

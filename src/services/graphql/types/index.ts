@@ -46,6 +46,14 @@ export interface ChatRoom {
    * the flag type-check — all real server responses populate it.
    */
   readonly friendshipActive?: boolean;
+  /**
+   * Number of unread messages in this room for the signed-in user.
+   *
+   * Provided by the backend as part of `listMyRooms` (backend phase-15 F2.2).
+   * `0` or absent when there are no unread messages.
+   * Kept optional so legacy fixtures that predate the field still type-check.
+   */
+  readonly unreadCount?: number;
   /** ISO-8601 creation timestamp. Not returned by `listMyRooms` / `createOrGetRoom` — optional for fixture flexibility only. */
   readonly createdAt?: string;
   /** ISO-8601 last-updated timestamp. Not present on the real schema (confirmed 2026-11-17 via `listMyRooms` validation error); kept optional to permit fixtures. */

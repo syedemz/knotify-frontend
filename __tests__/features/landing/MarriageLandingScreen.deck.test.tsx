@@ -23,23 +23,56 @@ import { t } from '@/labels';
 import { MarriageLandingScreen } from '@/features/landing/screens/MarriageLandingScreen';
 import { DECK_FIXTURES } from '@/features/discover/data/deckFixtures';
 
-// ── useDeckQuery mock — returns DECK_FIXTURES so existing assertions pass ─────
+// ── useDeckQuery mock — returns DECK_FIXTURES wrapped in useInfiniteQuery shape ─
 
 jest.mock('@/features/landing/hooks/useDeckQuery', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { DECK_FIXTURES } = require('@/features/discover/data/deckFixtures') as typeof import('@/features/discover/data/deckFixtures');
   return {
     useDeckQuery: () => ({
-      data: DECK_FIXTURES,
+      data: { pages: [{ results: DECK_FIXTURES, next_cursor: null }], pageParams: [undefined] },
+      fetchNextPage: jest.fn(),
+      hasNextPage: false,
+      isFetchingNextPage: false,
       isLoading: false,
       isError: false,
       error: null,
       refetch: jest.fn(),
     }),
     useInvalidateDeck: () => jest.fn(),
-    DECK_QUERY_KEY: ['match', 'deck'],
+    buildFilterSignature: () => 'default',
+    buildDeckQueryKey: (sig: string) => ['deck', sig] as const,
+    DECK_QUERY_KEY_BASE: 'deck',
+    DECK_PAGE_SIZE: 20,
   };
 });
+
+// ── Notifications mocks (story 17.F2.5) ──────────────────────────────────────
+// HeaderBar now calls useNotificationsQuery + useMarkAllNotificationsReadMutation.
+// Mock these so the screen renders without a QueryClientProvider.
+
+jest.mock('@/features/notifications/api', () => ({
+  useNotificationsQuery: () => ({ data: [] }),
+  useMarkAllNotificationsReadMutation: () => ({ mutate: jest.fn() }),
+  NOTIFICATIONS_QUERY_KEY: ['notifications'],
+}));
+
+jest.mock('@/features/notifications/components/NotificationsDropdown', () => ({
+  NotificationsDropdown: function ({
+    visible,
+    testID,
+  }: {
+    visible: boolean;
+    testID?: string;
+    onClose: () => void;
+    notifications: unknown[];
+  }) {
+    const Rct = require('react') as typeof import('react');
+    const RN = require('react-native') as typeof import('react-native');
+    if (!visible) return null;
+    return Rct.createElement(RN.View, { testID: testID ?? 'notifications-dropdown' });
+  },
+}));
 
 // ── useSendFriendRequestMutation mock (story 16.FR3) ─────────────────────────
 
@@ -55,8 +88,28 @@ jest.mock('@/features/friendRequests/api', () => ({
   useAcceptFriendRequestMutation: () => ({ mutate: jest.fn(), isPending: false }),
   useDeclineFriendRequestMutation: () => ({ mutate: jest.fn(), isPending: false }),
   useCancelOutgoingRequestMutation: () => ({ mutate: jest.fn(), isPending: false }),
+  // story 17.F4.7 — preflight hook; default to can_request: true so existing
+  // confirmation-flow tests continue to exercise the full ask → confirm path.
+  useCanRequestQuery: () => ({ data: { can_request: true }, isLoading: false }),
   OUTGOING_REQUESTS_QUERY_KEY: ['friend-requests', 'outgoing'] as const,
   INCOMING_REQUESTS_QUERY_KEY: ['friend-requests', 'incoming'] as const,
+}));
+
+// ── useBlockUserMutation mock (story 17.F4.5) ─────────────────────────────────
+// DeckCard now mounts useBlockUserMutation. Mock it so the screen renders
+// without a QueryClientProvider in this test file.
+
+jest.mock('@/features/blocks/api', () => ({
+  useBlockUserMutation: () => ({
+    mutate: jest.fn(),
+    isPending: false,
+  }),
+  useUnblockUserMutation: () => ({
+    mutate: jest.fn(),
+    isPending: false,
+  }),
+  useBlockedUsersQuery: () => ({ data: [], isLoading: false, isError: false }),
+  BLOCKED_USERS_QUERY_KEY: ['blocked-users'] as const,
 }));
 
 // Preflight guard — returns `canSend: true` by default. Deck tests that
@@ -80,6 +133,8 @@ jest.mock('@react-navigation/native', () => ({
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
   },
+  // HeaderBar now calls useNavigation to push FilterScreen (story 17.F5.4).
+  useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }),
 }));
 jest.mock('@/features/friends/api', () => ({
   FRIENDS_QUERY_KEY: ['friends'] as const,
@@ -220,7 +275,7 @@ describe('(b) deck index behaviour', () => {
     expect(screen.getByTestId('collapsing-action-bar')).toBeTruthy();
   });
 
-  it('renders EmptyState after advancing past all cards', () => {
+  it('renders between-deck LoadingState after advancing past all loaded cards (story 17.F6.1)', () => {
     renderScreen();
 
     const total = DECK_FIXTURES.length;
@@ -228,11 +283,11 @@ describe('(b) deck index behaviour', () => {
       fireEvent.press(screen.getByTestId('action-button-pass'));
     }
 
-    expect(screen.getByText(t('landing.deckExhausted.title'))).toBeTruthy();
-    expect(screen.getByText(t('landing.deckExhausted.description'))).toBeTruthy();
+    // Between-deck loading state renders — the "come back later" copy is gone.
+    expect(screen.getByTestId('deck-next-page-loading')).toBeTruthy();
   });
 
-  it('CollapsingActionBar is NOT in the tree when deck is exhausted', () => {
+  it('CollapsingActionBar is NOT in the tree when deck pool is exhausted (story 17.F6.1)', () => {
     renderScreen();
 
     const total = DECK_FIXTURES.length;
@@ -240,7 +295,7 @@ describe('(b) deck index behaviour', () => {
       fireEvent.press(screen.getByTestId('action-button-pass'));
     }
 
-    // CollapsingActionBar must be absent — screen returns null for the bar
+    // CollapsingActionBar must be absent — only shown while in-bounds
     expect(screen.queryByTestId('collapsing-action-bar')).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 /**
- * Tests for ExploreHomeScreen (stories 13.5 + 14.3 + 16.FR3).
+ * Tests for ExploreHomeScreen (stories 13.5 + 14.3 + 16.FR3 + 17.F4.6).
  *
  * Story 16.FR3 rewire: `FriendshipProvider` removed. The screen now reads from:
  * - `useFriendsQuery()` for the Friends tab.
@@ -22,6 +22,15 @@
  * (k) Bookmarks tab renders.
  * (l) BookmarkCard press navigates to BookmarkDeckViewScreen.
  * (m) Empty bookmarks shows EmptyState.
+ *
+ * AC coverage (story 17.F4.6 — blocked subtab):
+ * (n) 4-tab layout: Friends | Requests | Bookmarks | Blocked all present.
+ * (o) Blocked tab renders cards from `useBlockedUsersQuery`.
+ * (p) Card tap opens the unblock confirmation dialog via Alert.alert.
+ * (q) Confirm fires `useUnblockUserMutation.mutate({ userId })`.
+ * (r) Cancel does NOT fire the unblock mutation.
+ * (s) Loading state shown when blocked query is loading.
+ * (t) Empty state shown when blocked list is empty.
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
@@ -58,12 +67,14 @@ jest.mock('react-native-safe-area-context', () => {
 /* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
 
 import React from 'react';
+import { Alert } from 'react-native';
 import { render, fireEvent, screen, act } from '@testing-library/react-native';
 import { ThemeProvider } from '@/theme';
 import { ExploreHomeScreen } from '@/features/explore/screens/ExploreHomeScreen';
 import type { DummyDeckProfile } from '@/types/DummyDeckProfile';
 import type { UserProfile } from '@/types/api/UserProfile';
 import type { FriendRequest } from '@/types/api/FriendRequest';
+import type { BlockedUser } from '@/services/api/endpoints';
 
 import dummyMehvish from '../../../assets/dummymehvish.json';
 import dummyQurat from '../../../assets/dummyqurat.json';
@@ -156,10 +167,42 @@ jest.mock('@/state/bookmarks/BookmarksProvider', () => ({
   }),
 }));
 
-// resolveDummyPhoto mock — needed by BookmarkCard rendered inside the grid.
+// resolveDummyPhoto mock — needed by BookmarkCard and BlockedCard inside the grids.
 jest.mock('@/assets/dummyPhotoRegistry', () => ({
   resolveDummyPhoto: () => 42,
   resolvePhotoOrGenderPlaceholder: () => undefined,
+}));
+
+// ── Blocked query + mutation mocks ────────────────────────────────────────────
+
+type MockBlockedQueryReturn = {
+  data: readonly BlockedUser[] | undefined;
+  isLoading: boolean;
+  isError: boolean;
+  error: Error | null;
+};
+
+const STUB_BLOCKED_USER: BlockedUser = {
+  user_id: 'blocked-u-001',
+  created_at: '2026-12-01T10:00:00.000Z',
+  first_name: 'Sara',
+  last_name: 'Ahmed',
+};
+
+let mockBlockedQueryReturn: MockBlockedQueryReturn = {
+  data: [],
+  isLoading: false,
+  isError: false,
+  error: null,
+};
+
+const mockUnblockMutate = jest.fn();
+
+jest.mock('@/features/blocks/api', () => ({
+  useBlockedUsersQuery: () => mockBlockedQueryReturn,
+  useUnblockUserMutation: () => ({ mutate: mockUnblockMutate }),
+  useBlockUserMutation: () => ({ mutate: jest.fn() }),
+  BLOCKED_USERS_QUERY_KEY: ['blocked-users'] as const,
 }));
 
 // ── Navigation mock ────────────────────────────────────────────────────────────
@@ -188,9 +231,14 @@ jest.mock('@react-navigation/native', () => ({
 
 const mockInvalidateQueries = jest.fn();
 
+const mockSetQueryData = jest.fn();
+
 jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
-  useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
+  useQueryClient: () => ({
+    invalidateQueries: mockInvalidateQueries,
+    setQueryData: mockSetQueryData,
+  }),
 }));
 
 // ── Render helper ──────────────────────────────────────────────────────────────
@@ -217,6 +265,12 @@ beforeEach(() => {
   };
   mockRequestsQueryReturn = {
     data: [STUB_REQUEST],
+    isLoading: false,
+    isError: false,
+    error: null,
+  };
+  mockBlockedQueryReturn = {
+    data: [],
     isLoading: false,
     isError: false,
     error: null,
@@ -411,5 +465,166 @@ describe('ExploreHomeScreen — AC (m): empty bookmarks shows EmptyState', () =>
     renderScreen();
     fireEvent.press(screen.getByTestId('explore-tab-bookmarks'));
     expect(screen.getByText('No bookmarks yet')).toBeTruthy();
+  });
+});
+
+// ── AC (n): 4-tab layout ──────────────────────────────────────────────────────
+
+describe('ExploreHomeScreen — AC (n): 4-tab layout present (story 17.F4.6)', () => {
+  it('renders all four tab buttons', () => {
+    renderScreen();
+    expect(screen.getByTestId('explore-tab-friends')).toBeTruthy();
+    expect(screen.getByTestId('explore-tab-requests')).toBeTruthy();
+    expect(screen.getByTestId('explore-tab-bookmarks')).toBeTruthy();
+    expect(screen.getByTestId('explore-tab-blocked')).toBeTruthy();
+  });
+
+  it('renders "Blocked" tab label text', () => {
+    renderScreen();
+    expect(screen.getByText('Blocked')).toBeTruthy();
+  });
+});
+
+// ── AC (o): Blocked tab renders cards from query ──────────────────────────────
+
+describe('ExploreHomeScreen — AC (o): Blocked tab renders BlockedCard for each blocked user', () => {
+  it('renders a BlockedCard for each blocked user', () => {
+    mockBlockedQueryReturn = {
+      data: [STUB_BLOCKED_USER],
+      isLoading: false,
+      isError: false,
+      error: null,
+    };
+    renderScreen();
+    fireEvent.press(screen.getByTestId('explore-tab-blocked'));
+    expect(screen.getByTestId(`blocked-card-${STUB_BLOCKED_USER.user_id}`)).toBeTruthy();
+  });
+
+  it('renders the blocked FlatList when data is non-empty', () => {
+    mockBlockedQueryReturn = {
+      data: [STUB_BLOCKED_USER],
+      isLoading: false,
+      isError: false,
+      error: null,
+    };
+    renderScreen();
+    fireEvent.press(screen.getByTestId('explore-tab-blocked'));
+    expect(screen.getByTestId('explore-blocked-list')).toBeTruthy();
+  });
+});
+
+// ── AC (p): Card tap opens confirm dialog ─────────────────────────────────────
+
+describe('ExploreHomeScreen — AC (p): BlockedCard tap opens Alert.alert confirm dialog', () => {
+  it('calls Alert.alert when a blocked card is pressed', () => {
+    const alertSpy = jest.spyOn(Alert, 'alert');
+    mockBlockedQueryReturn = {
+      data: [STUB_BLOCKED_USER],
+      isLoading: false,
+      isError: false,
+      error: null,
+    };
+    renderScreen();
+    fireEvent.press(screen.getByTestId('explore-tab-blocked'));
+    fireEvent.press(screen.getByTestId(`blocked-card-${STUB_BLOCKED_USER.user_id}`));
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    // Alert title includes the first name
+    const [title] = alertSpy.mock.calls[0] as [string, ...unknown[]];
+    expect(title).toContain('Sara');
+    alertSpy.mockRestore();
+  });
+});
+
+// ── AC (q): Confirm fires unblock mutation ────────────────────────────────────
+
+describe('ExploreHomeScreen — AC (q): confirm fires useUnblockUserMutation', () => {
+  it('fires unblockMutation.mutate({ userId }) when the confirm button is pressed', () => {
+    mockBlockedQueryReturn = {
+      data: [STUB_BLOCKED_USER],
+      isLoading: false,
+      isError: false,
+      error: null,
+    };
+
+    // Capture the Alert.alert call and manually trigger the confirm button.
+    let capturedButtons: Array<{ text: string; onPress?: () => void }> = [];
+    jest.spyOn(Alert, 'alert').mockImplementation((_title, _msg, buttons) => {
+      capturedButtons = (buttons ?? []) as Array<{ text: string; onPress?: () => void }>;
+    });
+
+    renderScreen();
+    fireEvent.press(screen.getByTestId('explore-tab-blocked'));
+    fireEvent.press(screen.getByTestId(`blocked-card-${STUB_BLOCKED_USER.user_id}`));
+
+    // Find and trigger the "Unblock" confirm button
+    const confirmBtn = capturedButtons.find((b) => b.text === 'Unblock');
+    expect(confirmBtn).toBeDefined();
+    confirmBtn?.onPress?.();
+
+    expect(mockUnblockMutate).toHaveBeenCalledWith({ userId: STUB_BLOCKED_USER.user_id });
+    jest.restoreAllMocks();
+  });
+});
+
+// ── AC (r): Cancel does NOT fire mutation ─────────────────────────────────────
+
+describe('ExploreHomeScreen — AC (r): cancel does NOT fire unblock mutation', () => {
+  it('does NOT call unblockMutation when the cancel button is pressed', () => {
+    mockBlockedQueryReturn = {
+      data: [STUB_BLOCKED_USER],
+      isLoading: false,
+      isError: false,
+      error: null,
+    };
+
+    let capturedButtons: Array<{ text: string; onPress?: () => void }> = [];
+    jest.spyOn(Alert, 'alert').mockImplementation((_title, _msg, buttons) => {
+      capturedButtons = (buttons ?? []) as Array<{ text: string; onPress?: () => void }>;
+    });
+
+    renderScreen();
+    fireEvent.press(screen.getByTestId('explore-tab-blocked'));
+    fireEvent.press(screen.getByTestId(`blocked-card-${STUB_BLOCKED_USER.user_id}`));
+
+    // Find and trigger the "Cancel" button
+    const cancelBtn = capturedButtons.find((b) => b.text === 'Cancel');
+    expect(cancelBtn).toBeDefined();
+    // Cancel button has no onPress — invoking it should not fire the mutation.
+    cancelBtn?.onPress?.();
+
+    expect(mockUnblockMutate).not.toHaveBeenCalled();
+    jest.restoreAllMocks();
+  });
+});
+
+// ── AC (s): Loading state for Blocked tab ────────────────────────────────────
+
+describe('ExploreHomeScreen — AC (s): loading state shown when blocked query is loading', () => {
+  it('shows LoadingState when blocked query is loading', () => {
+    mockBlockedQueryReturn = {
+      data: undefined,
+      isLoading: true,
+      isError: false,
+      error: null,
+    };
+    renderScreen();
+    fireEvent.press(screen.getByTestId('explore-tab-blocked'));
+    expect(screen.getByTestId('loading-state')).toBeTruthy();
+  });
+});
+
+// ── AC (t): Empty state for Blocked tab ──────────────────────────────────────
+
+describe('ExploreHomeScreen — AC (t): empty state shown when blocked list is empty', () => {
+  it('shows EmptyState when blocked list is empty', () => {
+    mockBlockedQueryReturn = {
+      data: [],
+      isLoading: false,
+      isError: false,
+      error: null,
+    };
+    renderScreen();
+    fireEvent.press(screen.getByTestId('explore-tab-blocked'));
+    expect(screen.getByText('No blocked users')).toBeTruthy();
   });
 });

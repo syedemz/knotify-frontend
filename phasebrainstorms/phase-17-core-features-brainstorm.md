@@ -168,3 +168,17 @@ All 7 user directives (expo notifications, chat pagination, blocking UX, filteri
 Address these gaps in the PRD and re-run `/implement-phase 17`, or proceed with the current PRD and absorb the fixes inline during per-story dispatch? [address / proceed]
 
 Recommendation: **address** at minimum items A1, A2, A3, and B4 — these are either broken pointers (A1, A2), stale bookkeeping (A3), or product decisions (B4) that warrant an explicit answer before dispatch. The B/C/D items can be absorbed inline without a re-run.
+
+## 2026-12-03 17:00 brainstorm — re-run after user-resolved concerns
+
+User answered all concerns inline in `QA/concerns.txt`:
+- **A1** APPROVE — drop phantom `backend:F1.7` on 17.F2.3; applied.
+- **A2** APPROVE — Page29→Page28 fix on 17.F8.4; applied.
+- **A3** APPROVE — context.md reconciliation entry + `phase-16-complete` git tag; applied (tag pushed to origin).
+- **B4** Option B — collapse `blocked` and `criteria_not_met` reason copy to prevent identity leak; applied.
+- **C1** APPROVE — backend-only group-header comments on F2/F5/F8; applied.
+- **C2** REJECT original "replace fully" recommendation. User picked a new Option 2 (follow-up): create standalone `BlockedCard.tsx` next to `BookmarkCard.tsx`, visually matching but a sibling — do NOT touch `BookmarkCard.tsx`, no shared extraction. Applied.
+- **C5** APPROVE — add `['can-request']` predicate-match to the 17.F7.6 invalidation list; applied.
+
+No new findings in this pass. Proceeding to Step 1 (create 24 tracking issues + bind `tracking_issue:` fields to PRD), then dispatching story 17.F1.1.
+

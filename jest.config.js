@@ -55,6 +55,11 @@ module.exports = {
     // stable wifi-online fixture and no-op subscribers.
     "^@react-native-community/netinfo$":
       "<rootDir>/__mocks__/netinfo.js",
+    // expo-blur ships a native BlurView that requires the Expo module runtime.
+    // Replaced with a plain View that forwards children and testID so
+    // component tests can assert the EditModal backdrop renders correctly.
+    "^expo-blur$":
+      "<rootDir>/__mocks__/expo-blur.js",
   },
   collectCoverageFrom: [
     "src/**/*.{ts,tsx}",

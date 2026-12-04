@@ -21,7 +21,7 @@
 
 import React, { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Heading, Text, TouchableArea } from '@/components';
+import { Heading, Text, TouchableArea, UnreadPill } from '@/components';
 import { t } from '@/labels';
 import { useProfileQuery } from '@/features/profile/api';
 import { ProfileThumbnailCircle } from '@/features/profile/components/ProfileThumbnailCircle';
@@ -118,12 +118,18 @@ export function ChatListRow({ room, currentUserId, onPress }: ChatListRowProps):
           </Text>
         </View>
 
-        {/* Trailing timestamp — only shown when there is a last message */}
-        {timestampLabel.length > 0 && (
-          <Text variant="label.sm" color="secondary">
-            {timestampLabel}
-          </Text>
-        )}
+        {/* Trailing column — timestamp + unread pill stacked vertically */}
+        <View style={styles.trailingColumn}>
+          {timestampLabel.length > 0 && (
+            <Text variant="label.sm" color="secondary">
+              {timestampLabel}
+            </Text>
+          )}
+          <UnreadPill
+            count={room.unreadCount ?? 0}
+            testID={`chat-unread-pill-${room.roomId}`}
+          />
+        </View>
       </View>
     </TouchableArea>
   );
@@ -144,6 +150,10 @@ function createStyles(theme: Theme) {
       flex: 1,
       // minWidth: 0 prevents text overflow from squeezing the timestamp column
       minWidth: 0,
+    },
+    trailingColumn: {
+      alignItems: 'flex-end',
+      gap: theme.spacing.xs,
     },
   });
 }

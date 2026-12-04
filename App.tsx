@@ -1,7 +1,8 @@
 import { useEffect } from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { Platform, View, Text, StyleSheet } from "react-native";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
+import * as Notifications from "expo-notifications";
 import { StatusBar } from "expo-status-bar";
 import { NavigationContainer } from "@react-navigation/native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -17,6 +18,7 @@ import { OnboardingCompletionProvider } from "@/state/onboardingCompletion/Onboa
 import { BookmarksProvider } from "@/state/bookmarks/BookmarksProvider";
 import { RootNavigator } from "@/navigation/RootNavigator";
 import { linking } from "@/navigation/linking";
+import { navigationRef } from "@/navigation/navigationRef";
 
 // Mock-mode dispatch (EXPO_PUBLIC_API_MODE=mock) is handled inside
 // httpClient.request() — it forwards to src/services/api/mocks/mockRequest.ts
@@ -24,6 +26,36 @@ import { linking } from "@/navigation/linking";
 
 // Keep the splash screen visible while fonts are loading.
 SplashScreen.preventAutoHideAsync();
+
+// ── Foreground push banner ─────────────────────────────────────────────────
+// Without this handler, all foreground pushes are silenced by default on both
+// iOS and Android. Set at module scope so it is registered before any
+// component mounts and before the first push can arrive.
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    // shouldShowAlert is deprecated in SDK 53+ — use shouldShowBanner + shouldShowList.
+    // Both are set to true so foreground pushes display a banner and appear in
+    // the notification list (Notification Center on iOS, shade on Android).
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
+// ── Android notification channel ──────────────────────────────────────────
+// Android 8+ requires a channel before notifications can be displayed.
+// The brand colour (#E91E6B = brandPink) matches theme.colors.notification.dot
+// (lightColors.notification.dot = palette.brandPink).
+// TODO(asset): replace `null` with the app icon resource name once the
+// final logo asset is added to android/app/src/main/res/.
+if (Platform.OS === "android") {
+  Notifications.setNotificationChannelAsync("default", {
+    name: "Default",
+    importance: Notifications.AndroidImportance.MAX,
+    lightColor: "#E91E6B",
+  });
+}
 
 /**
  * Required Plus Jakarta Sans weights (primary English font).
@@ -120,7 +152,7 @@ export default function App() {
                 <OnboardingCompletionProvider>
                   {/* TODO(mock-only): remove BookmarksProvider when real bookmark backend ships */}
                   <BookmarksProvider>
-                    <NavigationContainer linking={linking}>
+                    <NavigationContainer ref={navigationRef} linking={linking}>
                       <RootNavigator />
                     </NavigationContainer>
                   </BookmarksProvider>

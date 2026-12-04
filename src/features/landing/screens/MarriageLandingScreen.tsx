@@ -30,9 +30,13 @@
  * new card is offscreen when it mounts and never flashes into view at the
  * old card's position. A ref guards against overlapping presses.
  *
- * **Exhausted state (AC3):** when `currentDeckIndex >= DECK_FIXTURES.length`,
- * scroll content shows `EmptyState` and `CollapsingActionBar` returns `null`
- * (completely removed from the tree — no greyed-out buttons).
+ * **Auto-fetch next page (story 17.F6.1):** when `currentDeckIndex` nears the
+ * end of the loaded pool (`currentDeckIndex >= deck.length - NEAR_END_THRESHOLD`)
+ * AND `hasNextPage` AND `!isFetchingNextPage`, the screen automatically calls
+ * `fetchNextPage()`. While the fetch is in-flight, `DeckRefreshingAnimation`
+ * (three-dot pulse, story 17.F6.2) is rendered in the card slot. The
+ * "come back later" / `deckExhausted` empty-state has been removed — the
+ * endless-loop cursor-advance backend means a new page is always available.
  *
  * **Deck-advance resets (AC5 + S4):** a `useEffect` on `currentDeckIndex`
  * resets `tabBarHidden.value` to 0 AND scrolls to the top, so both
@@ -40,9 +44,8 @@
  * The reset happens between the exit and enter phases of the animation, so
  * the outer scroll snap is invisible (the card is offscreen at that moment).
  *
- * **HeaderBar unread-dot (AC4 / S1):** derived from the CURRENT USER's
- * `dummyprofile.__dummy_display_only?.has_unread_notifications` — read once
- * at module scope. NOT derived from the deck card.
+ * **HeaderBar unread-dot (story 17.F2.5):** driven by real `useNotificationsQuery`
+ * data inside `HeaderBar`. The dummy-profile coupling has been removed.
  *
  * **Scroll-driven tab-bar collapse:** preserved from phase 12 — the
  * `useAnimatedScrollHandler` with 8 px delta threshold is unchanged.
@@ -61,8 +64,10 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { MarriageStackParamList } from '@/navigation/types';
 
 import { EmptyState, LoadingState, Snackbar, Button } from '@/components';
 import { t } from '@/labels';
@@ -82,19 +87,21 @@ import { HeaderBar } from '../components/HeaderBar';
 import { DeckCard } from '../components/DeckCard';
 import { CollapsingActionBar } from '../components/CollapsingActionBar';
 import { SendRequestModal } from '../components/SendRequestModal';
+import { DeckRefreshingAnimation } from '../components/DeckRefreshingAnimation';
 import { tabBarHidden } from '@/state/ui/tabBarHidden';
-
-// Current-user profile — read once at module scope for the bell-dot (AC4 / S1).
-// The dot reflects THIS user's unread state, not the deck candidate's.
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const dummyprofile = require('../../../../assets/dummyprofile.json') as {
-  __dummy_display_only?: { has_unread_notifications?: boolean };
-};
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 /** Minimum scroll delta (px) before the tab bar starts collapsing. */
 const SCROLL_DELTA_THRESHOLD = 8;
+
+/**
+ * How many cards from the end of the loaded pool to begin pre-fetching the
+ * next page.  Set to 2 so the transition into the loading state is rare in
+ * practice (the new page will usually resolve before the user reaches the
+ * last card).
+ */
+const NEAR_END_THRESHOLD = 2;
 
 /** Screen height — used to translate a deck card fully off-screen during exit. */
 const SCREEN_HEIGHT = Dimensions.get('window').height;
@@ -135,14 +142,6 @@ const PINCH_SCALE = 0.86;
 const PINCH_EASING = Easing.out(Easing.quad);
 const EXIT_EASING = Easing.inOut(Easing.cubic);
 const ENTER_EASING = Easing.inOut(Easing.cubic);
-
-/**
- * Whether the current user has unread notifications.
- * Derived from `dummyprofile.__dummy_display_only?.has_unread_notifications`.
- * Read at module scope — static per app session (matches AC4 semantics).
- */
-const CURRENT_USER_HAS_UNREAD =
-  dummyprofile.__dummy_display_only?.has_unread_notifications === true;
 
 // ── Backend → UI adapter ──────────────────────────────────────────────────────
 
@@ -219,6 +218,10 @@ function toUiDeck(backend: DeckProfile): DummyDeckProfile {
  * Marriage-tab landing screen — deck of condensed candidate cards.
  */
 export function MarriageLandingScreen(): React.ReactElement {
+  // ── Navigation — used by the filtered-out empty state CTA ───────────────────
+  const navigation =
+    useNavigation<NativeStackNavigationProp<MarriageStackParamList>>();
+
   // ── Bookmarks state ─────────────────────────────────────────────────────────
   const { addBookmark, removeBookmark, isBookmarked } = useBookmarks();
 
@@ -242,10 +245,11 @@ export function MarriageLandingScreen(): React.ReactElement {
     }, [queryClient]),
   );
 
-  // ── Deck data (real backend GET /match/deck) ────────────────────────────────
+  // ── Deck data (real backend GET /match/deck, cursor-paginated) ──────────────
   const deckQuery = useDeckQuery();
+  const { fetchNextPage, hasNextPage, isFetchingNextPage } = deckQuery;
   const deck: DummyDeckProfile[] = React.useMemo(
-    () => (deckQuery.data ?? []).map(toUiDeck),
+    () => (deckQuery.data?.pages.flatMap((p) => p.results) ?? []).map(toUiDeck),
     [deckQuery.data],
   );
 
@@ -460,8 +464,24 @@ export function MarriageLandingScreen(): React.ReactElement {
     setSnackbarMsg(null);
   }, []);
 
-  // ── Exhausted state ────────────────────────────────────────────────────────
-  const isExhausted = currentDeckIndex >= deck.length;
+  // ── Auto-fetch next page near the end of the loaded pool ──────────────────
+  // Fires when the user is NEAR_END_THRESHOLD cards from the end of the
+  // current pool AND a next page exists AND no fetch is already in-flight.
+  // A `useRef` guard (`nextPageFiredRef`) prevents firing more than once for
+  // the same deck length, complementing React Query's built-in deduplication.
+  const nextPageFiredRef = useRef(false);
+  useEffect(() => {
+    const nearEnd = currentDeckIndex >= deck.length - NEAR_END_THRESHOLD;
+    if (nearEnd && hasNextPage && !isFetchingNextPage && !nextPageFiredRef.current) {
+      nextPageFiredRef.current = true;
+      void fetchNextPage();
+    }
+    // Reset the guard once a new page lands (deck.length grows) so the
+    // threshold can fire again when the user approaches the new end.
+    if (!nearEnd) {
+      nextPageFiredRef.current = false;
+    }
+  }, [currentDeckIndex, deck.length, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   // ── Loading / error gates ──────────────────────────────────────────────────
   // Loading: first fetch in flight with no data yet. Error: network fetch
@@ -471,7 +491,7 @@ export function MarriageLandingScreen(): React.ReactElement {
   if (deckQuery.isLoading && deck.length === 0) {
     return (
       <View testID="marriage-landing-screen" style={{ flex: 1 }}>
-        <HeaderBar hasUnreadNotifications={CURRENT_USER_HAS_UNREAD} />
+        <HeaderBar />
         <LoadingState message={t('common.loading')} />
       </View>
     );
@@ -480,7 +500,7 @@ export function MarriageLandingScreen(): React.ReactElement {
   if (deckQuery.isError && deck.length === 0) {
     return (
       <View testID="marriage-landing-screen" style={{ flex: 1 }}>
-        <HeaderBar hasUnreadNotifications={CURRENT_USER_HAS_UNREAD} />
+        <HeaderBar />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 }}>
           <EmptyState
             title={t('common.error')}
@@ -499,10 +519,42 @@ export function MarriageLandingScreen(): React.ReactElement {
     );
   }
 
+  // ── Filtered-out empty state (state branch #3) ─────────────────────────────
+  // Renders when every candidate has been excluded by the user's active filters.
+  // Gate: data loaded (not initial load, not fetching next page) but deck empty.
+  // Visually distinct from DeckRefreshingAnimation (branch #4) by this guard:
+  //   - this branch: !isLoading && !isFetchingNextPage
+  //   - animation branch: currentDeckIndex >= deck.length && isFetchingNextPage
+  if (deck.length === 0 && !deckQuery.isLoading && !isFetchingNextPage) {
+    return (
+      <View testID="marriage-landing-screen" style={{ flex: 1 }}>
+        <HeaderBar />
+        <View
+          testID="deck-filtered-out-empty-state"
+          style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 }}
+        >
+          <EmptyState
+            title={t('deck.filteredOutTitle')}
+            description={t('deck.filteredOutBody')}
+            testID="deck-filtered-out-empty-state-content"
+          />
+          <Button
+            label={t('deck.filteredOutCta')}
+            variant="primary"
+            size="md"
+            fullWidth={false}
+            onPress={() => { navigation.navigate('FilterScreen'); }}
+            testID="deck-filtered-out-open-filters"
+          />
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View testID="marriage-landing-screen" style={{ flex: 1 }}>
-      {/* Sticky header — derived from current user, not deck card (AC4) */}
-      <HeaderBar hasUnreadNotifications={CURRENT_USER_HAS_UNREAD} />
+      {/* Sticky header — unread dot driven by real useNotificationsQuery (17.F2.5) */}
+      <HeaderBar />
 
       {/* Scrollable content */}
       <Animated.ScrollView
@@ -512,25 +564,26 @@ export function MarriageLandingScreen(): React.ReactElement {
         scrollEventThrottle={16}
         contentContainerStyle={{ paddingBottom: 200 }}
       >
-        {/* Deck-transition wrapper — animates the card in/out on index
-            change. The EmptyState also lives inside the wrapper so exhausting
-            the deck slides into view rather than snapping. */}
+        {/* Deck-transition wrapper — animates the card in/out on index change. */}
         <Animated.View style={cardAnimatedStyle} testID="deck-card-wrapper">
-          {isExhausted ? (
-            <EmptyState
-              title={t('landing.deckExhausted.title')}
-              description={t('landing.deckExhausted.description')}
+          {currentDeckIndex >= deck.length ? (
+            /* Between-deck loading state — next page is in-flight (or pending
+               the auto-fetch trigger). Three-dot pulse animation (story 17.F6.2). */
+            <DeckRefreshingAnimation
+              testID="deck-next-page-loading"
             />
           ) : (
-            /* Active deck card — index is in bounds because !isExhausted */
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-            <DeckCard deck={deck[currentDeckIndex]!} />
+            /* Active deck card — index is in bounds */
+            <DeckCard
+              deck={deck[currentDeckIndex]!}
+              onBlockSuccess={() => { animateDeckTransition(1); }}
+            />
           )}
         </Animated.View>
       </Animated.ScrollView>
 
-      {/* Floating 4-button action bar — hidden entirely in exhausted state (S3 / AC3) */}
-      {!isExhausted && (
+      {/* Floating 4-button action bar — hidden during between-deck loading */}
+      {currentDeckIndex < deck.length && (
         <CollapsingActionBar
           onPass={handleDislike}
           onLike={handleLike}
@@ -553,11 +606,9 @@ export function MarriageLandingScreen(): React.ReactElement {
           advance only fires after the two-step Yes + pleasewait sequence. */}
       <SendRequestModal
         visible={requestModalVisible}
+        userId={deck[currentDeckIndex]?.user_id ?? ''}
         targetName={
-          !isExhausted
-            ? // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-              `${deck[currentDeckIndex]!.first_name ?? ''} ${deck[currentDeckIndex]!.last_name ?? ''}`.trim()
-            : ''
+          `${deck[currentDeckIndex]?.first_name ?? ''} ${deck[currentDeckIndex]?.last_name ?? ''}`.trim()
         }
         onCancel={handleRequestCancel}
         onConfirmed={handleRequestConfirmed}

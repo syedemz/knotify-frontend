@@ -17,9 +17,14 @@ import type {
   UserProfile,
   UserProfileWritable,
 } from '@/types/api/UserProfile';
-import type { DeckProfile, DeckResponse } from '@/types/api/DeckProfile';
+import type { DeckResponse } from '@/types/api/DeckProfile';
 import type { Friend } from '@/types/api/Friend';
 import type { FriendRequest } from '@/types/api/FriendRequest';
+import type {
+  AppNotification,
+  NotificationsResponse,
+} from '@/types/api/Notification';
+import type { FiltersPayload } from '@/types/api/DeckFilterPreferences';
 
 // ── Profile ──────────────────────────────────────────────────────────────────
 
@@ -73,10 +78,19 @@ export const matchApi = {
    *
    * Returns the full {@link DeckResponse} envelope — callers get both
    * `results` (array of {@link DeckProfile}) and `next_cursor` (for
-   * pagination). `useDeckQuery` plucks `results` for the common case.
+   * pagination). Pass an opaque `cursor` string from a previous response's
+   * `next_cursor` to fetch subsequent pages.
+   *
+   * @param cursor - Optional opaque cursor string from a previous response's
+   *   `next_cursor` field. When omitted the backend starts at the first page
+   *   for the current shuffle epoch.
    */
-  getDeck: (): Promise<DeckResponse> =>
-    request<DeckResponse>({ method: 'GET', path: '/match/deck' }),
+  getDeck: (cursor?: string): Promise<DeckResponse> =>
+    request<DeckResponse>({
+      method: 'GET',
+      path: '/match/deck',
+      query: cursor !== undefined ? { cursor } : undefined,
+    }),
 } as const;
 
 // ── Friends ──────────────────────────────────────────────────────────────────
@@ -241,15 +255,49 @@ export const friendRequestsApi = {
  * Minimal shape of a blocked-user record returned by `GET /blocks`.
  *
  * Per architecture §11.2.8: each row contains the `user_id` of the user the
- * signed-in user has blocked. Additional fields (e.g. profile snapshot) may
- * be added by the backend; the client only requires `user_id` for the
- * BlockedUsersScreen list (story 16.10).
+ * signed-in user has blocked. Backend phase-15 story F4.1 enriches the
+ * response with a lightweight profile snapshot so the Blocked grid in
+ * ExploreHomeScreen (story 17.F4.6) can render the name and photo without
+ * a secondary profile fetch per card. All enrichment fields are optional so
+ * the existing `BlockedUsersScreen` (story 16.10) continues to work if the
+ * backend rolls out the enrichment gradually.
  */
 export interface BlockedUser {
   /** `user_id` of the blocked user. */
   user_id: string;
   /** ISO-8601 timestamp when the block was created. */
   created_at: string;
+  /**
+   * Given name snapshot — populated by backend phase-15 F4.1.
+   * Absent when the backend has not yet enriched the response.
+   */
+  first_name?: string;
+  /**
+   * Family name snapshot — populated by backend phase-15 F4.1.
+   * Absent when the backend has not yet enriched the response.
+   */
+  last_name?: string;
+  /**
+   * Primary photo URL or asset path snapshot.
+   * Absent when the backend has not yet enriched the response.
+   */
+  photo_url?: string;
+  /**
+   * Biological sex of the blocked user, used to select the gender-based
+   * avatar placeholder when no photo is available.
+   * Absent when the backend has not yet enriched the response.
+   */
+  sex?: 'Male' | 'Female';
+  /**
+   * Age in years at time of block.
+   * Absent when the backend has not yet enriched the response.
+   */
+  age?: number | null;
+  /**
+   * Job title snapshot.
+   * Absent when the backend has not yet enriched the response.
+   */
+  job_title?: string | null;
 }
 
 /**
@@ -299,4 +347,169 @@ export const blocksApi = {
    */
   unblock: (userId: string): Promise<BlockedUser> =>
     request<BlockedUser>({ method: 'DELETE', path: `/blocks/${userId}` }),
+} as const;
+
+// ── Notifications ─────────────────────────────────────────────────────────────
+
+/**
+ * Typed helpers for `/v1/notifications/*` endpoints.
+ *
+ * Both endpoints require a valid session JWT.
+ */
+export const notificationsApi = {
+  /**
+   * `GET /v1/notifications?limit=N` — fetch the most recent N notifications
+   * for the signed-in user, sorted newest-first.
+   *
+   * @param limit - Maximum number of rows to return (backend default: 10).
+   * @returns An array of {@link AppNotification} rows (may be empty).
+   */
+  list: async (limit: number): Promise<readonly AppNotification[]> => {
+    const resp = await request<NotificationsResponse | readonly AppNotification[]>({
+      method: 'GET',
+      path: '/v1/notifications',
+      query: { limit },
+    });
+    if (Array.isArray(resp)) return resp;
+    // resp is NotificationsResponse when not an array
+    const envelope = resp as NotificationsResponse;
+    return envelope.notifications ?? [];
+  },
+
+  /**
+   * `POST /v1/notifications/mark-all-read` — mark every unread notification
+   * as read for the signed-in user.
+   *
+   * Returns `void` — the client performs an optimistic cache update rather
+   * than relying on the response body.
+   */
+  markAllRead: (): Promise<void> =>
+    request<void>({
+      method: 'POST',
+      path: '/v1/notifications/mark-all-read',
+    }),
+} as const;
+
+// Re-export the Notification type for convenience.
+export type { AppNotification } from '@/types/api/Notification';
+
+// ── Filters ───────────────────────────────────────────────────────────────────
+
+/**
+ * Typed helpers for `/v1/profile/filters` endpoints.
+ *
+ * Both endpoints require a valid session JWT. The shape of the request and
+ * response body is {@link FiltersPayload} defined in
+ * `src/types/api/DeckFilterPreferences.ts`.
+ */
+export const filtersApi = {
+  /**
+   * `GET /v1/profile/filters` — fetch the signed-in user's saved deck-filter
+   * preferences and inbound-profession gate settings.
+   *
+   * Returns the full {@link FiltersPayload} envelope including
+   * `deck_filter_preferences`, `inbound_profession_filter_enabled`, and
+   * `inbound_profession_filter_values`.
+   *
+   * @returns The caller's current {@link FiltersPayload}.
+   */
+  get: (): Promise<FiltersPayload> =>
+    request<FiltersPayload>({ method: 'GET', path: '/v1/profile/filters' }),
+
+  /**
+   * `PATCH /v1/profile/filters` — replace the signed-in user's saved
+   * deck-filter preferences.
+   *
+   * The backend performs a full replacement (not a merge) of all three stored
+   * columns on each call. Throws {@link ApiError} with code
+   * `'invalid_filter_value'` on enum-validation failures, or
+   * `'invalid_filter'` on range violations.
+   *
+   * @param payload - Full {@link FiltersPayload} to persist.
+   * @returns The updated {@link FiltersPayload} as confirmed by the backend.
+   */
+  update: (payload: FiltersPayload): Promise<FiltersPayload> =>
+    request<FiltersPayload>({
+      method: 'PATCH',
+      path: '/v1/profile/filters',
+      body: payload,
+    }),
+} as const;
+
+// ── Photo presign ─────────────────────────────────────────────────────────────
+
+/**
+ * Request body shape for both presign endpoints.
+ *
+ * Both `POST /v1/profile/selfie` and `POST /v1/profile/photos` accept the same
+ * two fields so the backend can validate the MIME type and choose the correct
+ * S3 prefix.
+ */
+export interface PresignRequestBody {
+  /** MIME type of the file, e.g. `'image/jpeg'`. */
+  contentType: string;
+  /** Original filename, used by the backend to build the S3 object key. */
+  fileName: string;
+}
+
+/**
+ * Response from either presign endpoint.
+ *
+ * The backend returns a time-limited presigned S3 URL for a `PUT` request and
+ * the final S3 object key the client should store after the upload succeeds.
+ */
+export interface PresignResponse {
+  /** Presigned S3 URL for a single `PUT` with the specified content-type. */
+  uploadUrl: string;
+  /** S3 object key to persist in the user's profile after the upload. */
+  objectKey: string;
+  /** ISO-8601 expiry time for the presigned URL. */
+  expiresAt: string;
+}
+
+/**
+ * Typed helpers for the photo-presign endpoints.
+ *
+ * These call the backend to obtain a presigned S3 `PUT` URL. The actual S3
+ * upload is performed by the caller using a plain `fetch` — it must NOT go
+ * through the {@link request} helper because S3 does not accept knotify JWTs.
+ */
+export const photoPresignApi = {
+  /**
+   * `POST /v1/profile/selfie` — request a presigned S3 URL for uploading a
+   * registration selfie.
+   *
+   * The backend places the object in the sex-partitioned selfie bucket under
+   * the `Selfie/` prefix. The returned `objectKey` should be stored in
+   * `draft.selfie_key` and included in the final onboarding PATCH.
+   *
+   * @param body - `{ contentType, fileName }` for the selfie file.
+   * @returns A {@link PresignResponse} with the presigned URL and object key.
+   * @throws {@link ApiError} on any non-2xx backend response.
+   */
+  presignSelfie: (body: PresignRequestBody): Promise<PresignResponse> =>
+    request<PresignResponse>({
+      method: 'POST',
+      path: '/v1/profile/selfie',
+      body,
+    }),
+
+  /**
+   * `POST /v1/profile/photos` — request a presigned S3 URL for uploading a
+   * profile image (gallery photo).
+   *
+   * The backend places the object in the sex-partitioned photos bucket under
+   * the `ProfileImages/` prefix. The returned `objectKey` should be appended
+   * to `draft.profile_image_keys` and included in the final onboarding PATCH.
+   *
+   * @param body - `{ contentType, fileName }` for the photo file.
+   * @returns A {@link PresignResponse} with the presigned URL and object key.
+   * @throws {@link ApiError} on any non-2xx backend response.
+   */
+  presignPhoto: (body: PresignRequestBody): Promise<PresignResponse> =>
+    request<PresignResponse>({
+      method: 'POST',
+      path: '/v1/profile/photos',
+      body,
+    }),
 } as const;

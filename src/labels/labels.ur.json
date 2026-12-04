@@ -3,7 +3,8 @@
     "notImplemented": "ابھی نافذ نہیں کیا گیا",
     "loading": "لوڈ ہو رہا ہے…",
     "error": "کچھ غلط ہو گیا",
-    "retry": "دوبارہ کوشش کریں"
+    "retry": "دوبارہ کوشش کریں",
+    "dismiss": "خارج کریں"
   },
   "auth": {
     "login": {
@@ -44,7 +45,9 @@
       "marriage": "نکاح",
       "explore": "دریافت کریں",
       "chat": "چیٹ",
-      "menu": "مینو"
+      "menu": "مینو",
+      "chatBadgeA11y": "{count} نہ پڑھے پیغامات",
+      "exploreDotA11y": "دریافت کریں میں نئی سرگرمی"
     }
   },
   "wizard": {
@@ -416,7 +419,15 @@
       "openSettings": "ترتیبات کھولیں",
       "removePhotoAccessibility": "تصویر ہٹائیں",
       "tileAccessibilityEmpty": "تصویر شامل کریں",
-      "tileAccessibilityFilled": "تصویر {{index}}"
+      "tileAccessibilityFilled": "تصویر {{index}}",
+      "uploadingAccessibility": "تصویر {{index}} اپلوڈ ہو رہی ہے",
+      "retryUploadAccessibility": "تصویر {{index}} کو دوبارہ اپلوڈ کریں",
+      "uploadError_presign_failed": "اپلوڈ ناکام: اپلوڈ URL حاصل نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
+      "uploadError_s3_put_failed": "اپلوڈ ناکام: اسٹوریج تک رسائی نہیں ہوئی۔ دوبارہ کوشش کریں۔",
+      "uploadError_file_too_large": "تصویر بہت بڑی ہے۔ چھوٹی تصویر منتخب کریں۔",
+      "continueDisabledUploading": "براہ کرم تمام تصاویر اپلوڈ ہونے کا انتظار کریں۔",
+      "continueDisabledError": "جاری رکھنے سے پہلے ناکام تصاویر کو دوبارہ کوشش کریں یا ہٹائیں۔",
+      "retryLabel": "دوبارہ کوشش کریں"
     },
     "phone": {
       "title": "آپ کا فون نمبر کیا ہے؟",
@@ -444,7 +455,13 @@
       "captureRetry": "دوبارہ لیں",
       "submitError": "کچھ غلط ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔",
       "submitRetry": "دوبارہ کوشش کریں",
-      "usernameRegenerating": "دستیابی جانچی جا رہی ہے…"
+      "usernameRegenerating": "دستیابی جانچی جا رہی ہے…",
+      "uploadingLabel": "سیلفی اپلوڈ ہو رہی ہے…",
+      "retryUploadLabel": "دوبارہ اپلوڈ کریں",
+      "uploadError_presign_failed": "اپلوڈ ناکام: اپلوڈ یو آر ایل نہیں مل سکا۔ دوبارہ کوشش کریں۔",
+      "uploadError_s3_put_failed": "اپلوڈ ناکام: اسٹوریج تک رسائی نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
+      "uploadError_file_too_large": "سیلفی اپلوڈ کرنے کے لیے بہت بڑی ہے۔ براہ کرم دوبارہ لیں۔",
+      "continueLabel": "جاری رکھیں"
     },
     "confirmSelfie": {
       "title": "کیا یہ ٹھیک لگتی ہے؟",
@@ -500,10 +517,6 @@
     "errors": {
       "deckLoadFailed": "ہم ڈیک لوڈ نہیں کر سکے۔ براہ کرم دوبارہ کوشش کریں۔"
     },
-    "deckExhausted": {
-      "title": "آپ نے سبھی کو دیکھ لیا",
-      "description": "نئی پروفائلز کے لیے بعد میں واپس آئیں۔"
-    },
     "header": {
       "filter": "فلٹر",
       "notifications": "اطلاعات"
@@ -530,6 +543,11 @@
       "added": "بُک مارکس میں شامل کر دیا گیا",
       "removed": "بُک مارکس سے ہٹا دیا گیا"
     }
+  },
+  "deck": {
+    "filteredOutTitle": "آپ کے فلٹرز سے کوئی پروفائل میل نہیں کھاتا",
+    "filteredOutBody": "زیادہ لوگوں کو دیکھنے کے لیے اپنے فلٹرز کو وسیع کریں۔",
+    "filteredOutCta": "فلٹرز کھولیں"
   },
   "menu": {
     "marriageDropdown": "نکاح v",
@@ -592,6 +610,115 @@
       "loadFailed": "ہم آپ کی پروفائل لوڈ نہیں کر سکے۔ براہ کرم دوبارہ کوشش کریں۔"
     }
   },
+  "profileEdit": {
+    "cancel": "منسوخ کریں",
+    "save": "محفوظ کریں",
+    "editSection": "سیکشن میں ترمیم کریں",
+    "aboutMe": {
+      "title": "میرے بارے میں",
+      "fieldLabel": "بائیو",
+      "placeholder": "لوگوں کو اپنے بارے میں بتائیں…"
+    },
+    "marriageIntentions": {
+      "title": "شادی کے ارادے",
+      "marriageTimeLabel": "میں اتنے وقت میں شادی کرنا چاہتا/چاہتی ہوں",
+      "marriageTimePlaceholder": "ٹائم لائن منتخب کریں",
+      "relationLabel": "یہ پروفائل کس کے لیے ہے؟",
+      "relationPlaceholder": "منتخب کریں"
+    },
+    "futurePlans": {
+      "title": "مستقبل کے منصوبے",
+      "moveAbroadLabel": "بیرون ملک جانے کو تیار ہیں؟",
+      "hasChildrenLabel": "بچے ہونے کو تیار ہیں؟",
+      "maritalStatusLabel": "ازدواجی حیثیت",
+      "maritalStatusPlaceholder": "منتخب کریں"
+    },
+    "personality": {
+      "title": "شخصیت"
+    },
+    "professionalCareer": {
+      "title": "پیشہ ورانہ کیریئر",
+      "categoryLabel": "پیشہ ورانہ شعبہ",
+      "categoryPlaceholder": "شعبہ منتخب کریں",
+      "jobTitleLabel": "عہدہ",
+      "jobTitlePlaceholder": "مثلاً سافٹ ویئر انجینئر",
+      "employerLabel": "آجر",
+      "employerPlaceholder": "مثلاً این ایچ ایس",
+      "employmentTypeLabel": "روزگار کی نوعیت",
+      "employmentTypePlaceholder": "منتخب کریں",
+      "officeAddressLabel": "دفتر کا پتہ",
+      "officeAddressPlaceholder": "مثلاً لندن، برطانیہ",
+      "salaryRangeLabel": "تنخواہ کی حد",
+      "salaryRangePlaceholder": "منتخب کریں"
+    },
+    "address": {
+      "title": "پتہ",
+      "countryLabel": "ملک رہائش",
+      "countrySearchPlaceholder": "ممالک تلاش کریں",
+      "cityLabel": "شہر",
+      "cityPlaceholder": "مثلاً لندن",
+      "districtLabel": "ضلع",
+      "districtPlaceholder": "مثلاً ٹاور ہیملٹس",
+      "familyAddressLabel": "خاندانی گھر کا پتہ",
+      "familyAddressPlaceholder": "گلی، شہر، پن کوڈ"
+    },
+    "parents": {
+      "title": "والدین",
+      "fathersNameLabel": "والد کا نام",
+      "mothersNameLabel": "والدہ کا نام",
+      "fathersJobLabel": "والد کا پیشہ",
+      "fathersJobPlaceholder": "مثلاً ریٹائرڈ استاد",
+      "fatherRetiredLabel": "کیا والد ریٹائرڈ ہیں؟",
+      "mothersJobLabel": "والدہ کا پیشہ",
+      "mothersJobPlaceholder": "مثلاً گھریلو خاتون",
+      "motherRetiredLabel": "کیا والدہ ریٹائرڈ ہیں؟"
+    },
+    "education": {
+      "title": "تعلیم",
+      "collegeNameLabel": "کالج / یونیورسٹی",
+      "higherSecondaryLabel": "انٹرمیڈیٹ (12ویں)",
+      "highSchoolLabel": "ہائی اسکول (10ویں)",
+      "educationLevelLabel": "تعلیمی سطح",
+      "educationLevelPlaceholder": "سطح منتخب کریں",
+      "highestDegreeLabel": "اعلیٰ ترین ڈگری",
+      "highestDegreePlaceholder": "مثلاً بی ایس سی کمپیوٹر سائنس",
+      "graduationYearLabel": "فراغت کا سال",
+      "graduationYearPlaceholder": "مثلاً 2019"
+    },
+    "faith": {
+      "title": "عقیدہ",
+      "religionLabel": "مذہب",
+      "subsectLabel": "فرقہ",
+      "religiousLevelLabel": "میری مذہبی سطح",
+      "religiousLevelPlaceholder": "سطح منتخب کریں",
+      "partnersReligiousLevelLabel": "شریک حیات کی مذہبی سطح",
+      "partnersReligiousLevelPlaceholder": "سطح منتخب کریں"
+    },
+    "siblings": {
+      "title": "بہن بھائی",
+      "addButton": "بہن بھائی شامل کریں",
+      "newSiblingLabel": "نیا بہن بھائی",
+      "avatarA11y": "بہن بھائی کی تصویر",
+      "editButton": "ترمیم",
+      "deleteButton": "حذف کریں",
+      "deleteConfirmTitle": "بہن بھائی ہٹائیں؟",
+      "deleteConfirmBody": "{name} کو آپ کی فہرست سے ہٹائیں؟",
+      "deleteConfirmYes": "ہٹائیں",
+      "deleteConfirmCancel": "منسوخ",
+      "nameLabel": "نام",
+      "namePlaceholder": "مثلاً علی",
+      "ageLabel": "عمر",
+      "agePlaceholder": "مثلاً ۲۵",
+      "genderLabel": "جنس",
+      "maritalStatusLabel": "ازدواجی حیثیت",
+      "professionLabel": "پیشہ",
+      "professionPlaceholder": "مثلاً انجینئر"
+    },
+    "placeholder": "ترمیم کا انٹرفیس بعد کی کہانی میں آئے گا",
+    "updateError": "کچھ غلط ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔",
+    "immutableFieldError": "اندراج کے بعد اس فیلڈ کو تبدیل نہیں کیا جا سکتا۔",
+    "immutableTooltip": "اندراج کے بعد یہ تبدیل نہیں کیا جا سکتا۔"
+  },
   "otherProfile": {
     "back": "واپس جائیں",
     "acceptedToast": "دوست شامل کیا گیا",
@@ -602,7 +729,12 @@
     },
     "actions": {
       "accept": "قبول کریں",
-      "decline": "رد کریں"
+      "decline": "رد کریں",
+      "block": "بلاک کریں",
+      "blockConfirmTitle": "اس صارف کو بلاک کریں؟",
+      "blockConfirmBody": "وہ آپ سے مزید رابطہ نہیں کر سکیں گے۔",
+      "blockConfirmYes": "بلاک کریں",
+      "blockConfirmCancel": "منسوخ کریں"
     },
     "menu": {
       "accessibility": "مزید اختیارات",
@@ -651,6 +783,15 @@
       "emptyTitle": "ابھی کوئی بک مارک نہیں",
       "emptyDescription": "نکاح ٹیب سے کوئی پروفائل اسٹار کریں تاکہ یہاں محفوظ ہو۔",
       "tab": "بک مارکس"
+    },
+    "blocked": {
+      "tab": "بلاک شدہ",
+      "emptyTitle": "کوئی بلاک شدہ صارف نہیں",
+      "emptyDescription": "جن صارفین کو آپ بلاک کریں گے وہ یہاں نظر آئیں گے۔",
+      "unblockConfirmTitle": "{firstName} کو بلاک سے ہٹائیں؟",
+      "unblockConfirmBody": "{firstName} آپ کی پروفائل دیکھنے اور دوبارہ درخواست بھیجنے کے قابل ہو جائے گا۔",
+      "unblockConfirmYes": "بلاک ہٹائیں",
+      "unblockConfirmCancel": "منسوخ کریں"
     }
   },
   "bookmarks": {
@@ -692,6 +833,9 @@
         "message": "اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔"
       }
     }
+  },
+  "chatRoom": {
+    "conversationStart": "یہ آپ کی گفتگو کا آغاز ہے"
   },
   "friendRequests": {
     "incoming": {
@@ -740,6 +884,58 @@
       "confirmMessage": "وہ آپ سے رابطہ نہیں کر سکیں گے۔",
       "confirmBlock": "بلاک کریں",
       "cancel": "منسوخ کریں"
+    }
+  },
+  "notifications": {
+    "empty": "ابھی تک کوئی اطلاع نہیں",
+    "friend_request": {
+      "body": "{name} نے آپ کو کنیکشن کی درخواست بھیجی"
+    },
+    "friend_request_accepted": {
+      "body": "{name} نے آپ کی کنیکشن کی درخواست قبول کر لی"
+    },
+    "chat_message": {
+      "body": "{name} نے آپ کو ایک پیغام بھیجا"
+    },
+    "timestamp": {
+      "justNow": "ابھی",
+      "minutesAgo": "{n} منٹ پہلے",
+      "hoursAgo": "{n} گھنٹے پہلے",
+      "daysAgo": "{n} دن پہلے"
+    }
+  },
+  "sendRequest": {
+    "cannotSendTitle": "آپ ابھی یہ درخواست نہیں بھیج سکتے",
+    "cannotSendBody": "یہ شخص آپ سے درخواست قبول نہیں کر رہا ہے۔",
+    "alreadyFriendsTitle": "آپ پہلے سے جڑے ہوئے ہیں",
+    "alreadyFriendsBody": "آپ اور یہ شخص پہلے سے دوست ہیں۔",
+    "requestPendingTitle": "درخواست پہلے سے زیر التواء ہے",
+    "requestPendingBody": "آپ اور اس شخص کے درمیان پہلے سے ایک درخواست زیر التواء ہے۔"
+  },
+  "filter": {
+    "title": "فلٹر",
+    "close": "فلٹر بند کریں",
+    "reset": "دوبارہ ترتیب دیں",
+    "apply": "فلٹر لگائیں",
+    "clearSelection": "صاف کریں",
+    "ageAll": "کوئی بھی عمر",
+    "ageYears": "سال",
+    "ageMinA11y": "کم سے کم عمر",
+    "ageMaxA11y": "زیادہ سے زیادہ عمر",
+    "countryPlaceholder": "کوئی بھی ملک",
+    "educationPlaceholder": "کوئی بھی تعلیم",
+    "professionsCapToast": "آپ زیادہ سے زیادہ 3 پیشے منتخب کر سکتے ہیں",
+    "onlyReceiveRequestsFromTheseProfessions": "صرف ان پیشوں سے درخواستیں وصول کریں",
+    "inboundSwitchA11y": "منتخب پیشوں سے صرف درخواستیں وصول کریں",
+    "sections": {
+      "age": "عمر",
+      "religion": "مذہب",
+      "sect": "فرقہ",
+      "country": "رہائش کا ملک",
+      "district": "کشمیر میں ضلع",
+      "education": "کم از کم تعلیم",
+      "maritalStatus": "ازدواجی حیثیت",
+      "profession": "پیشہ ورانہ شعبہ"
     }
   }
 }

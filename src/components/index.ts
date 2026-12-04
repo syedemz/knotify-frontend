@@ -155,3 +155,27 @@ export type { CountryPickerProps } from "./CountryPicker";
 // Catalog — pill pick-one group (story 8.1)
 export { PillPickOneGroup } from "./PillPickOneGroup";
 export type { PillPickOneGroupProps } from "./PillPickOneGroup";
+
+// Catalog — profile edit shell + pencil trigger (story 17.F7.2)
+export { EditModal } from "./catalog/EditModal";
+export type { EditModalProps } from "./catalog/EditModal";
+
+export { SectionPencil } from "./catalog/SectionPencil";
+export type { SectionPencilProps } from "./catalog/SectionPencil";
+
+export { TabCountBadge } from "./catalog/TabCountBadge";
+export type { TabCountBadgeProps } from "./catalog/TabCountBadge";
+
+export { TabDotBadge } from "./catalog/TabDotBadge";
+export type { TabDotBadgeProps } from "./catalog/TabDotBadge";
+
+export { UnreadPill } from "./catalog/UnreadPill";
+export type { UnreadPillProps } from "./catalog/UnreadPill";
+
+// Catalog — dual-thumb age slider (story 17.F5.4)
+export { DualThumbSlider } from "./catalog/DualThumbSlider";
+export type { DualThumbSliderProps } from "./catalog/DualThumbSlider";
+
+// Catalog — locked row for immutable profile fields (story 17.F7.4)
+export { LockedRow } from "./catalog/LockedRow";
+export type { LockedRowProps } from "./catalog/LockedRow";

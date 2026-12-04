@@ -3,7 +3,8 @@
     "notImplemented": "Not implemented yet",
     "loading": "Loading…",
     "error": "Something went wrong",
-    "retry": "Retry"
+    "retry": "Retry",
+    "dismiss": "Dismiss"
   },
   "auth": {
     "login": {
@@ -44,7 +45,9 @@
       "marriage": "Marriage",
       "explore": "Explore",
       "chat": "Chat",
-      "menu": "Menu"
+      "menu": "Menu",
+      "chatBadgeA11y": "{count} unread messages",
+      "exploreDotA11y": "New activity on Explore"
     }
   },
   "wizard": {
@@ -416,7 +419,15 @@
       "openSettings": "Open Settings",
       "removePhotoAccessibility": "Remove photo",
       "tileAccessibilityEmpty": "Add photo",
-      "tileAccessibilityFilled": "Photo {{index}}"
+      "tileAccessibilityFilled": "Photo {{index}}",
+      "uploadingAccessibility": "Uploading photo {{index}}",
+      "retryUploadAccessibility": "Retry upload for photo {{index}}",
+      "uploadError_presign_failed": "Upload failed: could not get upload URL. Tap to retry.",
+      "uploadError_s3_put_failed": "Upload failed: could not reach storage. Tap to retry.",
+      "uploadError_file_too_large": "Photo is too large to upload. Please choose a smaller image.",
+      "continueDisabledUploading": "Please wait for all photos to finish uploading.",
+      "continueDisabledError": "Please retry or remove failed photos before continuing.",
+      "retryLabel": "Retry"
     },
     "phone": {
       "title": "What is your phone number?",
@@ -444,7 +455,13 @@
       "captureRetry": "Retake",
       "submitError": "Something went wrong. Please try again.",
       "submitRetry": "Try again",
-      "usernameRegenerating": "Checking availability…"
+      "usernameRegenerating": "Checking availability…",
+      "uploadingLabel": "Uploading selfie…",
+      "retryUploadLabel": "Retry upload",
+      "uploadError_presign_failed": "Upload failed: could not get upload URL. Please retry.",
+      "uploadError_s3_put_failed": "Upload failed: could not reach storage. Please retry.",
+      "uploadError_file_too_large": "Selfie is too large to upload. Please retake.",
+      "continueLabel": "Continue"
     },
     "confirmSelfie": {
       "title": "Looks good?",
@@ -500,10 +517,6 @@
     "errors": {
       "deckLoadFailed": "We couldn't load the deck. Please try again."
     },
-    "deckExhausted": {
-      "title": "You've seen everyone",
-      "description": "Check back later for new profiles."
-    },
     "header": {
       "filter": "Filter",
       "notifications": "Notifications"
@@ -530,6 +543,11 @@
       "added": "Added to bookmarks",
       "removed": "Removed from bookmarks"
     }
+  },
+  "deck": {
+    "filteredOutTitle": "No profiles match your filters",
+    "filteredOutBody": "Try broadening your filters to see more people.",
+    "filteredOutCta": "Open filters"
   },
   "menu": {
     "marriageDropdown": "Marriage v",
@@ -592,6 +610,115 @@
       "loadFailed": "We couldn't load your profile. Please try again."
     }
   },
+  "profileEdit": {
+    "cancel": "Cancel",
+    "save": "Save",
+    "editSection": "Edit section",
+    "aboutMe": {
+      "title": "About me",
+      "fieldLabel": "Bio",
+      "placeholder": "Tell people about yourself…"
+    },
+    "marriageIntentions": {
+      "title": "Marriage intentions",
+      "marriageTimeLabel": "I'd like to be married within",
+      "marriageTimePlaceholder": "Select a timeline",
+      "relationLabel": "Who is this profile for?",
+      "relationPlaceholder": "Select"
+    },
+    "futurePlans": {
+      "title": "Future plans",
+      "moveAbroadLabel": "Open to moving abroad?",
+      "hasChildrenLabel": "Open to having children?",
+      "maritalStatusLabel": "Marital status",
+      "maritalStatusPlaceholder": "Select"
+    },
+    "personality": {
+      "title": "Personality"
+    },
+    "professionalCareer": {
+      "title": "Professional career",
+      "categoryLabel": "Professional category",
+      "categoryPlaceholder": "Select a category",
+      "jobTitleLabel": "Job title",
+      "jobTitlePlaceholder": "e.g. Software Engineer",
+      "employerLabel": "Employer",
+      "employerPlaceholder": "e.g. NHS",
+      "employmentTypeLabel": "Employment type",
+      "employmentTypePlaceholder": "Select",
+      "officeAddressLabel": "Office address",
+      "officeAddressPlaceholder": "e.g. London, UK",
+      "salaryRangeLabel": "Salary range",
+      "salaryRangePlaceholder": "Select"
+    },
+    "address": {
+      "title": "Address",
+      "countryLabel": "Country of residence",
+      "countrySearchPlaceholder": "Search countries",
+      "cityLabel": "City",
+      "cityPlaceholder": "e.g. London",
+      "districtLabel": "District",
+      "districtPlaceholder": "e.g. Tower Hamlets",
+      "familyAddressLabel": "Family home address",
+      "familyAddressPlaceholder": "Street, city, postcode"
+    },
+    "parents": {
+      "title": "Parents",
+      "fathersNameLabel": "Father's name",
+      "mothersNameLabel": "Mother's name",
+      "fathersJobLabel": "Father's occupation",
+      "fathersJobPlaceholder": "e.g. Retired Teacher",
+      "fatherRetiredLabel": "Is father retired?",
+      "mothersJobLabel": "Mother's occupation",
+      "mothersJobPlaceholder": "e.g. Homemaker",
+      "motherRetiredLabel": "Is mother retired?"
+    },
+    "education": {
+      "title": "Education",
+      "collegeNameLabel": "College / University",
+      "higherSecondaryLabel": "Higher Secondary (12th)",
+      "highSchoolLabel": "High School (10th)",
+      "educationLevelLabel": "Education level",
+      "educationLevelPlaceholder": "Select level",
+      "highestDegreeLabel": "Highest degree",
+      "highestDegreePlaceholder": "e.g. BSc Computer Science",
+      "graduationYearLabel": "Graduation year",
+      "graduationYearPlaceholder": "e.g. 2019"
+    },
+    "faith": {
+      "title": "Faith",
+      "religionLabel": "Religion",
+      "subsectLabel": "Subsect",
+      "religiousLevelLabel": "My religious level",
+      "religiousLevelPlaceholder": "Select level",
+      "partnersReligiousLevelLabel": "Partner's religious level",
+      "partnersReligiousLevelPlaceholder": "Select level"
+    },
+    "siblings": {
+      "title": "Siblings",
+      "addButton": "Add sibling",
+      "newSiblingLabel": "New sibling",
+      "avatarA11y": "Sibling avatar for",
+      "editButton": "Edit",
+      "deleteButton": "Delete",
+      "deleteConfirmTitle": "Remove sibling?",
+      "deleteConfirmBody": "Remove {name} from your siblings list?",
+      "deleteConfirmYes": "Remove",
+      "deleteConfirmCancel": "Cancel",
+      "nameLabel": "Name",
+      "namePlaceholder": "e.g. Ali",
+      "ageLabel": "Age",
+      "agePlaceholder": "e.g. 25",
+      "genderLabel": "Gender",
+      "maritalStatusLabel": "Marital status",
+      "professionLabel": "Profession",
+      "professionPlaceholder": "e.g. Engineer"
+    },
+    "placeholder": "Edit UI coming in a later story",
+    "updateError": "Something went wrong. Please try again.",
+    "immutableFieldError": "This field cannot be changed after registration.",
+    "immutableTooltip": "This can't be changed after registration."
+  },
   "otherProfile": {
     "back": "Go back",
     "acceptedToast": "Friend added",
@@ -602,7 +729,12 @@
     },
     "actions": {
       "accept": "Accept",
-      "decline": "Decline"
+      "decline": "Decline",
+      "block": "Block",
+      "blockConfirmTitle": "Block this user?",
+      "blockConfirmBody": "They will no longer be able to contact you.",
+      "blockConfirmYes": "Block",
+      "blockConfirmCancel": "Cancel"
     },
     "menu": {
       "accessibility": "More options",
@@ -651,6 +783,15 @@
       "emptyTitle": "No bookmarks yet",
       "emptyDescription": "Star a profile from the Marriage tab to save it here.",
       "tab": "Bookmarks"
+    },
+    "blocked": {
+      "tab": "Blocked",
+      "emptyTitle": "No blocked users",
+      "emptyDescription": "Users you block will appear here.",
+      "unblockConfirmTitle": "Unblock {firstName}?",
+      "unblockConfirmBody": "{firstName} will be able to see your profile and send you a request again.",
+      "unblockConfirmYes": "Unblock",
+      "unblockConfirmCancel": "Cancel"
     }
   },
   "bookmarks": {
@@ -692,6 +833,9 @@
         "message": "Check your connection and try again."
       }
     }
+  },
+  "chatRoom": {
+    "conversationStart": "That's the beginning of your conversation"
   },
   "friendRequests": {
     "incoming": {
@@ -740,6 +884,58 @@
       "confirmMessage": "They will no longer be able to contact you.",
       "confirmBlock": "Block",
       "cancel": "Cancel"
+    }
+  },
+  "notifications": {
+    "empty": "No notifications yet",
+    "friend_request": {
+      "body": "{name} sent you a connection request"
+    },
+    "friend_request_accepted": {
+      "body": "{name} accepted your connection request"
+    },
+    "chat_message": {
+      "body": "{name} sent you a message"
+    },
+    "timestamp": {
+      "justNow": "just now",
+      "minutesAgo": "{n}m ago",
+      "hoursAgo": "{n}h ago",
+      "daysAgo": "{n}d ago"
+    }
+  },
+  "sendRequest": {
+    "cannotSendTitle": "You can't send this request right now",
+    "cannotSendBody": "This person isn't accepting a request from you.",
+    "alreadyFriendsTitle": "You're already connected",
+    "alreadyFriendsBody": "You and this person are already friends.",
+    "requestPendingTitle": "Request already pending",
+    "requestPendingBody": "There is already a pending connection request between you and this person."
+  },
+  "filter": {
+    "title": "Filters",
+    "close": "Close filters",
+    "reset": "Reset",
+    "apply": "Apply filters",
+    "clearSelection": "Clear",
+    "ageAll": "Any age",
+    "ageYears": "years",
+    "ageMinA11y": "Minimum age",
+    "ageMaxA11y": "Maximum age",
+    "countryPlaceholder": "Any country",
+    "educationPlaceholder": "Any education level",
+    "professionsCapToast": "You can select up to 3 professions",
+    "onlyReceiveRequestsFromTheseProfessions": "Only receive requests from these professions",
+    "inboundSwitchA11y": "Only receive requests from selected professions",
+    "sections": {
+      "age": "Age",
+      "religion": "Religion",
+      "sect": "Sect",
+      "country": "Country of residence",
+      "district": "District in Kashmir",
+      "education": "Minimum education",
+      "maritalStatus": "Marital status",
+      "profession": "Professional area"
     }
   }
 }

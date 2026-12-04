@@ -45,7 +45,7 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { Heart, Compass, MessageCircle, Menu } from 'lucide-react-native';
 
 import { t } from '@/labels';
-import { MarriageLandingScreen } from '@/features/landing/screens/MarriageLandingScreen';
+import { MarriageStack } from './MarriageStack';
 import { MenuStack } from './MenuStack';
 import { ExploreStack } from './ExploreStack';
 import { ChatStack } from './ChatStack';
@@ -53,6 +53,12 @@ import { tabBarHidden } from '@/state/ui/tabBarHidden';
 import { resolvePhotoOrGenderPlaceholder } from '@/assets/dummyPhotoRegistry';
 import { useOwnProfile } from '@/state/ownProfile/OwnProfileProvider';
 import { FriendRequestSubscriptionListener } from '@/features/friendRequests/FriendRequestSubscriptionListener';
+import { useNotificationTapListener } from '@/services/push/notificationHandlers';
+import { useRoomsQuery } from '@/features/chat/api';
+import { useIncomingRequestsQuery } from '@/features/friendRequests/api';
+import { useNotificationsQuery } from '@/features/notifications/api';
+import { TabCountBadge } from '@/components/catalog/TabCountBadge';
+import { TabDotBadge } from '@/components/catalog/TabDotBadge';
 import type { AppTabsParamList } from './types';
 
 // ---------------------------------------------------------------------------
@@ -225,6 +231,24 @@ export function AppTabs(): React.JSX.Element {
     profile?.sex ?? undefined,
   );
 
+  // Mount the push-notification tap + foreground-delivery handler.
+  // Called unconditionally per Rules of Hooks; the hook guards internally
+  // against unauthenticated state via a stable ref check.
+  useNotificationTapListener();
+
+  // ── Chat tab: sum of unreadCount across all rooms ──────────────────────────
+  const { data: rooms = [] } = useRoomsQuery();
+  const chatUnreadTotal = rooms.reduce((sum, r) => sum + (r.unreadCount ?? 0), 0);
+
+  // ── Explore tab: dot visible when incoming requests OR unread
+  //   friend_request_accepted notification exists ─────────────────────────────
+  const { data: incomingRequests = [] } = useIncomingRequestsQuery();
+  const { data: notifications = [] } = useNotificationsQuery();
+  const hasUnreadFriendAccepted = notifications.some(
+    (n) => n.type === 'friend_request_accepted' && n.read_at === null,
+  );
+  const exploreHasDot = incomingRequests.length > 0 || hasUnreadFriendAccepted;
+
   return (
     <>
       {/* Subscription-driven modal triggers for friend request lifecycle events.
@@ -237,7 +261,7 @@ export function AppTabs(): React.JSX.Element {
       >
       <Tab.Screen
         name="Marriage"
-        component={MarriageLandingScreen}
+        component={MarriageStack}
         options={{
           tabBarLabel: t('nav.tabs.marriage'),
           tabBarIcon: ({ color, size }: { color: string; size: number }) => (
@@ -251,7 +275,14 @@ export function AppTabs(): React.JSX.Element {
         options={{
           tabBarLabel: t('nav.tabs.explore'),
           tabBarIcon: ({ color, size }: { color: string; size: number }) => (
-            <Compass color={color} size={size} />
+            <View>
+              <Compass color={color} size={size} />
+              <TabDotBadge
+                visible={exploreHasDot}
+                accessibilityLabel={t('nav.tabs.exploreDotA11y')}
+                testID="explore-tab-dot"
+              />
+            </View>
           ),
         }}
       />
@@ -271,7 +302,14 @@ export function AppTabs(): React.JSX.Element {
           return {
             tabBarLabel: t('nav.tabs.chat'),
             tabBarIcon: ({ color, size }: { color: string; size: number }) => (
-              <MessageCircle color={color} size={size} />
+              <View>
+                <MessageCircle color={color} size={size} />
+                <TabCountBadge
+                  count={chatUnreadTotal}
+                  accessibilityLabel={t('nav.tabs.chatBadgeA11y').replace('{count}', String(chatUnreadTotal))}
+                  testID="chat-tab-badge"
+                />
+              </View>
             ),
             tabBarStyle: hide ? { display: 'none' as const } : undefined,
           };

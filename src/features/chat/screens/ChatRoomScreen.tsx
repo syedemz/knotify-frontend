@@ -52,7 +52,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, MoreVertical, Mic, Send } from 'lucide-react-native';
 
-import { EmptyState, ErrorState, LoadingState, Heading, TouchableArea } from '@/components';
+import { EmptyState, ErrorState, LoadingState, Heading, Text, TouchableArea } from '@/components';
 import { t } from '@/labels';
 import {
   messagesQueryKey,
@@ -174,8 +174,9 @@ export function ChatRoomScreen(): React.ReactElement {
   // Profile for the counterpart (used in the header).
   const profileQuery = useProfileQuery(counterpartUserId);
 
-  // Messages for this room.
+  // Messages for this room (with pagination state for story 17.F3.1).
   const messagesQuery = useMessagesQuery(roomId);
+  const { fetchNextPage, isFetchingNextPage, hasNextPage } = messagesQuery;
 
   // Send mutation (optimistic append per 16.4).
   const sendMutation = useSendMessageMutation(currentUserId);
@@ -589,6 +590,17 @@ export function ChatRoomScreen(): React.ReactElement {
     }
   }, [composerText, roomId, sendMutation, queryClient, counterpartUserId]);
 
+  // ── Load-more handler (17.F3.1) ───────────────────────────────────────────
+  //
+  // Called by FlatList.onEndReached when the user scrolls toward the top of the
+  // inverted list (i.e. toward older messages). Guards against duplicate fires
+  // that occur because FlatList fires onEndReached multiple times when the list
+  // is short or the threshold is crossed during the pending fetch.
+  const handleLoadMore = useCallback(() => {
+    if (isFetchingNextPage || !hasNextPage) return;
+    void fetchNextPage();
+  }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
+
   // ── Focus-driven rooms refetch ─────────────────────────────────────────────
   //
   // On every focus of this screen, invalidate `['rooms']` so the ChatRoom's
@@ -753,8 +765,24 @@ export function ChatRoomScreen(): React.ReactElement {
           renderItem={renderBubble}
           inverted={true}
           contentContainerStyle={styles.listContent}
-          initialNumToRender={30}
+          initialNumToRender={20}
           style={styles.list}
+          onEndReached={handleLoadMore}
+          onEndReachedThreshold={0.2}
+          ListFooterComponent={
+            !hasNextPage && messagesDescending.length > 0
+              ? (
+                <View
+                  testID="chat-room-conversation-start"
+                  style={styles.conversationStartLabel}
+                >
+                  <Text variant="body.sm" align="center">
+                    {t('chatRoom.conversationStart')}
+                  </Text>
+                </View>
+              )
+              : null
+          }
         />
 
         {/* ── Typing indicator row (16.CH2) ──────────────────────────── */}
@@ -900,6 +928,16 @@ function createStyles(theme: Theme) {
     },
     listContent: {
       paddingVertical: theme.spacing.sm,
+    },
+    // ── Conversation-start label (17.F3.1) ──────────────────────────────────
+    // Rendered at the foot of the inverted FlatList — visually appears at the
+    // top (oldest end) of the message thread. Muted colour and centred so it
+    // reads as a system note, not a message bubble.
+    conversationStartLabel: {
+      textAlign: 'center',
+      color: CHAT_PLACEHOLDER,
+      paddingVertical: theme.spacing.md,
+      paddingHorizontal: theme.spacing.lg,
     },
     // ── Composer ─────────────────────────────────────────────────────────────
     composer: {

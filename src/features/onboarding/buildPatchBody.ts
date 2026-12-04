@@ -63,6 +63,10 @@ export interface SerializedSibling {
 export type PatchBody = Partial<UserProfileWritable> & {
   /** Serialized sibling records, or absent if the siblings array is empty. */
   readonly siblings?: readonly SerializedSibling[];
+  /** S3 object key for the registration selfie, or absent when not yet uploaded. */
+  readonly selfie_key?: string;
+  /** S3 object keys for profile gallery images, or absent when empty. */
+  readonly profile_image_keys?: readonly string[];
 };
 
 // ── Allowlist ─────────────────────────────────────────────────────────────────
@@ -193,6 +197,16 @@ export function buildPatchBody(
   // ── siblings array ─────────────────────────────────────────────────────────
   if (draft.siblings.length > 0) {
     body['siblings'] = serializeSiblings(draft.siblings);
+  }
+
+  // ── selfie_key (top-level draft field, set after successful S3 upload) ─────
+  if (draft.selfie_key !== null) {
+    body['selfie_key'] = draft.selfie_key;
+  }
+
+  // ── profile_image_keys (top-level draft field, set after S3 uploads) ───────
+  if (draft.profile_image_keys.length > 0) {
+    body['profile_image_keys'] = draft.profile_image_keys;
   }
 
   return body as PatchBody;

@@ -92,6 +92,7 @@ const LIST_MY_ROOMS_QUERY = /* GraphQL */ `
       lastMessageSenderId
       lastMessageId
       friendshipActive
+      unreadCount
     }
   }
 `;
@@ -212,9 +213,11 @@ interface MessagesPageParam {
  * Fetches messages for a chat room using `messagesByChatRoom`, with
  * `nextToken`-based pagination via `useInfiniteQuery`.
  *
- * The initial fetch uses `limit: 30`. Subsequent pages are fetched by calling
- * `fetchNextPage()` from `ChatRoomScreen` when the user scrolls to the top of
- * the message list (story 16.6).
+ * Asymmetric limit per story 17.F3.1:
+ *   - First page (`pageParam.nextToken === undefined`): `limit=20` — a tighter
+ *     initial window loads faster on cold open.
+ *   - Subsequent pages: `limit=30` — larger batches amortise request cost
+ *     for the history scroll-back use-case.
  *
  * Query key: `['messages', roomId]`.
  *
@@ -226,13 +229,15 @@ export function useMessagesQuery(roomId: string) {
   return useInfiniteQuery<MessageConnection, Error, InfiniteData<MessageConnection>, readonly ['messages', string], MessagesPageParam>({
     queryKey: messagesQueryKey(roomId),
     queryFn: async ({ pageParam }): Promise<MessageConnection> => {
+      // First page (no cursor yet) → limit=20; subsequent pages → limit=30.
+      const limit = pageParam.nextToken === undefined ? 20 : 30;
       const client = getAppsyncClient();
       try {
         const response = (await client.graphql({
           query: MESSAGES_BY_CHAT_ROOM_QUERY,
           variables: {
             roomId,
-            limit: 30,
+            limit,
             nextToken: pageParam.nextToken ?? null,
           },
         })) as { data: { messagesByChatRoom: MessageConnection } };

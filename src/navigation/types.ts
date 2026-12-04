@@ -128,6 +128,22 @@ export type ExploreStackParamList = {
 };
 
 // ---------------------------------------------------------------------------
+// Marriage Stack
+// ---------------------------------------------------------------------------
+
+/**
+ * Route params for the `MarriageStack` nested navigator (story 17.F5.4).
+ *
+ * Screens:
+ * - `MarriageLandingScreen` (initial) — the swipeable deck of candidate cards.
+ * - `FilterScreen` — full-screen filter sheet presented as a native modal.
+ */
+export type MarriageStackParamList = {
+  MarriageLandingScreen: undefined;
+  FilterScreen: undefined;
+};
+
+// ---------------------------------------------------------------------------
 // App Tabs
 // ---------------------------------------------------------------------------
 
@@ -135,11 +151,12 @@ export type ExploreStackParamList = {
  * Route params for the `AppTabs` bottom-tab navigator.
  *
  * Tabs: `Marriage`, `Explore`, `Chat`, `Menu`.
- * `Menu` hosts a nested `MenuStack`; `Explore` hosts a nested `ExploreStack`
- * (story 13.5); `Chat` hosts a nested `ChatStack` (story 15.4).
+ * `Marriage` hosts a nested `MarriageStack` (story 17.F5.4); `Menu` hosts a
+ * nested `MenuStack`; `Explore` hosts a nested `ExploreStack` (story 13.5);
+ * `Chat` hosts a nested `ChatStack` (story 15.4).
  */
 export type AppTabsParamList = {
-  Marriage: undefined;
+  Marriage: NavigatorScreenParams<MarriageStackParamList>;
   Explore: NavigatorScreenParams<ExploreStackParamList>;
   Chat: NavigatorScreenParams<ChatStackParamList>;
   Menu: NavigatorScreenParams<MenuStackParamList>;

@@ -1,17 +1,15 @@
 /**
- * MarriageLandingScreen.bellDot.test.tsx (story 13.3 AC7c — bell-dot mirror)
+ * MarriageLandingScreen.bellDot.test.tsx (story 17.F2.5 update)
  *
  * Verifies that the HeaderBar's unread-dot is driven by
- * `dummyprofile.__dummy_display_only.has_unread_notifications` (the CURRENT
- * USER's flag), NOT by the currently visible deck card's values.
+ * `useNotificationsQuery` (the signed-in user's real notification state),
+ * NOT by deck-card values or the old dummy-profile fixture.
  *
- * This file mocks `assets/dummyprofile.json` at the TOP level so the module-
- * scope `CURRENT_USER_HAS_UNREAD` constant in `MarriageLandingScreen` picks
- * up the mocked value when the module first loads.
+ * Since story 17.F2.5, `HeaderBar` owns the query and the dot derivation.
+ * The dummyprofile.json coupling has been removed.
  *
- * The companion test (dot absent when false) lives in
- * `MarriageLandingScreen.deck.test.tsx` which uses the real dummyprofile.json
- * (has_unread_notifications defaults to false in the fixture).
+ * The companion test (dot absent when no unread notifications) lives in
+ * `HeaderBar.test.tsx` which tests HeaderBar in isolation.
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
@@ -23,26 +21,47 @@ jest.mock('@/features/landing/hooks/useDeckQuery', () => {
   const { DECK_FIXTURES } = require('@/features/discover/data/deckFixtures') as typeof import('@/features/discover/data/deckFixtures');
   return {
     useDeckQuery: () => ({
-      data: DECK_FIXTURES,
+      data: { pages: [{ results: DECK_FIXTURES, next_cursor: null }], pageParams: [undefined] },
+      fetchNextPage: jest.fn(),
+      hasNextPage: false,
+      isFetchingNextPage: false,
       isLoading: false,
       isError: false,
       error: null,
       refetch: jest.fn(),
     }),
     useInvalidateDeck: () => jest.fn(),
-    DECK_QUERY_KEY: ['match', 'deck'],
+    buildFilterSignature: () => 'default',
+    buildDeckQueryKey: (sig: string) => ['deck', sig] as const,
+    DECK_QUERY_KEY_BASE: 'deck',
+    DECK_PAGE_SIZE: 20,
   };
 });
 
-// Mock dummyprofile.json BEFORE any imports so the module-scope constant in
-// MarriageLandingScreen picks up has_unread_notifications = true.
-jest.mock('../../../assets/dummyprofile.json', () => ({
-  user_id: 'dummy-current-user',
-  first_name: 'Adnan',
-  __dummy_display_only: {
-    has_unread_notifications: true,
-    is_active_today: false,
-    membership_tier: null,
+// Mock notifications api — drive the unread-dot via real query data, not dummy fixture.
+jest.mock('@/features/notifications/api', () => ({
+  useNotificationsQuery: () => ({
+    data: [{ notification_id: 'n1', read_at: null }],
+  }),
+  useMarkAllNotificationsReadMutation: () => ({ mutate: jest.fn() }),
+  NOTIFICATIONS_QUERY_KEY: ['notifications'],
+}));
+
+// Mock NotificationsDropdown to prevent its own query client / nav dependencies.
+jest.mock('@/features/notifications/components/NotificationsDropdown', () => ({
+  NotificationsDropdown: function ({
+    visible,
+    testID,
+  }: {
+    visible: boolean;
+    testID?: string;
+    onClose: () => void;
+    notifications: unknown[];
+  }) {
+    const Rct = require('react') as typeof import('react');
+    const RN = require('react-native') as typeof import('react-native');
+    if (!visible) return null;
+    return Rct.createElement(RN.View, { testID: testID ?? 'notifications-dropdown' });
   },
 }));
 
@@ -55,8 +74,27 @@ jest.mock('@/features/friendRequests/api', () => ({
   useAcceptFriendRequestMutation: () => ({ mutate: jest.fn(), isPending: false }),
   useDeclineFriendRequestMutation: () => ({ mutate: jest.fn(), isPending: false }),
   useCancelOutgoingRequestMutation: () => ({ mutate: jest.fn(), isPending: false }),
+  // story 17.F4.7 — preflight hook; default to can_request: true so existing
+  // confirmation-flow tests continue to exercise the full ask → confirm path.
+  useCanRequestQuery: () => ({ data: { can_request: true }, isLoading: false }),
   OUTGOING_REQUESTS_QUERY_KEY: ['friend-requests', 'outgoing'] as const,
   INCOMING_REQUESTS_QUERY_KEY: ['friend-requests', 'incoming'] as const,
+}));
+
+// ── useBlockUserMutation mock (story 17.F4.5) ─────────────────────────────────
+// DeckCard now mounts useBlockUserMutation. Mock it so the screen renders
+// without a QueryClientProvider in this test file.
+jest.mock('@/features/blocks/api', () => ({
+  useBlockUserMutation: () => ({
+    mutate: jest.fn(),
+    isPending: false,
+  }),
+  useUnblockUserMutation: () => ({
+    mutate: jest.fn(),
+    isPending: false,
+  }),
+  useBlockedUsersQuery: () => ({ data: [], isLoading: false, isError: false }),
+  BLOCKED_USERS_QUERY_KEY: ['blocked-users'] as const,
 }));
 
 // Preflight guard + QueryClient stub for focus-driven refetch. Default:
@@ -79,6 +117,8 @@ jest.mock('@react-navigation/native', () => ({
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
   },
+  // HeaderBar now calls useNavigation to push FilterScreen (story 17.F5.4).
+  useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }),
 }));
 jest.mock('@/features/friends/api', () => ({
   FRIENDS_QUERY_KEY: ['friends'] as const,
@@ -146,11 +186,10 @@ function renderScreen() {
   );
 }
 
-describe('(c) bell-dot mirror — dummyprofile has_unread_notifications = true', () => {
-  it('shows the unread-dot when dummyprofile.has_unread_notifications is true', () => {
+describe('bell-dot — driven by useNotificationsQuery (story 17.F2.5)', () => {
+  it('shows the unread-dot when useNotificationsQuery returns a row with read_at = null', () => {
     renderScreen();
-    // The dot should appear because dummyprofile (mocked above) has
-    // has_unread_notifications: true. The deck card values are irrelevant.
+    // The dot appears because useNotificationsQuery is mocked to return an unread row.
     expect(screen.getByTestId('landing-header-unread-dot')).toBeTruthy();
   });
 
@@ -158,9 +197,8 @@ describe('(c) bell-dot mirror — dummyprofile has_unread_notifications = true',
     renderScreen();
     // Press Dislike to advance to the second card (deck index 1)
     const passButton = screen.getByTestId('action-button-pass');
-    // Simulate pressing multiple times to cycle cards
     passButton.props.onPress?.();
-    // Dot should still be there — it's tied to the current user, not the card
+    // Dot should still be there — it's tied to the notification query, not the deck card.
     expect(screen.getByTestId('landing-header-unread-dot')).toBeTruthy();
   });
 });

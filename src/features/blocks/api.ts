@@ -10,7 +10,9 @@
  *
  * Cross-cache purge on block (story 16.9 AC 3):
  *   `useBlockUserMutation.onSuccess` invalidates ALL of:
- *   - `['deck']`           — owned by src/features/landing/api
+ *   - `['deck', *]`        — owned by src/features/landing/hooks/useDeckQuery
+ *                            (predicate match on tuple prefix so all filter
+ *                            signatures are covered — story 17.F5.6)
  *   - `['search']`         — owned by src/features/discover/api
  *   - `['bookmarks']`      — owned by src/features/bookmarks/api
  *   - `['friends']`        — imported from src/features/friends/api
@@ -86,7 +88,8 @@ export interface BlockUserVars {
  * On success, performs a **broad cross-cache purge** so the blocked user
  * disappears from every surface that could display them:
  *
- * - `['deck']` — owned by src/features/landing/api
+ * - `['deck', *]` — owned by src/features/landing/hooks/useDeckQuery;
+ *   predicate-match on tuple prefix covers all filter signatures (story 17.F5.6)
  * - `['search']` — owned by src/features/discover/api
  * - `['bookmarks']` — owned by src/features/bookmarks/api
  * - `['friends']` — imported from src/features/friends/api
@@ -112,7 +115,14 @@ export function useBlockUserMutation() {
 
       // Discovery surfaces — the blocked user must not appear in deck, search,
       // or bookmarks after the block.
-      void queryClient.invalidateQueries({ queryKey: ['deck'] }); // owned by src/features/landing/api
+      // Deck: predicate-match covers ['deck', 'default'], ['deck', <sig>], etc.
+      // (story 17.F5.6 — useDeckQuery key is now ['deck', filterSignature])
+      void queryClient.invalidateQueries({
+        predicate: (query) => {
+          const key = query.queryKey;
+          return Array.isArray(key) && key[0] === 'deck';
+        },
+      });
       void queryClient.invalidateQueries({ queryKey: ['search'] }); // owned by src/features/discover/api
       void queryClient.invalidateQueries({ queryKey: ['bookmarks'] }); // owned by src/features/bookmarks/api
 

@@ -233,3 +233,45 @@ describe('ChatListRow — AC (h): counterpart derived from userB', () => {
     },
   );
 });
+
+// ── 17.F2.6: Unread pill ──────────────────────────────────────────────────────
+
+describe('ChatListRow — 17.F2.6 unread pill', () => {
+  it(
+    'given unreadCount > 0, when ChatListRow renders, then the unread pill is visible with the count',
+    () => {
+      const room = makeRoom({ unreadCount: 3 });
+      const { getByTestId, getByText } = renderRow(room);
+      // The pill testID is chat-unread-pill-{roomId}.
+      expect(getByTestId('chat-unread-pill-room-001')).toBeTruthy();
+      expect(getByText('3')).toBeTruthy();
+    },
+  );
+
+  it(
+    'given unreadCount === 0, when ChatListRow renders, then the unread pill is NOT visible',
+    () => {
+      const room = makeRoom({ unreadCount: 0 });
+      const { queryByTestId } = renderRow(room);
+      expect(queryByTestId('chat-unread-pill-room-001')).toBeNull();
+    },
+  );
+
+  it(
+    'given unreadCount is undefined (field absent), when ChatListRow renders, then the unread pill is NOT visible',
+    () => {
+      const room = makeRoom({ unreadCount: undefined });
+      const { queryByTestId } = renderRow(room);
+      expect(queryByTestId('chat-unread-pill-room-001')).toBeNull();
+    },
+  );
+
+  it(
+    'given unreadCount > 99, when ChatListRow renders, then the pill displays "99+"',
+    () => {
+      const room = makeRoom({ unreadCount: 150 });
+      const { getByText } = renderRow(room);
+      expect(getByText('99+')).toBeTruthy();
+    },
+  );
+});

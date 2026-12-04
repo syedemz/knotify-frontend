@@ -1,8 +1,8 @@
 /**
- * Onboarding wizard draft schema (schemaVersion 4).
+ * Onboarding wizard draft schema (schemaVersion 5).
  *
  * Migration policy: DISCARD on version mismatch (pre-launch).
- * When the loaded draft's `schemaVersion !== 4`, discard it and start fresh.
+ * When the loaded draft's `schemaVersion !== 5`, discard it and start fresh.
  * This is safe pre-launch because there are no real users with persisted data.
  * On post-launch bumps, migrate or prompt before discarding.
  *
@@ -11,6 +11,7 @@
  * - v2: added `photoPreviewUris`, `notificationPermissionStatus`, `locationPermissionStatus`
  * - v3: added `phone_number` (story 10.2)
  * - v4: added `faceSelfieUri` (story 11.2)
+ * - v5: added `selfie_key`, `profile_image_keys` (story 17.F8.4 / 17.F8.5)
  *
  * @module features/onboarding/draftSchema
  */
@@ -82,10 +83,10 @@ export interface SiblingDraft {
  */
 export interface OnboardingDraft {
   /**
-   * Schema version. Always `4` for the current draft shape.
+   * Schema version. Always `5` for the current draft shape.
    * Increment this number when the shape changes in a breaking way.
    */
-  readonly schemaVersion: 4;
+  readonly schemaVersion: 5;
 
   /**
    * The furthest checkpoint the user has reached.
@@ -164,6 +165,25 @@ export interface OnboardingDraft {
    */
   faceSelfieUri: string | null;
 
+  /**
+   * S3 object key for the user's registration selfie, or `null` if the selfie
+   * has not yet been uploaded.
+   *
+   * Written by `Page31FaceCaptureScreen` via `setSelfieKey()` on successful
+   * upload. Included in the final PATCH body by `buildPatchBody`.
+   */
+  selfie_key: string | null;
+
+  /**
+   * S3 object keys for the user's profile gallery images.
+   *
+   * Grows as the user picks images on Page 28 and each upload succeeds.
+   * Written by `Page28PhotosScreen` via `setProfileImageKeys()`.
+   * Included in the final PATCH body by `buildPatchBody`.
+   * Defaults to an empty array — empty arrays are never sent to the backend.
+   */
+  profile_image_keys: string[];
+
   /** Timestamps for when the draft was first created and last modified. */
   timestamps: {
     /** ISO-8601 string — when the draft was first created. */
@@ -181,7 +201,7 @@ export interface OnboardingDraft {
 export function createEmptyDraft(): OnboardingDraft {
   const now = new Date().toISOString();
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     lastCheckpoint: null,
     currentPage: 1,
     fields: {},
@@ -191,6 +211,8 @@ export function createEmptyDraft(): OnboardingDraft {
     locationPermissionStatus: null,
     phone_number: null,
     faceSelfieUri: null,
+    selfie_key: null,
+    profile_image_keys: [],
     timestamps: {
       createdAt: now,
       updatedAt: now,

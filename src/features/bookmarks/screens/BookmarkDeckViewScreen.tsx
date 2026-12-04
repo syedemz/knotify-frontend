@@ -244,6 +244,7 @@ export function BookmarkDeckViewScreen(): React.ReactElement {
       {/* SendRequestModal — rendered at the root so it sits above all content */}
       <SendRequestModal
         visible={modalVisible}
+        userId={profile?.user_id ?? ''}
         targetName={targetName}
         onCancel={handleCancel}
         onConfirmed={handleConfirmed}

@@ -1,5 +1,5 @@
 project: knotify-frontend
-last_updated: 2026-11-27 (new phase 17 "Core feature round-up" added per `docs/superpowers/specs/2026-11-27-phase-17-core-features-design.md`; previous phase 17 Settings renumbered to phase 18 — story IDs 17.1–17.5 preserved verbatim inside the renamed PRD)
+last_updated: 2026-12-04 (phase 17 "Core feature round-up" complete — all 24 stories shipped on `feat/phase-17-core-features` branch via PR #195)
 
 phases:
 
@@ -103,7 +103,7 @@ phases:
   title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
   file: implementationplan/phase-17-core-features.md
   ready: true
-  done: false
+  done: true
 
 - phase: 18
   title: Settings + deep-link scaffolding - notifications, theme, language, account deletion, all app deep-links

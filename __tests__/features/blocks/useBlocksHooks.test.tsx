@@ -5,9 +5,10 @@
  * (a) `useBlockedUsersQuery` — BLOCKED_USERS_QUERY_KEY export, happy-path
  *     populated list, empty list, error propagation.
  * (b) `useBlockUserMutation` — success + broad cross-cache invalidation:
- *     asserts EACH of ['deck'], ['search'], ['bookmarks'], ['friends'],
- *     ['friend-requests','incoming'], ['friend-requests','outgoing'],
- *     ['rooms'], AND every ['messages', *] tuple are invalidated.
+ *     asserts ['deck', *] via predicate match (story 17.F5.6), ['search'],
+ *     ['bookmarks'], ['friends'], ['friend-requests','incoming'],
+ *     ['friend-requests','outgoing'], ['rooms'], AND every ['messages', *]
+ *     tuple are invalidated.
  * (c) `useUnblockUserMutation` — success + narrow invalidation: only
  *     ['blocked-users'] is invalidated; discovery caches are NOT touched.
  * (d) Error paths — both mutations surface errors correctly and do NOT
@@ -242,11 +243,22 @@ describe('useBlockUserMutation — cross-cache purge', () => {
     );
   });
 
-  it('given success, then ["deck"] is invalidated', async () => {
+  it('given success, then ["deck", *] entries are invalidated via predicate (story 17.F5.6)', async () => {
     const { invalidateSpy } = await runBlockSuccess();
-    expect(invalidateSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ queryKey: ['deck'] }),
-    );
+
+    // The deck invalidation must use a predicate, not a static queryKey.
+    const deckPredicateCall = invalidateSpy.mock.calls.find((call) => {
+      const opts = call[0] as { predicate?: unknown; queryKey?: unknown } | undefined;
+      if (typeof opts?.predicate !== 'function') return false;
+      // Verify it is specifically the deck predicate.
+      const predFn = opts.predicate as (q: { queryKey: unknown }) => boolean;
+      return (
+        predFn({ queryKey: ['deck', 'default'] }) === true &&
+        predFn({ queryKey: ['deck', 'someSig'] }) === true &&
+        predFn({ queryKey: ['friends'] }) === false
+      );
+    });
+    expect(deckPredicateCall).toBeDefined();
   });
 
   it('given success, then ["search"] is invalidated', async () => {
@@ -313,15 +325,21 @@ describe('useBlockUserMutation — cross-cache purge', () => {
       expect(result.current.isSuccess).toBe(true);
     });
 
-    // The predicate-based invalidateQueries call must have been made.
-    const predicateCall = invalidateSpy.mock.calls.find((call) => {
+    // Note: story 17.F5.6 added a SECOND predicate call for ['deck', *].
+    // Find specifically the messages predicate by checking its match behaviour.
+    const messagesPredicateCall = invalidateSpy.mock.calls.find((call) => {
       const opts = call[0] as { predicate?: unknown } | undefined;
-      return typeof opts?.predicate === 'function';
+      if (typeof opts?.predicate !== 'function') return false;
+      const predFn = opts.predicate as (q: { queryKey: unknown }) => boolean;
+      // The messages predicate must match ['messages', 'room-X'] tuples.
+      return predFn({ queryKey: ['messages', 'room-aaa'] }) === true;
     });
-    expect(predicateCall).toBeDefined();
+    expect(messagesPredicateCall).toBeDefined();
 
-    // The predicate must match ['messages', *] tuples and NOT match other keys.
-    const opts = predicateCall![0] as { predicate: (q: { queryKey: unknown }) => boolean };
+    // The messages predicate must match ['messages', *] tuples and NOT other keys.
+    const opts = messagesPredicateCall![0] as {
+      predicate: (q: { queryKey: unknown }) => boolean;
+    };
     const predicate = opts.predicate;
 
     expect(predicate({ queryKey: ['messages', 'room-aaa'] })).toBe(true);
@@ -329,6 +347,7 @@ describe('useBlockUserMutation — cross-cache purge', () => {
     expect(predicate({ queryKey: ['messages'] })).toBe(false); // length < 2 not matched
     expect(predicate({ queryKey: ['rooms'] })).toBe(false);
     expect(predicate({ queryKey: ['friends'] })).toBe(false);
+    // ['deck'] is NOT matched by the messages predicate (deck uses its own predicate)
     expect(predicate({ queryKey: ['deck'] })).toBe(false);
   });
 });

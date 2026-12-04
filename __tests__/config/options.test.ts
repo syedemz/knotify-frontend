@@ -61,8 +61,8 @@ describe('options registry', () => {
       expect(options.islamicSubsect).toContain('Shia');
     });
 
-    it('professionalCategory has exactly 27 entries', () => {
-      expect(options.professionalCategory).toHaveLength(27);
+    it('professionalCategory has exactly 28 entries', () => {
+      expect(options.professionalCategory).toHaveLength(28);
     });
 
     it('educationLevel has exactly 5 entries matching architecture.md §5', () => {

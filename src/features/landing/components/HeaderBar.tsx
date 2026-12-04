@@ -2,10 +2,13 @@
  * HeaderBar — sticky top bar for the Marriage landing page.
  *
  * Layout:
- * - Left: filter icon (press is a no-op in phase 12).
- * - Right: notification bell icon, with a small red dot when the current
- *   candidate has unread notifications
- *   (`dummyfemale.__dummy_display_only?.has_unread_notifications === true`).
+ * - Left: filter icon (press is a no-op until phase 17 F5.4).
+ * - Right: notification bell icon, with a small red dot when the signed-in
+ *   user has at least one notification where `read_at === null` (derived from
+ *   `useNotificationsQuery` — no dummy data).
+ *
+ * Tapping the bell opens the `NotificationsDropdown` panel and immediately
+ * fires `useMarkAllNotificationsReadMutation` so the dot disappears.
  *
  * Per user directive for phase 12: the Sort pill and the green lightning-bolt
  * bubble shown in some reference screenshots are intentionally OMITTED.
@@ -14,26 +17,34 @@
  * @module features/landing/components/HeaderBar
  */
 
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SlidersHorizontal, Bell } from 'lucide-react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { useTheme } from '@/theme';
 import type { Theme } from '@/theme/theme';
 import { t } from '@/labels';
+import {
+  useNotificationsQuery,
+  useMarkAllNotificationsReadMutation,
+} from '@/features/notifications/api';
+import { NotificationsDropdown } from '@/features/notifications/components/NotificationsDropdown';
+import type { MarriageStackParamList } from '@/navigation/types';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Props for `HeaderBar`.
+ *
+ * The `hasUnreadNotifications` prop previously fed from dummy data has been
+ * removed in story 17.F2.5. The unread state is now derived live from
+ * `useNotificationsQuery`.
+ */
 export interface HeaderBarProps {
-  /**
-   * When `true`, renders a small red dot on the notification bell to indicate
-   * unread notifications. Derived from
-   * `dummyfemale.__dummy_display_only?.has_unread_notifications`.
-   *
-   * @default false
-   */
-  readonly hasUnreadNotifications?: boolean;
+  // No props currently required. The interface is kept for forward-compat.
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -42,15 +53,38 @@ export interface HeaderBarProps {
  * Sticky header for the Marriage landing page.
  *
  * Renders a filter icon on the left and a notification bell on the right.
- * Both buttons are no-ops in phase 12. The bell shows a red dot when
- * `hasUnreadNotifications` is true.
+ * The bell shows a red dot when the signed-in user has unread notifications.
+ * Tapping the bell opens the notification dropdown and marks all as read.
  */
-export function HeaderBar({
-  hasUnreadNotifications = false,
-}: HeaderBarProps): React.ReactElement {
+export function HeaderBar(_props: HeaderBarProps): React.ReactElement {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const navigation =
+    useNavigation<NativeStackNavigationProp<MarriageStackParamList>>();
+
+  // ── Notifications state ──────────────────────────────────────────────────
+  const { data: notifications = [] } = useNotificationsQuery();
+  const markAllRead = useMarkAllNotificationsReadMutation();
+
+  const hasUnread = useMemo(
+    () => notifications.some((n) => n.read_at === null),
+    [notifications],
+  );
+
+  // ── Dropdown visibility ──────────────────────────────────────────────────
+  const [dropdownVisible, setDropdownVisible] = useState(false);
+
+  const handleBellPress = useCallback(() => {
+    setDropdownVisible(true);
+    // Fire mark-all-read immediately on open so the dot disappears instantly
+    // via the optimistic update in the mutation.
+    markAllRead.mutate();
+  }, [markAllRead]);
+
+  const handleDropdownClose = useCallback(() => {
+    setDropdownVisible(false);
+  }, []);
 
   return (
     <View
@@ -59,9 +93,7 @@ export function HeaderBar({
     >
       {/* Left: filter icon */}
       <Pressable
-        onPress={() => {
-          // TODO(dummy-only): filter functionality ships in a later phase
-        }}
+        onPress={() => navigation.navigate('FilterScreen')}
         accessibilityRole="button"
         accessibilityLabel={t('landing.header.filter')}
         testID="landing-header-filter-button"
@@ -77,9 +109,7 @@ export function HeaderBar({
 
       {/* Right: notification bell with optional unread dot */}
       <Pressable
-        onPress={() => {
-          // TODO(dummy-only): notifications functionality ships in a later phase
-        }}
+        onPress={handleBellPress}
         accessibilityRole="button"
         accessibilityLabel={t('landing.header.notifications')}
         testID="landing-header-bell-button"
@@ -92,7 +122,7 @@ export function HeaderBar({
             color={theme.colors.text.primary}
             strokeWidth={1.8}
           />
-          {hasUnreadNotifications && (
+          {hasUnread && (
             <View
               style={styles.unreadDot}
               testID="landing-header-unread-dot"
@@ -100,6 +130,14 @@ export function HeaderBar({
           )}
         </View>
       </Pressable>
+
+      {/* Notifications dropdown — renders in absolute position when visible */}
+      <NotificationsDropdown
+        visible={dropdownVisible}
+        onClose={handleDropdownClose}
+        notifications={notifications}
+        testID="notifications-dropdown"
+      />
     </View>
   );
 }

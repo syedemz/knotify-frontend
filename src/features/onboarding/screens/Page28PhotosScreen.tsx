@@ -1,36 +1,39 @@
 /**
- * Page 28 — Profile photos.
+ * Page 28 — Profile photos with S3 upload integration.
  *
- * Renders a 6-tile flex-wrap grid. Each tile is a `PhotoTile` component:
- * - Empty tile: tap requests media library permission, then opens the image
- *   picker on grant. On permission denied the tile shows a "grant photos
- *   access" hint and the Continue button stays disabled until at least one
- *   tile is filled via another route.
- * - Filled tile: shows the selected image, a remove "×" badge (top-right),
- *   and tapping the tile body re-opens the picker for replacement.
+ * Renders a 6-tile flex-wrap grid. Each tile is a `PhotoTile` component that
+ * is overlaid with upload-state chrome (spinner, retry button) managed via
+ * per-tile `TileState`.
  *
- * Draft field: `photoPreviewUris: string[]` — already present in schema v2,
- * no schema bump required for this story.
+ * Per-tile state machine:
+ * - `empty`     — no image selected; tap opens picker.
+ * - `uploading` — image picked; upload in-flight; tile shows spinner overlay.
+ * - `uploaded`  — upload succeeded; `objectKey` persisted in draft.
+ * - `failed`    — upload failed; tile shows the local image + retry button;
+ *                 errorCode drives a toast message.
  *
- * **Continue label:**
- * - 0 URIs → "Add photos" label, button disabled.
- * - ≥ 1 URI → "Continue" label, button enabled; tap advances to Page29.
+ * Continue gate: disabled while ANY tile is `uploading` or `failed`.
  *
- * **Known limitation (v1):** Local URIs on Android are `content://` URIs
- * that may not survive a cold app restart until the backend photo upload
- * pipeline is implemented (§17.14).
+ * Draft integration:
+ * - On upload success  → push `objectKey` into `draft.profile_image_keys`.
+ * - On tile removal    → splice the `objectKey` from `draft.profile_image_keys`.
+ * - `photoPreviewUris` is kept in sync for display (unchanged behaviour).
+ * - No S3 delete call on removal — orphaned keys are GC'd by lifecycle rule F1.4.
  *
  * @module features/onboarding/screens/Page28PhotosScreen
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, ScrollView, StyleSheet, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { Button, Heading, Screen, Text, WizardFooter, WizardHeader } from '@/components';
+import { Button, Heading, Screen, Text, Toast, WizardFooter, WizardHeader } from '@/components';
 import { t } from '@/labels';
 import { requestMediaLibraryPermission } from '@/services/permissions';
+import { uploadPhoto } from '@/services/uploads/photoUpload';
+import { PhotoUploadError } from '@/types/PhotoUploadError';
+import type { PhotoUploadErrorCode } from '@/types/PhotoUploadError';
 import { useTheme } from '@/theme';
 import type { Theme } from '@/theme/theme';
 import { useOnboardingDraft } from '../hooks/useOnboardingDraft';
@@ -57,34 +60,74 @@ const PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'Page28PhotosScreen'>;
 
+/**
+ * Per-tile upload state discriminated union.
+ *
+ * - `empty`     — no image selected.
+ * - `uploading` — image picked and upload is in-flight.
+ * - `uploaded`  — upload succeeded; `objectKey` is the S3 key.
+ * - `failed`    — upload failed; `errorCode` identifies the failure mode.
+ */
+export type TileState =
+  | { kind: 'empty' }
+  | { kind: 'uploading'; localUri: string }
+  | { kind: 'uploaded'; localUri: string; objectKey: string }
+  | { kind: 'failed'; localUri: string; errorCode: PhotoUploadErrorCode };
+
+/** Initial value for every tile slot. */
+const EMPTY_TILE: TileState = { kind: 'empty' };
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+/**
+ * Maps a `PhotoUploadErrorCode` to a user-facing toast message string.
+ *
+ * @param code - The upload error code from `PhotoUploadError`.
+ * @returns The localised error message.
+ */
+function uploadErrorLabel(code: PhotoUploadErrorCode): string {
+  switch (code) {
+    case 'presign_failed':
+      return t('onboarding.photos.uploadError_presign_failed');
+    case 's3_put_failed':
+      return t('onboarding.photos.uploadError_s3_put_failed');
+    case 'file_too_large':
+      return t('onboarding.photos.uploadError_file_too_large');
+  }
+}
+
 // ── Component ─────────────────────────────────────────────────────────────────
 
 /**
- * Onboarding page 28: photo grid (6 tiles, image picker, media permission).
+ * Onboarding page 28: photo grid (6 tiles) with S3 upload integration.
  *
- * Photos are stored as local device URIs in `onboardingDraft.photoPreviewUris`.
- * They are NOT uploaded to the backend in v1 (§17.14).
+ * Photos are uploaded immediately on pick. The Continue button is gated until
+ * every picked tile is in the `uploaded` state (or `empty`).
  */
 export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const { getDraft, advance, setPhotoPreviewUris } = useOnboardingDraft();
+  const { getDraft, advance, setPhotoPreviewUris, setProfileImageKeys } = useOnboardingDraft();
 
   // ── Local state ──────────────────────────────────────────────────────────────
 
   /**
-   * The current list of photo URIs, mirroring `draft.photoPreviewUris`.
-   * Kept in component state for instant UI updates; synchronised to the draft
-   * on every change via `writeUris`.
+   * Per-tile upload state. Array is always exactly `TILE_COUNT` elements.
+   * Index maps to tile position (0-based).
    */
-  const [uris, setUris] = useState<string[]>([]);
+  const [tiles, setTiles] = useState<TileState[]>(
+    () => Array.from({ length: TILE_COUNT }, () => EMPTY_TILE),
+  );
 
   /**
-   * Whether media library permission has been explicitly denied by the user.
-   * `false` until the first `requestMediaLibraryPermission()` call returns
-   * `'denied'`.
+   * Whether media library permission has been explicitly denied.
    */
   const [permissionDenied, setPermissionDenied] = useState(false);
+
+  /**
+   * Toast state: an error message to show, or null when no toast is active.
+   */
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // ── Mount-time rehydration ───────────────────────────────────────────────────
 
@@ -95,65 +138,147 @@ export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
     initializedRef.current = true;
 
     const draft = getDraft();
-    if (draft.photoPreviewUris.length > 0) {
-      setUris(draft.photoPreviewUris);
+
+    // Rehydrate from draft: map each stored objectKey back to an `uploaded`
+    // tile (using the objectKey as a placeholder URI since the real local URI
+    // is not persisted across sessions).
+    const keys = draft.profile_image_keys;
+    if (keys.length > 0) {
+      setTiles((prev) => {
+        const next = [...prev];
+        keys.forEach((objectKey, i) => {
+          if (i < TILE_COUNT) {
+            // Use objectKey as a stable display URI for rehydrated tiles.
+            next[i] = { kind: 'uploaded', localUri: objectKey, objectKey };
+          }
+        });
+        return next;
+      });
+    } else if (draft.photoPreviewUris.length > 0) {
+      // Legacy: draft has local URIs but no object keys (pre-upload era).
+      // Treat these as `failed` to force re-upload on this session.
+      setTiles((prev) => {
+        const next = [...prev];
+        draft.photoPreviewUris.forEach((uri, i) => {
+          if (i < TILE_COUNT) {
+            next[i] = { kind: 'failed', localUri: uri, errorCode: 's3_put_failed' };
+          }
+        });
+        return next;
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ── Draft writer ─────────────────────────────────────────────────────────────
+  // ── Draft sync helper ────────────────────────────────────────────────────────
 
   /**
-   * Writes `nextUris` to both component state and the draft.
+   * Syncs `tiles` to both draft fields:
+   * - `photoPreviewUris` — all non-empty localUris (for display).
+   * - `profile_image_keys` — only objectKeys from `uploaded` tiles.
    *
-   * @param nextUris - The updated URI array after an add, replace, or remove.
+   * Called after every tiles mutation.
+   *
+   * @param nextTiles - The updated tile state array.
    */
-  const writeUris = useCallback(
-    (nextUris: string[]): void => {
-      setUris(nextUris);
-      setPhotoPreviewUris(nextUris);
+  const syncDraft = useCallback(
+    (nextTiles: TileState[]): void => {
+      const uris = nextTiles
+        .filter((t): t is Extract<TileState, { localUri: string }> => t.kind !== 'empty')
+        .map((t) => t.localUri);
+
+      const keys = nextTiles
+        .filter((t): t is Extract<TileState, { objectKey: string }> => t.kind === 'uploaded')
+        .map((t) => t.objectKey);
+
+      setPhotoPreviewUris(uris);
+      setProfileImageKeys(keys);
     },
-    [setPhotoPreviewUris],
+    [setPhotoPreviewUris, setProfileImageKeys],
   );
 
   // ── Picker logic ─────────────────────────────────────────────────────────────
 
   /**
-   * Opens the image picker and returns the selected asset's local URI,
-   * or `null` if the user cancelled.
+   * Opens the image picker and returns the selected asset, or `null` on cancel.
    */
-  const openPicker = useCallback(async (): Promise<string | null> => {
+  const openPicker = useCallback(async (): Promise<ImagePicker.ImagePickerAsset | null> => {
     const result = await ImagePicker.launchImageLibraryAsync(PICKER_OPTIONS);
     if (result.canceled) {
       return null;
     }
-    const asset = result.assets[0];
-    return asset?.uri ?? null;
+    return result.assets[0] ?? null;
   }, []);
+
+  // ── Upload logic ─────────────────────────────────────────────────────────────
+
+  /**
+   * Initiates an upload for the asset at `tileIndex`.
+   * Sets tile to `uploading`, then `uploaded` or `failed` on completion.
+   *
+   * @param tileIndex - 0-based index of the tile to upload.
+   * @param asset     - The image picker asset whose URI will be uploaded.
+   */
+  const startUpload = useCallback(
+    async (tileIndex: number, asset: ImagePicker.ImagePickerAsset): Promise<void> => {
+      const localUri = asset.uri;
+      const contentType = asset.mimeType ?? 'image/jpeg';
+      const fileName = asset.fileName ?? `photo_${Date.now()}.jpg`;
+
+      // Transition tile to uploading.
+      setTiles((prev) => {
+        const next = [...prev];
+        next[tileIndex] = { kind: 'uploading', localUri };
+        return next;
+      });
+
+      try {
+        const objectKey = await uploadPhoto({ uri: localUri, contentType, fileName }, 'profile_image');
+
+        setTiles((prev) => {
+          const next = [...prev];
+          next[tileIndex] = { kind: 'uploaded', localUri, objectKey };
+          syncDraft(next);
+          return next;
+        });
+      } catch (err) {
+        const errorCode: PhotoUploadErrorCode =
+          err instanceof PhotoUploadError ? err.code : 's3_put_failed';
+
+        setTiles((prev) => {
+          const next = [...prev];
+          next[tileIndex] = { kind: 'failed', localUri, errorCode };
+          syncDraft(next);
+          return next;
+        });
+
+        setToastMessage(uploadErrorLabel(errorCode));
+      }
+    },
+    [syncDraft],
+  );
 
   // ── Tile press handlers ───────────────────────────────────────────────────────
 
   /**
-   * Handles a press on a tile body (empty or filled).
+   * Handles a press on a tile body (empty or filled/uploaded).
    *
-   * For an **empty** tile (`index ≥ uris.length`):
-   * 1. Requests media library permission.
-   * 2. On `'denied'`, sets `permissionDenied = true` and returns.
-   * 3. On `'granted'`, opens the picker; appends the URI on a valid selection.
-   *
-   * For a **filled** tile (`index < uris.length`):
-   * 1. Opens the picker directly (permission was already granted earlier).
-   * 2. On a valid selection, replaces the URI at that index in-place.
-   *
-   * When the picker returns `canceled === true` (user dismissed without
-   * selecting), the tile stays unchanged and nothing is written to the draft.
+   * For an **empty** tile: requests permission, opens picker, starts upload.
+   * For a **filled** (`uploaded`) tile: opens picker, replaces the existing
+   * entry and starts a new upload. The old `objectKey` is removed immediately
+   * (the tile transitions through `uploading` before writing a new key).
    *
    * @param index - 0-based tile index.
    */
   const handleTilePress = useCallback(
     async (index: number): Promise<void> => {
-      const snapshot = uris;
-      const isFilled = index < snapshot.length;
+      const tile = tiles[index];
+      if (tile === undefined) return;
+
+      // Prevent interaction while uploading.
+      if (tile.kind === 'uploading') return;
+
+      const isFilled = tile.kind === 'uploaded';
 
       if (!isFilled) {
         const status = await requestMediaLibraryPermission();
@@ -166,38 +291,65 @@ export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
         }
       }
 
-      const uri = await openPicker();
-      if (uri === null) {
-        // User cancelled — leave tile unchanged.
+      const asset = await openPicker();
+      if (asset === null) {
         return;
       }
 
-      const nextUris = [...snapshot];
-      if (isFilled) {
-        nextUris[index] = uri;
-      } else {
-        nextUris.push(uri);
-      }
-
-      writeUris(nextUris);
+      await startUpload(index, asset);
     },
-    [uris, openPicker, writeUris],
+    [tiles, openPicker, startUpload],
   );
 
   /**
    * Handles a tap on the "×" remove badge.
    *
-   * Splices the URI at `index` out of the array; the tile reverts to empty.
+   * Splices the tile back to `empty` and removes the `objectKey` from the draft.
+   * No S3 delete — orphaned objects are GC'd by the lifecycle rule in backend F1.4.
    *
    * @param index - 0-based tile index to remove.
    */
   const handleRemove = useCallback(
     (index: number): void => {
-      const nextUris = [...uris];
-      nextUris.splice(index, 1);
-      writeUris(nextUris);
+      setTiles((prev) => {
+        const next = [...prev];
+        next[index] = EMPTY_TILE;
+        // Compact: shift all subsequent non-empty tiles up to fill the gap.
+        const compacted: TileState[] = next.filter((t) => t.kind !== 'empty');
+        while (compacted.length < TILE_COUNT) {
+          compacted.push(EMPTY_TILE);
+        }
+        syncDraft(compacted);
+        return compacted;
+      });
     },
-    [uris, writeUris],
+    [syncDraft],
+  );
+
+  /**
+   * Retries the upload for a tile that is currently in the `failed` state.
+   *
+   * @param index - 0-based tile index to retry.
+   */
+  const handleRetry = useCallback(
+    async (index: number): Promise<void> => {
+      const tile = tiles[index];
+      if (tile === undefined || tile.kind !== 'failed') return;
+
+      const localUri = tile.localUri;
+      await startUpload(index, {
+        uri: localUri,
+        mimeType: 'image/jpeg',
+        fileName: `photo_retry_${Date.now()}.jpg`,
+        // ImagePickerAsset minimum shape required by startUpload.
+        width: 0,
+        height: 0,
+        type: 'image',
+        base64: null,
+        exif: null,
+      } as ImagePicker.ImagePickerAsset);
+    },
+    [tiles, startUpload],
   );
 
   // ── Continue handler ─────────────────────────────────────────────────────────
@@ -208,13 +360,7 @@ export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
   }, [advance, navigation]);
 
   /**
-   * Opens the OS settings screen for this app so the user can grant photo
-   * access after they previously denied it (especially "don't ask again",
-   * which prevents re-prompting from within the app).
-   *
-   * Clears the local `permissionDenied` flag so tiles become tappable again
-   * on return; the next tile tap will re-check the OS permission and either
-   * proceed (if granted) or set the flag again (if still denied).
+   * Opens OS settings for granting photo access.
    */
   const handleOpenSettings = useCallback((): void => {
     setPermissionDenied(false);
@@ -223,17 +369,31 @@ export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
 
   // ── Derived values ───────────────────────────────────────────────────────────
 
-  const hasPhoto = uris.length > 0;
+  const hasAnyUploaded = tiles.some((t) => t.kind === 'uploaded');
+  const hasUploading = tiles.some((t) => t.kind === 'uploading');
+  const hasFailed = tiles.some((t) => t.kind === 'failed');
 
-  const continueLabel = hasPhoto
+  /**
+   * Continue button is disabled when:
+   * - No images are uploaded (nothing to submit).
+   * - Any tile is uploading (wait for completion).
+   * - Any tile has failed (must retry or remove before proceeding).
+   */
+  const continueDisabled = !hasAnyUploaded || hasUploading || hasFailed;
+
+  const continueLabel = hasAnyUploaded
     ? t('onboarding.photos.continueLabel')
     : t('onboarding.photos.addPhotosLabel');
 
-  /** Array of 6 URI-or-undefined values, one per tile position. */
+  /**
+   * Derive the URI array and per-tile states for rendering.
+   */
   const tileUris = useMemo(
     (): (string | undefined)[] =>
-      Array.from({ length: TILE_COUNT }, (_, i) => uris[i]),
-    [uris],
+      tiles.map((tile) =>
+        tile.kind === 'empty' ? undefined : tile.localUri,
+      ),
+    [tiles],
   );
 
   // ── Render ───────────────────────────────────────────────────────────────────
@@ -264,24 +424,73 @@ export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
         )}
 
         <View style={styles.grid}>
-          {tileUris.map((uri, index) => (
-            <PhotoTile
-              key={index}
-              uri={uri}
-              index={index + 1}
-              size={TILE_SIZE}
-              onPress={() => { void handleTilePress(index); }}
-              onRemove={() => handleRemove(index)}
-              permissionDenied={permissionDenied && uri === undefined}
-            />
+          {tiles.map((tile, index) => (
+            <View key={index} style={styles.tileWrapper}>
+              <PhotoTile
+                uri={tileUris[index]}
+                index={index + 1}
+                size={TILE_SIZE}
+                onPress={() => { void handleTilePress(index); }}
+                onRemove={() => handleRemove(index)}
+                permissionDenied={permissionDenied && tile.kind === 'empty'}
+              />
+
+              {/* Uploading overlay — spinner centered over tile */}
+              {tile.kind === 'uploading' && (
+                <View
+                  style={styles.tileOverlay}
+                  accessibilityLabel={t('onboarding.photos.uploadingAccessibility').replace(
+                    '{{index}}',
+                    String(index + 1),
+                  )}
+                  accessibilityRole="progressbar"
+                  testID={`tile-uploading-${index}`}
+                >
+                  <ActivityIndicator
+                    size="small"
+                    color={theme.colors.text.inverse}
+                  />
+                </View>
+              )}
+
+              {/* Failed overlay — retry button centered over tile */}
+              {tile.kind === 'failed' && (
+                <View
+                  style={styles.tileOverlay}
+                  testID={`tile-failed-${index}`}
+                >
+                  <Button
+                    label={t('onboarding.photos.retryLabel')}
+                    variant="secondary"
+                    size="sm"
+                    fullWidth={false}
+                    onPress={() => { void handleRetry(index); }}
+                    accessibilityLabel={t('onboarding.photos.retryUploadAccessibility').replace(
+                      '{{index}}',
+                      String(index + 1),
+                    )}
+                    testID={`tile-retry-${index}`}
+                  />
+                </View>
+              )}
+            </View>
           ))}
         </View>
       </ScrollView>
 
       <WizardFooter
         onContinue={handleContinue}
-        disabled={!hasPhoto}
+        disabled={continueDisabled}
         continueLabel={continueLabel}
+      />
+
+      {/* Error toast — shown on upload failure, auto-dismisses after 4s */}
+      <Toast
+        visible={toastMessage !== null}
+        message={toastMessage ?? ''}
+        tone="error"
+        duration={4000}
+        onDismiss={() => setToastMessage(null)}
       />
     </Screen>
   );
@@ -304,6 +513,22 @@ function createStyles(theme: Theme) {
       gap: theme.spacing.sm,
       marginTop: theme.spacing.xxl,
       marginBottom: theme.spacing.lg,
+    },
+    tileWrapper: {
+      position: 'relative',
+      width: TILE_SIZE,
+      height: TILE_SIZE,
+    },
+    tileOverlay: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: theme.colors.bg.overlay,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: theme.radii.md,
     },
   });
 }
