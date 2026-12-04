@@ -823,5 +823,31 @@
     "alreadyFriendsBody": "You and this person are already friends.",
     "requestPendingTitle": "Request already pending",
     "requestPendingBody": "There is already a pending connection request between you and this person."
+  },
+  "filter": {
+    "title": "Filters",
+    "close": "Close filters",
+    "reset": "Reset",
+    "apply": "Apply filters",
+    "clearSelection": "Clear",
+    "ageAll": "Any age",
+    "ageYears": "years",
+    "ageMinA11y": "Minimum age",
+    "ageMaxA11y": "Maximum age",
+    "countryPlaceholder": "Any country",
+    "educationPlaceholder": "Any education level",
+    "professionsCapToast": "You can select up to 3 professions",
+    "onlyReceiveRequestsFromTheseProfessions": "Only receive requests from these professions",
+    "inboundSwitchA11y": "Only receive requests from selected professions",
+    "sections": {
+      "age": "Age",
+      "religion": "Religion",
+      "sect": "Sect",
+      "country": "Country of residence",
+      "district": "District in Kashmir",
+      "education": "Minimum education",
+      "maritalStatus": "Marital status",
+      "profession": "Professional area"
+    }
   }
 }

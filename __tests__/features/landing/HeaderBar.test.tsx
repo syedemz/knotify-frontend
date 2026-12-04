@@ -52,6 +52,15 @@ jest.mock(
   }),
 );
 
+// ── Mock React Navigation (HeaderBar now calls useNavigation for filter nav) ──
+
+const mockNavigate = jest.fn();
+
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
+}));
+
 // ── Mock safe-area ────────────────────────────────────────────────────────────
 
 jest.mock('react-native-safe-area-context', () => {

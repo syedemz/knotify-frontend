@@ -21,6 +21,8 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SlidersHorizontal, Bell } from 'lucide-react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { useTheme } from '@/theme';
 import type { Theme } from '@/theme/theme';
@@ -30,6 +32,7 @@ import {
   useMarkAllNotificationsReadMutation,
 } from '@/features/notifications/api';
 import { NotificationsDropdown } from '@/features/notifications/components/NotificationsDropdown';
+import type { MarriageStackParamList } from '@/navigation/types';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -57,6 +60,8 @@ export function HeaderBar(_props: HeaderBarProps): React.ReactElement {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const navigation =
+    useNavigation<NativeStackNavigationProp<MarriageStackParamList>>();
 
   // ── Notifications state ──────────────────────────────────────────────────
   const { data: notifications = [] } = useNotificationsQuery();
@@ -88,9 +93,7 @@ export function HeaderBar(_props: HeaderBarProps): React.ReactElement {
     >
       {/* Left: filter icon */}
       <Pressable
-        onPress={() => {
-          // TODO(dummy-only): filter functionality ships in phase 17.F5.4
-        }}
+        onPress={() => navigation.navigate('FilterScreen')}
         accessibilityRole="button"
         accessibilityLabel={t('landing.header.filter')}
         testID="landing-header-filter-button"

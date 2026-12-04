@@ -111,6 +111,8 @@ jest.mock('@react-navigation/native', () => ({
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
   },
+  // HeaderBar now calls useNavigation to push FilterScreen (story 17.F5.4).
+  useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }),
 }));
 jest.mock('@/features/friends/api', () => ({
   FRIENDS_QUERY_KEY: ['friends'] as const,

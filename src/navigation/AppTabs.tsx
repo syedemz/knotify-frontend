@@ -45,7 +45,7 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { Heart, Compass, MessageCircle, Menu } from 'lucide-react-native';
 
 import { t } from '@/labels';
-import { MarriageLandingScreen } from '@/features/landing/screens/MarriageLandingScreen';
+import { MarriageStack } from './MarriageStack';
 import { MenuStack } from './MenuStack';
 import { ExploreStack } from './ExploreStack';
 import { ChatStack } from './ChatStack';
@@ -261,7 +261,7 @@ export function AppTabs(): React.JSX.Element {
       >
       <Tab.Screen
         name="Marriage"
-        component={MarriageLandingScreen}
+        component={MarriageStack}
         options={{
           tabBarLabel: t('nav.tabs.marriage'),
           tabBarIcon: ({ color, size }: { color: string; size: number }) => (

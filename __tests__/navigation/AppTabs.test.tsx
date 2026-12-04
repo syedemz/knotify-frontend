@@ -31,11 +31,30 @@ import { View } from "react-native";
 // ── Module mocks ──────────────────────────────────────────────────────────────
 
 // Stub MarriageLandingScreen so the first-tab render is lightweight.
+// Kept for completeness — AppTabs no longer imports it directly (it goes via
+// MarriageStack) but the stub ensures any deep import chain is short-circuited.
 jest.mock("@/features/landing/screens/MarriageLandingScreen", () => {
   const RN = require("react-native") as typeof import("react-native");
   const Rct = require("react") as typeof import("react");
   return {
     MarriageLandingScreen: function MockMarriageLandingScreen() {
+      return Rct.createElement(
+        RN.Text,
+        { testID: "marriage-landing-screen" },
+        "MARRIAGE_SCREEN",
+      );
+    },
+  };
+});
+
+// Stub MarriageStack (story 17.F5.4) — AppTabs now registers MarriageStack as
+// the Marriage tab component instead of MarriageLandingScreen directly.
+// The stub renders the same testID so existing test assertions continue to pass.
+jest.mock("@/navigation/MarriageStack", () => {
+  const RN = require("react-native") as typeof import("react-native");
+  const Rct = require("react") as typeof import("react");
+  return {
+    MarriageStack: function MockMarriageStack() {
       return Rct.createElement(
         RN.Text,
         { testID: "marriage-landing-screen" },

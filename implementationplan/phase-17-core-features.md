@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-03 (story 17.F5.5 shipped: new DeckFilterPreferences type + FiltersPayload type at src/types/api/DeckFilterPreferences.ts; filtersApi.get()/filtersApi.update(payload) added to endpoints.ts; src/features/filter/api.ts exports DECK_FILTERS_QUERY_KEY, useDeckFiltersQuery, useUpdateDeckFiltersMutation with predicate-based deck invalidation and onError code extraction; 15 tests pass in __tests__/features/filter/api.test.tsx; tsc: zero errors; eslint: zero new errors)
+last_updated: 2026-12-04 (story 17.F5.4 shipped: FilterScreen with 7 filter sections + inbound-profession switch; DualThumbSlider catalog component; MarriageStack navigator wires FilterScreen as modal; kashmirDistricts.json already present; labels already present; 28 FilterScreen tests + 9 DualThumbSlider tests pass; tsc: zero errors; eslint: zero warnings)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -257,7 +257,7 @@ stories:
   - id: 17.F5.4
     title: FilterScreen UI with 7 filter sections + inbound-profession switch
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 181
     depends_on: [17.F1.1, 17.F5.5]
     acceptance_criteria:

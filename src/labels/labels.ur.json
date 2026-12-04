@@ -823,5 +823,31 @@
     "alreadyFriendsBody": "آپ اور یہ شخص پہلے سے دوست ہیں۔",
     "requestPendingTitle": "درخواست پہلے سے زیر التواء ہے",
     "requestPendingBody": "آپ اور اس شخص کے درمیان پہلے سے ایک درخواست زیر التواء ہے۔"
+  },
+  "filter": {
+    "title": "فلٹر",
+    "close": "فلٹر بند کریں",
+    "reset": "دوبارہ ترتیب دیں",
+    "apply": "فلٹر لگائیں",
+    "clearSelection": "صاف کریں",
+    "ageAll": "کوئی بھی عمر",
+    "ageYears": "سال",
+    "ageMinA11y": "کم سے کم عمر",
+    "ageMaxA11y": "زیادہ سے زیادہ عمر",
+    "countryPlaceholder": "کوئی بھی ملک",
+    "educationPlaceholder": "کوئی بھی تعلیم",
+    "professionsCapToast": "آپ زیادہ سے زیادہ 3 پیشے منتخب کر سکتے ہیں",
+    "onlyReceiveRequestsFromTheseProfessions": "صرف ان پیشوں سے درخواستیں وصول کریں",
+    "inboundSwitchA11y": "منتخب پیشوں سے صرف درخواستیں وصول کریں",
+    "sections": {
+      "age": "عمر",
+      "religion": "مذہب",
+      "sect": "فرقہ",
+      "country": "رہائش کا ملک",
+      "district": "کشمیر میں ضلع",
+      "education": "کم از کم تعلیم",
+      "maritalStatus": "ازدواجی حیثیت",
+      "profession": "پیشہ ورانہ شعبہ"
+    }
   }
 }

@@ -171,3 +171,7 @@ export type { TabDotBadgeProps } from "./catalog/TabDotBadge";
 
 export { UnreadPill } from "./catalog/UnreadPill";
 export type { UnreadPillProps } from "./catalog/UnreadPill";
+
+// Catalog — dual-thumb age slider (story 17.F5.4)
+export { DualThumbSlider } from "./catalog/DualThumbSlider";
+export type { DualThumbSliderProps } from "./catalog/DualThumbSlider";
