@@ -66,6 +66,12 @@ import { SiblingsSection } from '../../profile-sections/sections/SiblingsSection
 import { HeroBlock } from '../../profile-sections/sections/HeroBlock';
 import { VerifiedProfileSection } from '../../profile-sections/sections/VerifiedProfileSection';
 import { PhotoBlockSection } from '../../profile-sections/sections/PhotoBlockSection';
+import { AboutMeEditModal } from '../../profile-sections/sections/AboutMeEditModal';
+import { MarriageIntentionsEditModal } from '../../profile-sections/sections/MarriageIntentionsEditModal';
+import { FuturePlansEditModal } from '../../profile-sections/sections/FuturePlansEditModal';
+import { PersonalityEditModal } from '../../profile-sections/sections/PersonalityEditModal';
+import { ProfessionalCareerEditModal } from '../../profile-sections/sections/ProfessionalCareerEditModal';
+import { AddressEditModal } from '../../profile-sections/sections/AddressEditModal';
 
 // ── Navigation ────────────────────────────────────────────────────────────────
 
@@ -235,81 +241,45 @@ export function MyProfileScreen(): React.ReactElement {
   const profileForSections = ownProfile as UserProfile & DummyOverlay;
 
   // ── Dispatch map: EditModalKey → () => ReactNode ───────────────────────────
-  // Full contents ship in 17.F7.3 / 17.F7.4 / 17.F7.5.
-  // Each entry renders a stub EditModal whose `visible` prop is true only
-  // when `openModal === <key>`. F7.3–F7.5 replace StubModalBody in-place.
+  // Story 17.F7.3: AboutMe, MarriageIntentions, FuturePlans, Personality,
+  // ProfessionalCareer, and Address entries replaced with real modal components.
+  // Parents, Education, Faith, Siblings remain stubs (ship in 17.F7.4 / 17.F7.5).
   const editModalDispatch: Record<EditModalKey, () => React.ReactNode> = {
     aboutMe: () => (
-      <EditModal
-        title={t('profileEdit.aboutMe.title')}
+      <AboutMeEditModal
         visible={openModal === 'aboutMe'}
-        onSave={handleCloseModal}
-        onCancel={handleCloseModal}
-        saving={false}
-        dirty={false}
-      >
-        <StubModalBody />
-      </EditModal>
+        onClose={handleCloseModal}
+      />
     ),
     marriageIntentions: () => (
-      <EditModal
-        title={t('profileEdit.marriageIntentions.title')}
+      <MarriageIntentionsEditModal
         visible={openModal === 'marriageIntentions'}
-        onSave={handleCloseModal}
-        onCancel={handleCloseModal}
-        saving={false}
-        dirty={false}
-      >
-        <StubModalBody />
-      </EditModal>
+        onClose={handleCloseModal}
+      />
     ),
     futurePlans: () => (
-      <EditModal
-        title={t('profileEdit.futurePlans.title')}
+      <FuturePlansEditModal
         visible={openModal === 'futurePlans'}
-        onSave={handleCloseModal}
-        onCancel={handleCloseModal}
-        saving={false}
-        dirty={false}
-      >
-        <StubModalBody />
-      </EditModal>
+        onClose={handleCloseModal}
+      />
     ),
     personality: () => (
-      <EditModal
-        title={t('profileEdit.personality.title')}
+      <PersonalityEditModal
         visible={openModal === 'personality'}
-        onSave={handleCloseModal}
-        onCancel={handleCloseModal}
-        saving={false}
-        dirty={false}
-      >
-        <StubModalBody />
-      </EditModal>
+        onClose={handleCloseModal}
+      />
     ),
     professionalCareer: () => (
-      <EditModal
-        title={t('profileEdit.professionalCareer.title')}
+      <ProfessionalCareerEditModal
         visible={openModal === 'professionalCareer'}
-        onSave={handleCloseModal}
-        onCancel={handleCloseModal}
-        saving={false}
-        dirty={false}
-      >
-        <StubModalBody />
-      </EditModal>
+        onClose={handleCloseModal}
+      />
     ),
     address: () => (
-      <EditModal
-        title={t('profileEdit.address.title')}
+      <AddressEditModal
         visible={openModal === 'address'}
-        onSave={handleCloseModal}
-        onCancel={handleCloseModal}
-        saving={false}
-        dirty={false}
-      >
-        <StubModalBody />
-      </EditModal>
+        onClose={handleCloseModal}
+      />
     ),
     parents: () => (
       <EditModal

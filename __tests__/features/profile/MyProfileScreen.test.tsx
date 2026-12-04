@@ -48,6 +48,22 @@ jest.mock('@/features/blocks/api', () => ({
   useBlockUserMutation: () => ({ mutate: jest.fn(), isPending: false }),
 }));
 
+// ── Profile API mock (story 17.F7.3) ─────────────────────────────────────────
+//
+// The 6 real edit modals (AboutMe, MarriageIntentions, FuturePlans, Personality,
+// ProfessionalCareer, Address) now call useProfileQuery('me') and
+// useUpdateProfileMutation. Mock them so tests don't need a QueryClientProvider.
+const mockOwnProfileData = require('../../../assets/dummyprofile.json');
+jest.mock('@/features/profile/api', () => ({
+  useProfileQuery: () => ({ data: mockOwnProfileData, isLoading: false, isError: false }),
+  useUpdateProfileMutation: () => ({
+    mutateAsync: jest.fn().mockResolvedValue(undefined),
+    isPending: false,
+  }),
+  OWN_PROFILE_QUERY_KEY: ['profile', 'me'],
+  profileQueryKey: (userId: string) => ['profile', userId],
+}));
+
 // ── AuthProvider mock ─────────────────────────────────────────────────────────
 //
 // AccountSection (mounted on the Edit tab) calls useAuth().signOut(). Without

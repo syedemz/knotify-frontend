@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-04 (story 17.F7.6 shipped: useUpdateProfileMutation with optimistic update + cross-surface cache invalidation — PATCH /v1/profile/me; onMutate optimistic write + rollback; onError immutable_field toast vs generic toast; onSuccess invalidates 6 cache targets: ['profile','me'], ['deck',*] predicate, ['profile',*] predicate, ['friends'], ['rooms'], ['can-request',*] predicate; profileEdit.updateError + profileEdit.immutableFieldError + profileEdit.immutableTooltip labels EN+UR; OWN_PROFILE_QUERY_KEY exported; 23 new tests; tsc: zero errors; eslint: zero warnings)
+last_updated: 2026-12-04 (story 17.F7.3 shipped: six section edit modals — AboutMe, MarriageIntentions, FuturePlans, Personality, ProfessionalCareer, Address; stable-ref mock pattern; MyProfileScreen dispatch map wired; labels EN+UR populated; 45 new modal tests + 46 MyProfileScreen tests all pass; tsc zero errors; eslint zero warnings)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -375,7 +375,7 @@ stories:
   - id: 17.F7.3
     title: Fully-editable section modals (AboutMe, MarriageIntentions, FuturePlans, Personality, ProfessionalCareer, Address)
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 188
     depends_on: [17.F7.2, 17.F7.6]
     acceptance_criteria:

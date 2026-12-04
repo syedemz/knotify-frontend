@@ -601,22 +601,52 @@
     "save": "محفوظ کریں",
     "editSection": "سیکشن میں ترمیم کریں",
     "aboutMe": {
-      "title": "میرے بارے میں"
+      "title": "میرے بارے میں",
+      "fieldLabel": "بائیو",
+      "placeholder": "لوگوں کو اپنے بارے میں بتائیں…"
     },
     "marriageIntentions": {
-      "title": "شادی کے ارادے"
+      "title": "شادی کے ارادے",
+      "marriageTimeLabel": "میں اتنے وقت میں شادی کرنا چاہتا/چاہتی ہوں",
+      "marriageTimePlaceholder": "ٹائم لائن منتخب کریں",
+      "relationLabel": "یہ پروفائل کس کے لیے ہے؟",
+      "relationPlaceholder": "منتخب کریں"
     },
     "futurePlans": {
-      "title": "مستقبل کے منصوبے"
+      "title": "مستقبل کے منصوبے",
+      "moveAbroadLabel": "بیرون ملک جانے کو تیار ہیں؟",
+      "hasChildrenLabel": "بچے ہونے کو تیار ہیں؟",
+      "maritalStatusLabel": "ازدواجی حیثیت",
+      "maritalStatusPlaceholder": "منتخب کریں"
     },
     "personality": {
       "title": "شخصیت"
     },
     "professionalCareer": {
-      "title": "پیشہ ورانہ کیریئر"
+      "title": "پیشہ ورانہ کیریئر",
+      "categoryLabel": "پیشہ ورانہ شعبہ",
+      "categoryPlaceholder": "شعبہ منتخب کریں",
+      "jobTitleLabel": "عہدہ",
+      "jobTitlePlaceholder": "مثلاً سافٹ ویئر انجینئر",
+      "employerLabel": "آجر",
+      "employerPlaceholder": "مثلاً این ایچ ایس",
+      "employmentTypeLabel": "روزگار کی نوعیت",
+      "employmentTypePlaceholder": "منتخب کریں",
+      "officeAddressLabel": "دفتر کا پتہ",
+      "officeAddressPlaceholder": "مثلاً لندن، برطانیہ",
+      "salaryRangeLabel": "تنخواہ کی حد",
+      "salaryRangePlaceholder": "منتخب کریں"
     },
     "address": {
-      "title": "پتہ"
+      "title": "پتہ",
+      "countryLabel": "ملک رہائش",
+      "countrySearchPlaceholder": "ممالک تلاش کریں",
+      "cityLabel": "شہر",
+      "cityPlaceholder": "مثلاً لندن",
+      "districtLabel": "ضلع",
+      "districtPlaceholder": "مثلاً ٹاور ہیملٹس",
+      "familyAddressLabel": "خاندانی گھر کا پتہ",
+      "familyAddressPlaceholder": "گلی، شہر، پن کوڈ"
     },
     "parents": {
       "title": "والدین"

@@ -601,22 +601,52 @@
     "save": "Save",
     "editSection": "Edit section",
     "aboutMe": {
-      "title": "About me"
+      "title": "About me",
+      "fieldLabel": "Bio",
+      "placeholder": "Tell people about yourself…"
     },
     "marriageIntentions": {
-      "title": "Marriage intentions"
+      "title": "Marriage intentions",
+      "marriageTimeLabel": "I'd like to be married within",
+      "marriageTimePlaceholder": "Select a timeline",
+      "relationLabel": "Who is this profile for?",
+      "relationPlaceholder": "Select"
     },
     "futurePlans": {
-      "title": "Future plans"
+      "title": "Future plans",
+      "moveAbroadLabel": "Open to moving abroad?",
+      "hasChildrenLabel": "Open to having children?",
+      "maritalStatusLabel": "Marital status",
+      "maritalStatusPlaceholder": "Select"
     },
     "personality": {
       "title": "Personality"
     },
     "professionalCareer": {
-      "title": "Professional career"
+      "title": "Professional career",
+      "categoryLabel": "Professional category",
+      "categoryPlaceholder": "Select a category",
+      "jobTitleLabel": "Job title",
+      "jobTitlePlaceholder": "e.g. Software Engineer",
+      "employerLabel": "Employer",
+      "employerPlaceholder": "e.g. NHS",
+      "employmentTypeLabel": "Employment type",
+      "employmentTypePlaceholder": "Select",
+      "officeAddressLabel": "Office address",
+      "officeAddressPlaceholder": "e.g. London, UK",
+      "salaryRangeLabel": "Salary range",
+      "salaryRangePlaceholder": "Select"
     },
     "address": {
-      "title": "Address"
+      "title": "Address",
+      "countryLabel": "Country of residence",
+      "countrySearchPlaceholder": "Search countries",
+      "cityLabel": "City",
+      "cityPlaceholder": "e.g. London",
+      "districtLabel": "District",
+      "districtPlaceholder": "e.g. Tower Hamlets",
+      "familyAddressLabel": "Family home address",
+      "familyAddressPlaceholder": "Street, city, postcode"
     },
     "parents": {
       "title": "Parents"
