@@ -630,7 +630,10 @@
     "siblings": {
       "title": "Siblings"
     },
-    "placeholder": "Edit UI coming in a later story"
+    "placeholder": "Edit UI coming in a later story",
+    "updateError": "Something went wrong. Please try again.",
+    "immutableFieldError": "This field cannot be changed after registration.",
+    "immutableTooltip": "This can't be changed after registration."
   },
   "otherProfile": {
     "back": "Go back",
