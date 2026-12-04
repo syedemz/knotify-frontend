@@ -419,7 +419,15 @@
       "openSettings": "Open Settings",
       "removePhotoAccessibility": "Remove photo",
       "tileAccessibilityEmpty": "Add photo",
-      "tileAccessibilityFilled": "Photo {{index}}"
+      "tileAccessibilityFilled": "Photo {{index}}",
+      "uploadingAccessibility": "Uploading photo {{index}}",
+      "retryUploadAccessibility": "Retry upload for photo {{index}}",
+      "uploadError_presign_failed": "Upload failed: could not get upload URL. Tap to retry.",
+      "uploadError_s3_put_failed": "Upload failed: could not reach storage. Tap to retry.",
+      "uploadError_file_too_large": "Photo is too large to upload. Please choose a smaller image.",
+      "continueDisabledUploading": "Please wait for all photos to finish uploading.",
+      "continueDisabledError": "Please retry or remove failed photos before continuing.",
+      "retryLabel": "Retry"
     },
     "phone": {
       "title": "What is your phone number?",

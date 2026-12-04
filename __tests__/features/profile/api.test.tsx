@@ -146,6 +146,8 @@ const STUB_PROFILE: UserProfile = {
   relation: 'Marriage',
   salary_range: '5-10 LPA',
   preferences: null,
+  selfie_key: null,
+  profile_image_keys: [],
   created_at: '2024-01-01T00:00:00.000Z',
   updated_at: '2026-12-01T00:00:00.000Z',
   deleted_at: null,

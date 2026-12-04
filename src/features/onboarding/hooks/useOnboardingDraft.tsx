@@ -139,6 +139,27 @@ export interface UseOnboardingDraftReturn {
   setFaceSelfieUri: (uri: string) => void;
 
   /**
+   * Writes the S3 object key for the successfully uploaded selfie.
+   *
+   * Writes directly to `OnboardingDraft.selfie_key` and schedules a
+   * debounced write to secure-store.
+   *
+   * @param key - The S3 object key returned by `uploadPhoto`.
+   */
+  setSelfieKey: (key: string) => void;
+
+  /**
+   * Replaces the profile-image S3 object-key list.
+   *
+   * Called by `Page28PhotosScreen` after each successful upload (append) or
+   * removal (remove). Writes directly to `OnboardingDraft.profile_image_keys`
+   * and schedules a debounced write to secure-store.
+   *
+   * @param keys - The updated complete list of S3 object keys.
+   */
+  setProfileImageKeys: (keys: string[]) => void;
+
+  /**
    * Clears the draft from both memory and secure-store and resets to a fresh
    * empty draft. Equivalent to `reset()` but named explicitly for the
    * post-submit cleanup path in `Page31FaceCaptureScreen`.
@@ -210,10 +231,10 @@ function useOnboardingDraftState(): UseOnboardingDraftReturn {
       if (raw !== null) {
         try {
           const parsed = JSON.parse(raw) as OnboardingDraft;
-          // schemaVersion-4 DISCARD policy (pre-launch): if the stored draft is
-          // not version 4, discard it and start fresh. There are no real users
+          // schemaVersion-5 DISCARD policy (pre-launch): if the stored draft is
+          // not version 5, discard it and start fresh. There are no real users
           // with persisted data before launch, so migration is unnecessary.
-          const next = parsed.schemaVersion === 4 ? parsed : createEmptyDraft();
+          const next = parsed.schemaVersion === 5 ? parsed : createEmptyDraft();
           if (!cancelled) {
             draftRef.current = next;
             setDraft(next);
@@ -436,6 +457,44 @@ function useOnboardingDraftState(): UseOnboardingDraftReturn {
     [scheduleWrite],
   );
 
+  const setSelfieKey = useCallback(
+    (key: string): void => {
+      setDraft((prev) => {
+        const next: OnboardingDraft = {
+          ...prev,
+          selfie_key: key,
+          timestamps: {
+            ...prev.timestamps,
+            updatedAt: new Date().toISOString(),
+          },
+        };
+        draftRef.current = next;
+        scheduleWrite();
+        return next;
+      });
+    },
+    [scheduleWrite],
+  );
+
+  const setProfileImageKeys = useCallback(
+    (keys: string[]): void => {
+      setDraft((prev) => {
+        const next: OnboardingDraft = {
+          ...prev,
+          profile_image_keys: keys,
+          timestamps: {
+            ...prev.timestamps,
+            updatedAt: new Date().toISOString(),
+          },
+        };
+        draftRef.current = next;
+        scheduleWrite();
+        return next;
+      });
+    },
+    [scheduleWrite],
+  );
+
   return {
     update,
     advance,
@@ -450,6 +509,8 @@ function useOnboardingDraftState(): UseOnboardingDraftReturn {
     setLocationPermissionStatus,
     setPhotoPreviewUris,
     setFaceSelfieUri,
+    setSelfieKey,
+    setProfileImageKeys,
     isLoading,
   };
 }

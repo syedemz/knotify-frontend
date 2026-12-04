@@ -117,6 +117,8 @@ export const fullProfile: TestProfile = {
   relation: 'Myself',
   salary_range: '50000–70000 EUR',
   preferences: { personalityTraits: ['Adventurous', 'Family-oriented'] },
+  selfie_key: null,
+  profile_image_keys: [],
   deleted_at: null,
 
   // DummyOverlay fields — both paths must be registered in dummyPhotoRegistry.
@@ -197,6 +199,8 @@ export const minimalProfile: TestProfile = {
   relation: null,
   salary_range: null,
   preferences: null,
+  selfie_key: null,
+  profile_image_keys: [],
   deleted_at: null,
   // No DummyOverlay fields set
 };

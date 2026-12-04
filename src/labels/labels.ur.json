@@ -419,7 +419,15 @@
       "openSettings": "ترتیبات کھولیں",
       "removePhotoAccessibility": "تصویر ہٹائیں",
       "tileAccessibilityEmpty": "تصویر شامل کریں",
-      "tileAccessibilityFilled": "تصویر {{index}}"
+      "tileAccessibilityFilled": "تصویر {{index}}",
+      "uploadingAccessibility": "تصویر {{index}} اپلوڈ ہو رہی ہے",
+      "retryUploadAccessibility": "تصویر {{index}} کو دوبارہ اپلوڈ کریں",
+      "uploadError_presign_failed": "اپلوڈ ناکام: اپلوڈ URL حاصل نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
+      "uploadError_s3_put_failed": "اپلوڈ ناکام: اسٹوریج تک رسائی نہیں ہوئی۔ دوبارہ کوشش کریں۔",
+      "uploadError_file_too_large": "تصویر بہت بڑی ہے۔ چھوٹی تصویر منتخب کریں۔",
+      "continueDisabledUploading": "براہ کرم تمام تصاویر اپلوڈ ہونے کا انتظار کریں۔",
+      "continueDisabledError": "جاری رکھنے سے پہلے ناکام تصاویر کو دوبارہ کوشش کریں یا ہٹائیں۔",
+      "retryLabel": "دوبارہ کوشش کریں"
     },
     "phone": {
       "title": "آپ کا فون نمبر کیا ہے؟",

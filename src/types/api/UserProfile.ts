@@ -202,6 +202,20 @@ export interface UserProfile {
    */
   readonly preferences: Record<string, unknown> | null;
 
+  /**
+   * S3 object key for the user's registration selfie.
+   * Written by the photo-upload pipeline (story 17.F8.5).
+   * `null` until a selfie has been successfully uploaded.
+   */
+  readonly selfie_key: string | null;
+
+  /**
+   * S3 object keys for the user's profile gallery images.
+   * Written by the photo-upload pipeline (story 17.F8.4).
+   * Empty array until at least one profile image has been uploaded.
+   */
+  readonly profile_image_keys: string[];
+
   /** ISO-8601 timestamp of row creation. Non-nullable in DB. */
   readonly created_at: string;
 

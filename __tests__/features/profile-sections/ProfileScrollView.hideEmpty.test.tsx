@@ -131,6 +131,8 @@ const syntheticMinimalProfile: TestProfile = {
   relation: null,
   salary_range: null,
   preferences: null,
+  selfie_key: null,
+  profile_image_keys: [],
   deleted_at: null,
   // No DummyOverlay fields
 };

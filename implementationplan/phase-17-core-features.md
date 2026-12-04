@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-04 (story 17.F8.3 shipped: photoUpload service (presign + blob-read + S3 PUT); PhotoUploadError typed error class; photoPresignApi helpers on endpoints.ts; 10 new tests all pass; tsc zero errors; eslint zero warnings)
+last_updated: 2026-12-04 (story 17.F8.4 shipped: Page28PhotosScreen upload integration with per-tile TileState machine; draftSchema v5 adds selfie_key + profile_image_keys; buildPatchBody includes new keys; useOnboardingDraft gains setSelfieKey + setProfileImageKeys; UserProfile type extended; 33 new Page28 tests all pass; 863 onboarding tests pass; tsc zero errors; eslint zero warnings)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -465,7 +465,7 @@ stories:
   - id: 17.F8.4
     title: Page 28 profile-image upload integration
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 193
     depends_on: [17.F8.3]
     acceptance_criteria:
