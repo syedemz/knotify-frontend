@@ -530,6 +530,11 @@
       "removed": "بُک مارکس سے ہٹا دیا گیا"
     }
   },
+  "deck": {
+    "filteredOutTitle": "آپ کے فلٹرز سے کوئی پروفائل میل نہیں کھاتا",
+    "filteredOutBody": "زیادہ لوگوں کو دیکھنے کے لیے اپنے فلٹرز کو وسیع کریں۔",
+    "filteredOutCta": "فلٹرز کھولیں"
+  },
   "menu": {
     "marriageDropdown": "نکاح v",
     "settings": "ترتیبات",

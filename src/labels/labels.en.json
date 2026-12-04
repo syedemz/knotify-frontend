@@ -530,6 +530,11 @@
       "removed": "Removed from bookmarks"
     }
   },
+  "deck": {
+    "filteredOutTitle": "No profiles match your filters",
+    "filteredOutBody": "Try broadening your filters to see more people.",
+    "filteredOutCta": "Open filters"
+  },
   "menu": {
     "marriageDropdown": "Marriage v",
     "settings": "Settings",

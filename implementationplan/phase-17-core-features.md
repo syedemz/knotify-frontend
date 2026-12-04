@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-04 (story 17.F6.2 shipped: new DeckRefreshingAnimation component (three-dot native-driver pulse animation in accent.primary, staggered 150ms, infinite loop); replaces LoadingState in MarriageLandingScreen between-deck slot; testID deck-next-page-loading preserved on DeckRefreshingAnimation so existing deckAutoFetch tests pass unchanged; +8 new tests in DeckRefreshingAnimation.test.tsx; tsc: zero errors; eslint: zero warnings)
+last_updated: 2026-12-04 (story 17.F5.7 shipped: filtered-out empty state in MarriageLandingScreen — deck.length===0 && !isLoading && !isFetchingNextPage renders EmptyState+CTA button navigating to FilterScreen; new deck.filteredOutTitle/Body/Cta label keys EN+UR; 11 new tests; tsc: zero errors; eslint: zero warnings)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -312,7 +312,7 @@ stories:
   - id: 17.F5.7
     title: FilterScreen empty-state when filters exclude every candidate
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 184
     depends_on: [17.F5.6, 17.F6.1]
     acceptance_criteria:

@@ -64,8 +64,10 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { MarriageStackParamList } from '@/navigation/types';
 
 import { EmptyState, LoadingState, Snackbar, Button } from '@/components';
 import { t } from '@/labels';
@@ -216,6 +218,10 @@ function toUiDeck(backend: DeckProfile): DummyDeckProfile {
  * Marriage-tab landing screen — deck of condensed candidate cards.
  */
 export function MarriageLandingScreen(): React.ReactElement {
+  // ── Navigation — used by the filtered-out empty state CTA ───────────────────
+  const navigation =
+    useNavigation<NativeStackNavigationProp<MarriageStackParamList>>();
+
   // ── Bookmarks state ─────────────────────────────────────────────────────────
   const { addBookmark, removeBookmark, isBookmarked } = useBookmarks();
 
@@ -507,6 +513,38 @@ export function MarriageLandingScreen(): React.ReactElement {
             fullWidth={false}
             onPress={() => { void deckQuery.refetch(); }}
             testID="deck-retry-button"
+          />
+        </View>
+      </View>
+    );
+  }
+
+  // ── Filtered-out empty state (state branch #3) ─────────────────────────────
+  // Renders when every candidate has been excluded by the user's active filters.
+  // Gate: data loaded (not initial load, not fetching next page) but deck empty.
+  // Visually distinct from DeckRefreshingAnimation (branch #4) by this guard:
+  //   - this branch: !isLoading && !isFetchingNextPage
+  //   - animation branch: currentDeckIndex >= deck.length && isFetchingNextPage
+  if (deck.length === 0 && !deckQuery.isLoading && !isFetchingNextPage) {
+    return (
+      <View testID="marriage-landing-screen" style={{ flex: 1 }}>
+        <HeaderBar />
+        <View
+          testID="deck-filtered-out-empty-state"
+          style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 }}
+        >
+          <EmptyState
+            title={t('deck.filteredOutTitle')}
+            description={t('deck.filteredOutBody')}
+            testID="deck-filtered-out-empty-state-content"
+          />
+          <Button
+            label={t('deck.filteredOutCta')}
+            variant="primary"
+            size="md"
+            fullWidth={false}
+            onPress={() => { navigation.navigate('FilterScreen'); }}
+            testID="deck-filtered-out-open-filters"
           />
         </View>
       </View>
