@@ -435,3 +435,81 @@ export const filtersApi = {
       body: payload,
     }),
 } as const;
+
+// ── Photo presign ─────────────────────────────────────────────────────────────
+
+/**
+ * Request body shape for both presign endpoints.
+ *
+ * Both `POST /v1/profile/selfie` and `POST /v1/profile/photos` accept the same
+ * two fields so the backend can validate the MIME type and choose the correct
+ * S3 prefix.
+ */
+export interface PresignRequestBody {
+  /** MIME type of the file, e.g. `'image/jpeg'`. */
+  contentType: string;
+  /** Original filename, used by the backend to build the S3 object key. */
+  fileName: string;
+}
+
+/**
+ * Response from either presign endpoint.
+ *
+ * The backend returns a time-limited presigned S3 URL for a `PUT` request and
+ * the final S3 object key the client should store after the upload succeeds.
+ */
+export interface PresignResponse {
+  /** Presigned S3 URL for a single `PUT` with the specified content-type. */
+  uploadUrl: string;
+  /** S3 object key to persist in the user's profile after the upload. */
+  objectKey: string;
+  /** ISO-8601 expiry time for the presigned URL. */
+  expiresAt: string;
+}
+
+/**
+ * Typed helpers for the photo-presign endpoints.
+ *
+ * These call the backend to obtain a presigned S3 `PUT` URL. The actual S3
+ * upload is performed by the caller using a plain `fetch` — it must NOT go
+ * through the {@link request} helper because S3 does not accept knotify JWTs.
+ */
+export const photoPresignApi = {
+  /**
+   * `POST /v1/profile/selfie` — request a presigned S3 URL for uploading a
+   * registration selfie.
+   *
+   * The backend places the object in the sex-partitioned selfie bucket under
+   * the `Selfie/` prefix. The returned `objectKey` should be stored in
+   * `draft.selfie_key` and included in the final onboarding PATCH.
+   *
+   * @param body - `{ contentType, fileName }` for the selfie file.
+   * @returns A {@link PresignResponse} with the presigned URL and object key.
+   * @throws {@link ApiError} on any non-2xx backend response.
+   */
+  presignSelfie: (body: PresignRequestBody): Promise<PresignResponse> =>
+    request<PresignResponse>({
+      method: 'POST',
+      path: '/v1/profile/selfie',
+      body,
+    }),
+
+  /**
+   * `POST /v1/profile/photos` — request a presigned S3 URL for uploading a
+   * profile image (gallery photo).
+   *
+   * The backend places the object in the sex-partitioned photos bucket under
+   * the `ProfileImages/` prefix. The returned `objectKey` should be appended
+   * to `draft.profile_image_keys` and included in the final onboarding PATCH.
+   *
+   * @param body - `{ contentType, fileName }` for the photo file.
+   * @returns A {@link PresignResponse} with the presigned URL and object key.
+   * @throws {@link ApiError} on any non-2xx backend response.
+   */
+  presignPhoto: (body: PresignRequestBody): Promise<PresignResponse> =>
+    request<PresignResponse>({
+      method: 'POST',
+      path: '/v1/profile/photos',
+      body,
+    }),
+} as const;

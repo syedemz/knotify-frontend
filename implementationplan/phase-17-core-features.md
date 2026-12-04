@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-04 (story 17.F7.5 shipped: SiblingsEditModal — list editor with inline expand/collapse form, 2-step delete confirm, full-array PATCH via serializeSiblings; MyProfileScreen siblings stub replaced; 18 label keys EN+UR; 27 new tests all pass; tsc zero errors; eslint zero src warnings)
+last_updated: 2026-12-04 (story 17.F8.3 shipped: photoUpload service (presign + blob-read + S3 PUT); PhotoUploadError typed error class; photoPresignApi helpers on endpoints.ts; 10 new tests all pass; tsc zero errors; eslint zero warnings)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -446,7 +446,7 @@ stories:
   - id: 17.F8.3
     title: Frontend upload service (presign + PUT + typed errors)
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 192
     depends_on: [backend:F1.5]
     acceptance_criteria:
