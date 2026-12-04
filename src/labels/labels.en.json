@@ -455,7 +455,13 @@
       "captureRetry": "Retake",
       "submitError": "Something went wrong. Please try again.",
       "submitRetry": "Try again",
-      "usernameRegenerating": "Checking availability…"
+      "usernameRegenerating": "Checking availability…",
+      "uploadingLabel": "Uploading selfie…",
+      "retryUploadLabel": "Retry upload",
+      "uploadError_presign_failed": "Upload failed: could not get upload URL. Please retry.",
+      "uploadError_s3_put_failed": "Upload failed: could not reach storage. Please retry.",
+      "uploadError_file_too_large": "Selfie is too large to upload. Please retake.",
+      "continueLabel": "Continue"
     },
     "confirmSelfie": {
       "title": "Looks good?",

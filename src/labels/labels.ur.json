@@ -455,7 +455,13 @@
       "captureRetry": "دوبارہ لیں",
       "submitError": "کچھ غلط ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔",
       "submitRetry": "دوبارہ کوشش کریں",
-      "usernameRegenerating": "دستیابی جانچی جا رہی ہے…"
+      "usernameRegenerating": "دستیابی جانچی جا رہی ہے…",
+      "uploadingLabel": "سیلفی اپلوڈ ہو رہی ہے…",
+      "retryUploadLabel": "دوبارہ اپلوڈ کریں",
+      "uploadError_presign_failed": "اپلوڈ ناکام: اپلوڈ یو آر ایل نہیں مل سکا۔ دوبارہ کوشش کریں۔",
+      "uploadError_s3_put_failed": "اپلوڈ ناکام: اسٹوریج تک رسائی نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
+      "uploadError_file_too_large": "سیلفی اپلوڈ کرنے کے لیے بہت بڑی ہے۔ براہ کرم دوبارہ لیں۔",
+      "continueLabel": "جاری رکھیں"
     },
     "confirmSelfie": {
       "title": "کیا یہ ٹھیک لگتی ہے؟",

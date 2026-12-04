@@ -1,15 +1,24 @@
 /**
- * Wiring tests for Page31FaceCaptureScreen (capture-only).
+ * Wiring tests for Page31FaceCaptureScreen (story 17.F8.5).
  *
- * Page 31 is now capture-only: it renders the camera preview + oval overlay
- * and a shutter button. On capture it writes the URI to the onboarding draft
- * and navigates to Page32ConfirmSelfieScreen with `{ faceSelfieUri }`. The
- * PATCH submit sequence lives on Page 32 and is tested there.
+ * Page 31 now captures the selfie, immediately uploads it to S3 via
+ * `uploadPhoto`, and writes `draft.selfie_key` on success. The shutter
+ * and auto-capture flow are retained; the screen navigates to Page 32 only
+ * after a successful upload.
  *
  * AC coverage:
  * (a) Initial render — camera preview and shutter button visible.
- * (b) Shutter tap → setFaceSelfieUri is called with a `file://` URI.
- * (c) Shutter tap → navigation.navigate('Page32ConfirmSelfieScreen', { faceSelfieUri }).
+ * (b) Shutter tap → setFaceSelfieUri is called with a `file://` URI
+ *     (TODO(mock-only) dual-write retained).
+ * (c) Capture triggers `uploadPhoto` with kind `'selfie'`.
+ * (d) Upload success → `setSelfieKey` called with the returned objectKey.
+ * (e) Upload success → navigation.navigate('Page32ConfirmSelfieScreen').
+ * (f) Upload failure → retry button is shown; navigation does NOT occur.
+ * (g) Continue button is disabled while uploading.
+ * (h) Continue button is disabled after upload failure.
+ * (i) Continue button is disabled in idle state (before capture).
+ * (j) Retry re-attempts uploadPhoto with the same URI.
+ * (k) After retry success, navigation.navigate fires and setSelfieKey called.
  */
 
 import React from 'react';
@@ -89,9 +98,18 @@ jest.mock('@react-navigation/native', () => {
   };
 });
 
+// ── uploadPhoto mock ──────────────────────────────────────────────────────────
+
+const mockUploadPhoto = jest.fn();
+
+jest.mock('@/services/uploads/photoUpload', () => ({
+  uploadPhoto: (...args: any[]) => mockUploadPhoto(...args),
+}));
+
 // ── useOnboardingDraft mock ───────────────────────────────────────────────────
 
 const mockSetFaceSelfieUri = jest.fn();
+const mockSetSelfieKey = jest.fn();
 
 jest.mock('@/features/onboarding/hooks/useOnboardingDraft', () => ({
   OnboardingDraftProvider: ({ children }: any) => children,
@@ -106,6 +124,8 @@ jest.mock('@/features/onboarding/hooks/useOnboardingDraft', () => ({
     setLocationPermissionStatus: jest.fn(),
     setPhotoPreviewUris: jest.fn(),
     setFaceSelfieUri: mockSetFaceSelfieUri,
+    setSelfieKey: mockSetSelfieKey,
+    setProfileImageKeys: jest.fn(),
     clear: jest.fn(),
     isLoading: false,
   }),
@@ -132,6 +152,7 @@ jest.mock('@/features/onboarding/hooks/useAutoCaptureController', () => ({
 import { useCameraDevice } from 'react-native-vision-camera';
 import { ThemeProvider } from '@/theme';
 import { t } from '@/labels';
+import { PhotoUploadError } from '@/types/PhotoUploadError';
 import { Page31FaceCaptureScreen } from '@/features/onboarding/screens/Page31FaceCaptureScreen';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -174,9 +195,11 @@ beforeEach(() => {
     id: 'mock-front',
     position: 'front',
   });
+  // Default: upload succeeds with a stable objectKey.
+  mockUploadPhoto.mockResolvedValue('selfies/user-123/selfie-abc.jpg');
 });
 
-// ── AC (a): initial render ────────────────────────────────────────────────────
+// ── AC (a): initial render ─────────────────────────────────────────────────────
 
 describe('Page31FaceCaptureScreen — AC (a): initial render', () => {
   it('given fresh mount, then page title is visible', () => {
@@ -193,11 +216,18 @@ describe('Page31FaceCaptureScreen — AC (a): initial render', () => {
     renderScreen();
     expect(screen.getByTestId('camera-preview')).toBeTruthy();
   });
+
+  it('given fresh mount, then continue button is disabled', () => {
+    renderScreen();
+    const continueBtn = screen.getByTestId('continue-button');
+    // The Button component renders with accessibilityState.disabled = true when disabled.
+    expect(continueBtn.props.accessibilityState?.disabled).toBe(true);
+  });
 });
 
-// ── AC (b): shutter tap → setFaceSelfieUri ────────────────────────────────────
+// ── AC (b): capture triggers mock-only setFaceSelfieUri (dual-write) ──────────
 
-describe('Page31FaceCaptureScreen — AC (b): shutter tap writes URI to draft', () => {
+describe('Page31FaceCaptureScreen — AC (b): TODO(mock-only) dual-write setFaceSelfieUri', () => {
   it('given shutter button tapped, then setFaceSelfieUri is called with file:// URI', async () => {
     renderScreen();
 
@@ -206,15 +236,55 @@ describe('Page31FaceCaptureScreen — AC (b): shutter tap writes URI to draft', 
     });
 
     await waitFor(() => {
-      expect(mockSetFaceSelfieUri).toHaveBeenCalledWith(expect.stringMatching(/^file:\/\//));
+      expect(mockSetFaceSelfieUri).toHaveBeenCalledWith(
+        expect.stringMatching(/^file:\/\//),
+      );
     });
   });
 });
 
-// ── AC (c): shutter tap → navigate to Page 32 ────────────────────────────────
+// ── AC (c): capture triggers uploadPhoto ──────────────────────────────────────
 
-describe('Page31FaceCaptureScreen — AC (c): navigates to Page 32 with URI', () => {
-  it('given shutter button tapped, then navigation.navigate is called with Page32 + URI param', async () => {
+describe('Page31FaceCaptureScreen — AC (c): capture triggers uploadPhoto', () => {
+  it('given shutter button tapped, then uploadPhoto is called with kind selfie', async () => {
+    renderScreen();
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('shutter-button'));
+    });
+
+    await waitFor(() => {
+      expect(mockUploadPhoto).toHaveBeenCalledWith(
+        expect.objectContaining({ uri: expect.stringMatching(/^file:\/\//) }),
+        'selfie',
+      );
+    });
+  });
+});
+
+// ── AC (d): upload success → setSelfieKey ─────────────────────────────────────
+
+describe('Page31FaceCaptureScreen — AC (d): upload success writes draft.selfie_key', () => {
+  it('given upload succeeds, then setSelfieKey is called with the returned objectKey', async () => {
+    const objectKey = 'selfies/user-123/selfie-abc.jpg';
+    mockUploadPhoto.mockResolvedValueOnce(objectKey);
+
+    renderScreen();
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('shutter-button'));
+    });
+
+    await waitFor(() => {
+      expect(mockSetSelfieKey).toHaveBeenCalledWith(objectKey);
+    });
+  });
+});
+
+// ── AC (e): upload success → navigates to Page 32 ────────────────────────────
+
+describe('Page31FaceCaptureScreen — AC (e): upload success navigates to Page 32', () => {
+  it('given upload succeeds, then navigation.navigate is called with Page32 + URI param', async () => {
     const { nav } = renderScreen();
 
     await act(async () => {
@@ -222,6 +292,180 @@ describe('Page31FaceCaptureScreen — AC (c): navigates to Page 32 with URI', ()
     });
 
     await waitFor(() => {
+      expect(nav.navigate).toHaveBeenCalledWith(
+        'Page32ConfirmSelfieScreen',
+        expect.objectContaining({ faceSelfieUri: expect.stringMatching(/^file:\/\//) }),
+      );
+    });
+  });
+});
+
+// ── AC (f): upload failure → retry button shown; no navigation ────────────────
+
+describe('Page31FaceCaptureScreen — AC (f): upload failure shows retry button', () => {
+  it('given upload fails with s3_put_failed, then retry button is visible', async () => {
+    mockUploadPhoto.mockRejectedValueOnce(
+      new PhotoUploadError('s3_put_failed', 'S3 PUT failed'),
+    );
+
+    renderScreen();
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('shutter-button'));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('retry-upload-button')).toBeTruthy();
+    });
+  });
+
+  it('given upload fails, then navigation does NOT occur', async () => {
+    mockUploadPhoto.mockRejectedValueOnce(
+      new PhotoUploadError('presign_failed', 'presign error'),
+    );
+
+    const { nav } = renderScreen();
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('shutter-button'));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('retry-upload-button')).toBeTruthy();
+    });
+
+    expect(nav.navigate).not.toHaveBeenCalled();
+  });
+});
+
+// ── AC (g): Continue disabled while uploading ────────────────────────────────
+
+describe('Page31FaceCaptureScreen — AC (g): Continue disabled while uploading', () => {
+  it('given upload in-flight, then continue button is disabled', async () => {
+    // Keep upload pending so we can inspect the intermediate state.
+    let resolveUpload!: (value: string) => void;
+    mockUploadPhoto.mockImplementationOnce(
+      () => new Promise<string>((resolve) => { resolveUpload = resolve; }),
+    );
+
+    renderScreen();
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('shutter-button'));
+    });
+
+    // While upload is in-flight, continue button is disabled.
+    await waitFor(() => {
+      expect(screen.getByTestId('uploading-indicator')).toBeTruthy();
+    });
+
+    const continueBtn = screen.getByTestId('continue-button');
+    expect(continueBtn.props.accessibilityState?.disabled).toBe(true);
+
+    // Resolve the upload so the component doesn't have dangling promises.
+    await act(async () => {
+      resolveUpload('selfies/user/key.jpg');
+    });
+  });
+});
+
+// ── AC (h): Continue disabled after upload failure ────────────────────────────
+
+describe('Page31FaceCaptureScreen — AC (h): Continue disabled after upload failure', () => {
+  it('given upload fails, then continue button remains disabled', async () => {
+    mockUploadPhoto.mockRejectedValueOnce(
+      new PhotoUploadError('s3_put_failed', 'S3 PUT failed'),
+    );
+
+    renderScreen();
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('shutter-button'));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('retry-upload-button')).toBeTruthy();
+    });
+
+    const continueBtn = screen.getByTestId('continue-button');
+    expect(continueBtn.props.accessibilityState?.disabled).toBe(true);
+  });
+});
+
+// ── AC (i): Continue disabled in idle state ───────────────────────────────────
+
+describe('Page31FaceCaptureScreen — AC (i): Continue disabled before any capture', () => {
+  it('given idle state, then continue button is disabled', () => {
+    renderScreen();
+    const continueBtn = screen.getByTestId('continue-button');
+    expect(continueBtn.props.accessibilityState?.disabled).toBe(true);
+  });
+});
+
+// ── AC (j): Retry re-attempts uploadPhoto ────────────────────────────────────
+
+describe('Page31FaceCaptureScreen — AC (j): Retry re-attempts uploadPhoto', () => {
+  it('given upload failed and retry tapped, then uploadPhoto is called again', async () => {
+    // First call fails.
+    mockUploadPhoto.mockRejectedValueOnce(
+      new PhotoUploadError('s3_put_failed', 'S3 PUT failed'),
+    );
+    // Second call (retry) succeeds.
+    mockUploadPhoto.mockResolvedValueOnce('selfies/user/retried.jpg');
+
+    renderScreen();
+
+    // Initial capture.
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('shutter-button'));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('retry-upload-button')).toBeTruthy();
+    });
+
+    // Tap retry.
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('retry-upload-button'));
+    });
+
+    await waitFor(() => {
+      expect(mockUploadPhoto).toHaveBeenCalledTimes(2);
+    });
+  });
+});
+
+// ── AC (k): After retry success, navigation fires and setSelfieKey called ─────
+
+describe('Page31FaceCaptureScreen — AC (k): retry success navigates and writes key', () => {
+  it('given retry succeeds, then navigation.navigate fires with Page32 and setSelfieKey called', async () => {
+    const retryKey = 'selfies/user/retried.jpg';
+
+    // First call fails.
+    mockUploadPhoto.mockRejectedValueOnce(
+      new PhotoUploadError('s3_put_failed', 'S3 PUT failed'),
+    );
+    // Second call (retry) succeeds.
+    mockUploadPhoto.mockResolvedValueOnce(retryKey);
+
+    const { nav } = renderScreen();
+
+    // Initial capture.
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('shutter-button'));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('retry-upload-button')).toBeTruthy();
+    });
+
+    // Tap retry.
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('retry-upload-button'));
+    });
+
+    await waitFor(() => {
+      expect(mockSetSelfieKey).toHaveBeenCalledWith(retryKey);
       expect(nav.navigate).toHaveBeenCalledWith(
         'Page32ConfirmSelfieScreen',
         expect.objectContaining({ faceSelfieUri: expect.stringMatching(/^file:\/\//) }),

@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-04 (story 17.F8.4 shipped: Page28PhotosScreen upload integration with per-tile TileState machine; draftSchema v5 adds selfie_key + profile_image_keys; buildPatchBody includes new keys; useOnboardingDraft gains setSelfieKey + setProfileImageKeys; UserProfile type extended; 33 new Page28 tests all pass; 863 onboarding tests pass; tsc zero errors; eslint zero warnings)
+last_updated: 2026-12-04 (story 17.F8.5 shipped: Page31FaceCaptureScreen selfie upload integration; SelfieUploadState machine; dual-write TODO(mock-only) setFaceSelfieUri + real setSelfieKey; upload failure shows retry button, blocks navigation; Continue gated on uploaded state only; selfie-upload error labels added to EN + UR; 15 new Page31 tests all pass; 898 onboarding tests pass; tsc zero errors; eslint zero src warnings)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -483,7 +483,7 @@ stories:
   - id: 17.F8.5
     title: Page 31 selfie upload integration (coexists with mock-only secure-store)
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 194
     depends_on: [17.F8.3]
     acceptance_criteria:
