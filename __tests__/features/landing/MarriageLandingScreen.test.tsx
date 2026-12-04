@@ -39,7 +39,9 @@ jest.mock('@/features/landing/hooks/useDeckQuery', () => {
       refetch: jest.fn(),
     }),
     useInvalidateDeck: () => jest.fn(),
-    DECK_QUERY_KEY: ['match', 'deck'],
+    buildFilterSignature: () => 'default',
+    buildDeckQueryKey: (sig: string) => ['deck', sig] as const,
+    DECK_QUERY_KEY_BASE: 'deck',
   };
 });
 

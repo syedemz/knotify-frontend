@@ -79,8 +79,8 @@ export interface UnfriendVars {
  *   both this room's banner and any future opens.
  * - `['profile', userId]` — the counterpart's profile query may surface the
  *   "friend / not-friend" state at other callsites (OtherProfileScreen).
- * - `['deck']` — the ex-friend may re-enter discovery and should re-populate
- *   on the next deck fetch.
+ * - `['deck', *]` — the ex-friend may re-enter discovery; predicate-match
+ *   covers all filter signatures (story 17.F5.6).
  *
  * Note: `['messages', *]` is NOT invalidated. Message history is preserved
  * server-side and the local cache remains valid — the only change is that
@@ -100,7 +100,14 @@ export function useUnfriendMutation() {
       void queryClient.invalidateQueries({ queryKey: FRIENDS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: ['rooms'] });
       void queryClient.invalidateQueries({ queryKey: ['profile', userId] });
-      void queryClient.invalidateQueries({ queryKey: ['deck'] });
+      // Predicate-match covers ['deck', 'default'], ['deck', <sig>], etc.
+      // (story 17.F5.6 — useDeckQuery key is now ['deck', filterSignature])
+      void queryClient.invalidateQueries({
+        predicate: (query) => {
+          const key = query.queryKey;
+          return Array.isArray(key) && key[0] === 'deck';
+        },
+      });
     },
   });
 }

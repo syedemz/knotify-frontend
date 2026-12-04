@@ -294,12 +294,10 @@ describe('useUpdateDeckFiltersMutation — onSuccess invalidations', () => {
     invalidateSpy.mockRestore();
   });
 
-  it("['deck'] predicate also covers the existing useDeckQuery key ['match', 'deck']", () => {
-    // Verify predicate behavior for forward-compat notes.
-    // The predicate checks key[0] === 'deck', so ['match', 'deck'] is NOT
-    // caught by the filter API's predicate — this is intentional. useDeckQuery's
-    // own invalidation handles ['match', 'deck'] separately.
-    // This test documents the boundary.
+  it("['deck'] predicate covers the new useDeckQuery key ['deck', filterSignature] (story 17.F5.6)", () => {
+    // Story 17.F5.6 changed useDeckQuery's key from ['match', 'deck'] to
+    // ['deck', filterSignature]. The filter API's predicate (key[0] === 'deck')
+    // now correctly covers the deck query across all filter signatures.
     const predicate = (q: { queryKey: unknown }): boolean => {
       const key = q.queryKey;
       return Array.isArray(key) && key.length >= 1 && key[0] === 'deck';
@@ -307,6 +305,8 @@ describe('useUpdateDeckFiltersMutation — onSuccess invalidations', () => {
 
     expect(predicate({ queryKey: ['deck'] })).toBe(true);
     expect(predicate({ queryKey: ['deck', 'sig-xyz'] })).toBe(true);
+    expect(predicate({ queryKey: ['deck', 'default'] })).toBe(true);
+    // Old key form is no longer used but documents the namespace change.
     expect(predicate({ queryKey: ['match', 'deck'] })).toBe(false);
   });
 });

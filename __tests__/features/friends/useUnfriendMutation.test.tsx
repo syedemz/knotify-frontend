@@ -128,7 +128,7 @@ describe('useUnfriendMutation — cache invalidations on success', () => {
     expect(spy).toHaveBeenCalledWith({ queryKey: ['profile', 'u-ex-friend-001'] });
   });
 
-  it('invalidates ["deck"] on success (ex-friend may re-enter discovery)', async () => {
+  it('invalidates ["deck", *] on success via predicate match (story 17.F5.6 — ex-friend may re-enter discovery)', async () => {
     mockUnfriend.mockResolvedValue(undefined);
     const { spy, Wrapper } = makeWrapperWithClient();
     const { result } = renderHook(() => useUnfriendMutation(), { wrapper: Wrapper });
@@ -139,7 +139,18 @@ describe('useUnfriendMutation — cache invalidations on success', () => {
       expect(result.current.isSuccess).toBe(true);
     });
 
-    expect(spy).toHaveBeenCalledWith({ queryKey: ['deck'] });
+    // Deck invalidation must use predicate, not static key.
+    const deckPredicateCall = spy.mock.calls.find((call) => {
+      const opts = call[0] as { predicate?: unknown; queryKey?: unknown } | undefined;
+      if (typeof opts?.predicate !== 'function') return false;
+      const predFn = opts.predicate as (q: { queryKey: unknown }) => boolean;
+      return (
+        predFn({ queryKey: ['deck', 'default'] }) === true &&
+        predFn({ queryKey: ['deck', 'someSig'] }) === true &&
+        predFn({ queryKey: ['friends'] }) === false
+      );
+    });
+    expect(deckPredicateCall).toBeDefined();
   });
 
   it('does NOT invalidate ["messages", *] (history is preserved server-side)', async () => {
@@ -159,12 +170,16 @@ describe('useUnfriendMutation — cache invalidations on success', () => {
     });
     expect(messagesInvalidations).toHaveLength(0);
 
-    // Also assert no predicate-based invalidations were used.
-    const predicateCalls = spy.mock.calls.filter((call) => {
+    // The deck predicate (story 17.F5.6) must NOT match messages.
+    const messagesPredicateCalls = spy.mock.calls.filter((call) => {
       const arg = call[0] as { predicate?: unknown } | undefined;
-      return typeof arg?.predicate === 'function';
+      if (typeof arg?.predicate !== 'function') return false;
+      const predFn = arg.predicate as (q: { queryKey: unknown }) => boolean;
+      // Identify the deck predicate by checking it matches deck keys.
+      // If a predicate also matches messages, that is a bug.
+      return predFn({ queryKey: ['messages', 'room-aaa'] }) === true;
     });
-    expect(predicateCalls).toHaveLength(0);
+    expect(messagesPredicateCalls).toHaveLength(0);
   });
 });
 

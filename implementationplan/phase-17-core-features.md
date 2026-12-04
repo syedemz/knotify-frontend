@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-04 (story 17.F5.4 shipped: FilterScreen with 7 filter sections + inbound-profession switch; DualThumbSlider catalog component; MarriageStack navigator wires FilterScreen as modal; kashmirDistricts.json already present; labels already present; 28 FilterScreen tests + 9 DualThumbSlider tests pass; tsc: zero errors; eslint: zero warnings)
+last_updated: 2026-12-04 (story 17.F5.6 shipped: useDeckQuery key changed from ['match','deck'] to ['deck', filterSignature]; buildFilterSignature helper (sort+stringify, 'default' fallback); DECK_QUERY_KEY_BASE + buildDeckQueryKey exported; useInvalidateDeck now uses predicate; blocks/api.ts + friends/api.ts ['deck'] invalidations updated to predicate-match; 16 new useDeckQuery tests; blocks + unfriend + filter tests updated; tsc: zero errors; eslint: zero warnings)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -299,7 +299,7 @@ stories:
   - id: 17.F5.6
     title: Deck query includes filter signature so Apply refreshes the deck
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 183
     depends_on: [17.F5.5]
     acceptance_criteria:
