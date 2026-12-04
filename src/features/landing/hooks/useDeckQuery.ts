@@ -1,11 +1,11 @@
 /**
- * `useDeckQuery` — TanStack Query hook for the landing-page deck.
+ * `useDeckQuery` — TanStack Query infinite-query hook for the landing-page deck.
  *
- * Wraps `matchApi.getDeck()` with the project's standard query defaults
- * (staleTime 5 min, 2 retries on failure, 10 min gcTime — see
- * `QueryProvider`). Consumers get loading / error / success states, plus
- * `refetch()` for pull-to-refresh and `invalidate()` after a card is
- * actioned (accept / decline / skip).
+ * Wraps `matchApi.getDeck()` with cursor-based pagination. Each page delivers
+ * up to `DECK_PAGE_SIZE` (20) profiles. When the index approaches the end of
+ * the loaded pool, `MarriageLandingScreen` calls `fetchNextPage()` to load the
+ * next cursor-bucket; the new results are appended to `data.pages` and
+ * flattened into `deck` for rendering.
  *
  * **Query key: `['deck', filterSignature]`** (story 17.F5.6).
  *
@@ -21,15 +21,31 @@
  * `friends/api.ts`, `filter/api.ts`, and `SendRequestModal.tsx`
  * (which all test `q.queryKey[0] === 'deck'`) correctly cover this key.
  *
+ * **Page size sentinel (story 17.F6.1):** `DECK_PAGE_SIZE = 20` mirrors the
+ * backend `_DECK_PAGE_SIZE` constant in
+ * `knotify-backend/infrastructure/src/functions/match/handler.py`. Callers
+ * use this constant to decide when a page is "short" (fewer results than the
+ * maximum) so they can trigger a next-page pre-fetch.
+ *
  * @module features/landing/hooks/useDeckQuery
  */
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 
 import { matchApi } from '@/services/api/endpoints';
 import { useDeckFiltersQuery } from '@/features/filter/api';
-import type { DeckProfile } from '@/types/api/DeckProfile';
+import type { DeckResponse } from '@/types/api/DeckProfile';
 import type { FiltersPayload } from '@/types/api/DeckFilterPreferences';
+
+// ── Page size sentinel ────────────────────────────────────────────────────────
+
+/**
+ * Maximum number of profiles returned per deck page, mirroring the backend
+ * `_DECK_PAGE_SIZE` constant.  A page with fewer than this many results
+ * signals the cursor reached the end of the current hour-bucket; the caller
+ * should trigger `fetchNextPage()` to advance the cursor.
+ */
+export const DECK_PAGE_SIZE = 20;
 
 // ── Filter signature helper ───────────────────────────────────────────────────
 
@@ -125,31 +141,38 @@ export function buildDeckQueryKey(
 // ── Hooks ─────────────────────────────────────────────────────────────────────
 
 /**
- * Fetches the current deck of candidate profiles, scoped to the current saved
- * filter settings.
+ * Fetches the current deck of candidate profiles with cursor-based infinite
+ * pagination, scoped to the current saved filter settings.
  *
- * The deck query key is `['deck', filterSignature]`.  When the user saves new
- * filter preferences the signature changes and React Query automatically
- * re-fetches this query without any explicit invalidation call in the Apply
- * path.
+ * Uses `useInfiniteQuery`. Each page of data is a `DeckResponse` envelope
+ * carrying `results` (the profiles) and `next_cursor` (opaque cursor string
+ * for the next page, or `null` when the pool is fully exhausted).
  *
- * The backend returns `{ results, next_cursor }` — this hook plucks
- * `.results` so consumers see a plain `DeckProfile[]`.
+ * Consumers flatten pages with `data.pages.flatMap(p => p.results)` to get a
+ * plain `DeckProfile[]`.  The screen uses `fetchNextPage()` to load subsequent
+ * pages when the user nears the end of the current pool.
  *
- * @returns TanStack Query result with `data: DeckProfile[]`, `isLoading`,
- *   `isError`, `error`, and `refetch` surfaced to the caller.
+ * @returns TanStack Query infinite result with `data`, `fetchNextPage`,
+ *   `hasNextPage`, and `isFetchingNextPage`.
  */
 export function useDeckQuery() {
   const { data: filters } = useDeckFiltersQuery();
   const filterSignature = buildFilterSignature(filters);
   const queryKey = buildDeckQueryKey(filterSignature);
 
-  return useQuery<DeckProfile[], Error>({
+  return useInfiniteQuery<
+    DeckResponse,
+    Error,
+    { pages: DeckResponse[]; pageParams: (string | undefined)[] },
+    readonly ['deck', string],
+    string | undefined
+  >({
     queryKey,
-    queryFn: async () => {
-      const envelope = await matchApi.getDeck();
-      return envelope.results;
+    queryFn: async ({ pageParam }) => {
+      return matchApi.getDeck(pageParam);
     },
+    initialPageParam: undefined,
+    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
   });
 }
 

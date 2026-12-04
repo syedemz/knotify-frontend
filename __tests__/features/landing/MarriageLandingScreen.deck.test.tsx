@@ -23,14 +23,17 @@ import { t } from '@/labels';
 import { MarriageLandingScreen } from '@/features/landing/screens/MarriageLandingScreen';
 import { DECK_FIXTURES } from '@/features/discover/data/deckFixtures';
 
-// ── useDeckQuery mock — returns DECK_FIXTURES so existing assertions pass ─────
+// ── useDeckQuery mock — returns DECK_FIXTURES wrapped in useInfiniteQuery shape ─
 
 jest.mock('@/features/landing/hooks/useDeckQuery', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { DECK_FIXTURES } = require('@/features/discover/data/deckFixtures') as typeof import('@/features/discover/data/deckFixtures');
   return {
     useDeckQuery: () => ({
-      data: DECK_FIXTURES,
+      data: { pages: [{ results: DECK_FIXTURES, next_cursor: null }], pageParams: [undefined] },
+      fetchNextPage: jest.fn(),
+      hasNextPage: false,
+      isFetchingNextPage: false,
       isLoading: false,
       isError: false,
       error: null,
@@ -40,6 +43,7 @@ jest.mock('@/features/landing/hooks/useDeckQuery', () => {
     buildFilterSignature: () => 'default',
     buildDeckQueryKey: (sig: string) => ['deck', sig] as const,
     DECK_QUERY_KEY_BASE: 'deck',
+    DECK_PAGE_SIZE: 20,
   };
 });
 
@@ -271,7 +275,7 @@ describe('(b) deck index behaviour', () => {
     expect(screen.getByTestId('collapsing-action-bar')).toBeTruthy();
   });
 
-  it('renders EmptyState after advancing past all cards', () => {
+  it('renders between-deck LoadingState after advancing past all loaded cards (story 17.F6.1)', () => {
     renderScreen();
 
     const total = DECK_FIXTURES.length;
@@ -279,11 +283,11 @@ describe('(b) deck index behaviour', () => {
       fireEvent.press(screen.getByTestId('action-button-pass'));
     }
 
-    expect(screen.getByText(t('landing.deckExhausted.title'))).toBeTruthy();
-    expect(screen.getByText(t('landing.deckExhausted.description'))).toBeTruthy();
+    // Between-deck loading state renders — the "come back later" copy is gone.
+    expect(screen.getByTestId('deck-next-page-loading')).toBeTruthy();
   });
 
-  it('CollapsingActionBar is NOT in the tree when deck is exhausted', () => {
+  it('CollapsingActionBar is NOT in the tree when deck pool is exhausted (story 17.F6.1)', () => {
     renderScreen();
 
     const total = DECK_FIXTURES.length;
@@ -291,7 +295,7 @@ describe('(b) deck index behaviour', () => {
       fireEvent.press(screen.getByTestId('action-button-pass'));
     }
 
-    // CollapsingActionBar must be absent — screen returns null for the bar
+    // CollapsingActionBar must be absent — only shown while in-bounds
     expect(screen.queryByTestId('collapsing-action-bar')).toBeNull();
   });
 });

@@ -1,14 +1,14 @@
 /**
  * Unit tests for `src/features/landing/hooks/useDeckQuery.ts`.
  *
- * Story 17.F5.6 acceptance criteria covered:
+ * Story 17.F5.6 acceptance criteria preserved:
  *
  * (a) `buildFilterSignature` — stable deterministic hash:
  *     - returns `'default'` for undefined input
  *     - two payloads with identical data produce the same string
  *     - reordered arrays in the same payload produce the same string
  *     - different payloads produce different strings
- * (b) `useDeckQuery` — query key includes filter signature:
+ * (b) `useDeckQuery` — query key includes filter signature (infinite query):
  *     - when filters undefined, queryKey is ['deck', 'default']
  *     - when filters are set, queryKey is ['deck', <computed-signature>]
  *     - when filter data changes, a NEW query key is used → auto-refetch
@@ -16,10 +16,12 @@
  *     - invalidateQueries call uses a predicate, not a static key
  *     - predicate matches ['deck', 'default'], ['deck', 'any-sig']
  *     - predicate does NOT match ['match', 'deck'], ['friends'], etc.
- * (d) Existing envelope-unwrap behaviour is preserved:
- *     - plucks `.results` from backend envelope
- *     - empty `.results` → `data = []`
+ * (d) Story 17.F6.1 — infinite pagination:
+ *     - data.pages carries DeckResponse objects; flatMap(p => p.results) yields profiles
+ *     - getNextPageParam returns next_cursor string when non-null
+ *     - getNextPageParam returns undefined when next_cursor is null
  *     - backend error → `isError` + `error`
+ * (e) DECK_PAGE_SIZE sentinel exported
  */
 
 import React from 'react';
@@ -52,6 +54,7 @@ import {
   useInvalidateDeck,
   buildFilterSignature,
   buildDeckQueryKey,
+  DECK_PAGE_SIZE,
 } from '@/features/landing/hooks/useDeckQuery';
 import type { DeckProfile } from '@/types/api/DeckProfile';
 import type { FiltersPayload } from '@/types/api/DeckFilterPreferences';
@@ -366,11 +369,11 @@ describe('useInvalidateDeck — predicate covers all deck signatures', () => {
 });
 
 // ═════════════════════════════════════════════════════════════════════════════
-// (d) Envelope-unwrap behaviour preserved
+// (d) Story 17.F6.1 — infinite pagination
 // ═════════════════════════════════════════════════════════════════════════════
 
-describe('useDeckQuery — envelope unwrap', () => {
-  it('given backend returns {results: [...], next_cursor: ...}, then data is the results array', async () => {
+describe('useDeckQuery — infinite query: profiles available via flatMap(pages, results)', () => {
+  it('given backend returns {results: [profile], next_cursor: null}, then data.pages[0].results contains the profile', async () => {
     mockFiltersData = undefined;
     const profile = makeProfile('u-1', 'Aisha');
     mockGetDeck.mockResolvedValue({ results: [profile], next_cursor: null });
@@ -382,12 +385,17 @@ describe('useDeckQuery — envelope unwrap', () => {
     await waitFor(() => {
       expect(result.current.isSuccess).toBe(true);
     });
-    expect(result.current.data).toEqual([profile]);
+
+    const pages = result.current.data?.pages;
+    expect(pages).toHaveLength(1);
+    expect(pages?.[0]?.results).toEqual([profile]);
+    // Consumer flat-map pattern
+    expect(pages?.flatMap((p) => p.results)).toEqual([profile]);
   });
 });
 
-describe('useDeckQuery — empty response', () => {
-  it('given backend returns {results: [], next_cursor: null}, then data is an empty array', async () => {
+describe('useDeckQuery — infinite query: empty response', () => {
+  it('given backend returns {results: [], next_cursor: null}, then data.pages[0].results is empty', async () => {
     mockFiltersData = undefined;
     mockGetDeck.mockResolvedValue({ results: [], next_cursor: null });
 
@@ -398,11 +406,83 @@ describe('useDeckQuery — empty response', () => {
     await waitFor(() => {
       expect(result.current.isSuccess).toBe(true);
     });
-    expect(result.current.data).toEqual([]);
+    expect(result.current.data?.pages?.[0]?.results).toEqual([]);
   });
 });
 
-describe('useDeckQuery — backend error', () => {
+describe('useDeckQuery — infinite query: hasNextPage when next_cursor is non-null', () => {
+  it('given backend returns next_cursor string, then hasNextPage is true', async () => {
+    mockFiltersData = undefined;
+    const profile = makeProfile('u-1', 'Aisha');
+    mockGetDeck.mockResolvedValue({ results: [profile], next_cursor: 'cursor-abc' });
+
+    const { result } = renderHook(() => useDeckQuery(), {
+      wrapper: makeWrapper(),
+    });
+
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+    expect(result.current.hasNextPage).toBe(true);
+  });
+});
+
+describe('useDeckQuery — infinite query: hasNextPage false when next_cursor is null', () => {
+  it('given backend returns next_cursor: null, then hasNextPage is false', async () => {
+    mockFiltersData = undefined;
+    mockGetDeck.mockResolvedValue({ results: [], next_cursor: null });
+
+    const { result } = renderHook(() => useDeckQuery(), {
+      wrapper: makeWrapper(),
+    });
+
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+    expect(result.current.hasNextPage).toBe(false);
+  });
+});
+
+describe('useDeckQuery — infinite query: second page uses cursor from first response', () => {
+  it('given first page returns next_cursor, then fetchNextPage passes cursor to getDeck', async () => {
+    mockFiltersData = undefined;
+    const profileA = makeProfile('u-1', 'Aisha');
+    const profileB = makeProfile('u-2', 'Bilal');
+
+    mockGetDeck
+      .mockResolvedValueOnce({ results: [profileA], next_cursor: 'cursor-xyz' })
+      .mockResolvedValueOnce({ results: [profileB], next_cursor: null });
+
+    const { result } = renderHook(() => useDeckQuery(), {
+      wrapper: makeWrapper(),
+    });
+
+    // First page resolves
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+    expect(result.current.hasNextPage).toBe(true);
+
+    // Trigger second page
+    await act(async () => {
+      await result.current.fetchNextPage();
+    });
+
+    await waitFor(() => {
+      expect(result.current.data?.pages).toHaveLength(2);
+    });
+
+    // Second call to getDeck must have been called with the cursor from page 1
+    expect(mockGetDeck).toHaveBeenCalledTimes(2);
+    expect(mockGetDeck).toHaveBeenNthCalledWith(2, 'cursor-xyz');
+
+    // Both pages' profiles available via flatMap
+    const allProfiles = result.current.data?.pages.flatMap((p) => p.results);
+    expect(allProfiles).toEqual([profileA, profileB]);
+  });
+});
+
+describe('useDeckQuery — infinite query: backend error propagates', () => {
   it('given backend throws, then isError and error propagate', async () => {
     mockFiltersData = undefined;
     mockGetDeck.mockRejectedValue(new Error('boom'));
@@ -415,5 +495,15 @@ describe('useDeckQuery — backend error', () => {
       expect(result.current.isError).toBe(true);
     });
     expect(result.current.error?.message).toBe('boom');
+  });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// (e) DECK_PAGE_SIZE sentinel exported
+// ═════════════════════════════════════════════════════════════════════════════
+
+describe('DECK_PAGE_SIZE sentinel', () => {
+  it('is exported and equals 20 (matches backend _DECK_PAGE_SIZE)', () => {
+    expect(DECK_PAGE_SIZE).toBe(20);
   });
 });

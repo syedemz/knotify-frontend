@@ -32,7 +32,10 @@ jest.mock('@/features/landing/hooks/useDeckQuery', () => {
   const { DECK_FIXTURES } = require('@/features/discover/data/deckFixtures') as typeof import('@/features/discover/data/deckFixtures');
   return {
     useDeckQuery: () => ({
-      data: DECK_FIXTURES,
+      data: { pages: [{ results: DECK_FIXTURES, next_cursor: null }], pageParams: [undefined] },
+      fetchNextPage: jest.fn(),
+      hasNextPage: false,
+      isFetchingNextPage: false,
       isLoading: false,
       isError: false,
       error: null,
@@ -42,6 +45,7 @@ jest.mock('@/features/landing/hooks/useDeckQuery', () => {
     buildFilterSignature: () => 'default',
     buildDeckQueryKey: (sig: string) => ['deck', sig] as const,
     DECK_QUERY_KEY_BASE: 'deck',
+    DECK_PAGE_SIZE: 20,
   };
 });
 

@@ -30,9 +30,13 @@
  * new card is offscreen when it mounts and never flashes into view at the
  * old card's position. A ref guards against overlapping presses.
  *
- * **Exhausted state (AC3):** when `currentDeckIndex >= DECK_FIXTURES.length`,
- * scroll content shows `EmptyState` and `CollapsingActionBar` returns `null`
- * (completely removed from the tree — no greyed-out buttons).
+ * **Auto-fetch next page (story 17.F6.1):** when `currentDeckIndex` nears the
+ * end of the loaded pool (`currentDeckIndex >= deck.length - NEAR_END_THRESHOLD`)
+ * AND `hasNextPage` AND `!isFetchingNextPage`, the screen automatically calls
+ * `fetchNextPage()`. While the fetch is in-flight, `LoadingState` is rendered
+ * in the card slot. The "come back later" / `deckExhausted` empty-state has
+ * been removed — the endless-loop cursor-advance backend means a new page is
+ * always available.
  *
  * **Deck-advance resets (AC5 + S4):** a `useEffect` on `currentDeckIndex`
  * resets `tabBarHidden.value` to 0 AND scrolls to the top, so both
@@ -87,6 +91,14 @@ import { tabBarHidden } from '@/state/ui/tabBarHidden';
 
 /** Minimum scroll delta (px) before the tab bar starts collapsing. */
 const SCROLL_DELTA_THRESHOLD = 8;
+
+/**
+ * How many cards from the end of the loaded pool to begin pre-fetching the
+ * next page.  Set to 2 so the transition into the loading state is rare in
+ * practice (the new page will usually resolve before the user reaches the
+ * last card).
+ */
+const NEAR_END_THRESHOLD = 2;
 
 /** Screen height — used to translate a deck card fully off-screen during exit. */
 const SCREEN_HEIGHT = Dimensions.get('window').height;
@@ -226,10 +238,11 @@ export function MarriageLandingScreen(): React.ReactElement {
     }, [queryClient]),
   );
 
-  // ── Deck data (real backend GET /match/deck) ────────────────────────────────
+  // ── Deck data (real backend GET /match/deck, cursor-paginated) ──────────────
   const deckQuery = useDeckQuery();
+  const { fetchNextPage, hasNextPage, isFetchingNextPage } = deckQuery;
   const deck: DummyDeckProfile[] = React.useMemo(
-    () => (deckQuery.data ?? []).map(toUiDeck),
+    () => (deckQuery.data?.pages.flatMap((p) => p.results) ?? []).map(toUiDeck),
     [deckQuery.data],
   );
 
@@ -444,8 +457,24 @@ export function MarriageLandingScreen(): React.ReactElement {
     setSnackbarMsg(null);
   }, []);
 
-  // ── Exhausted state ────────────────────────────────────────────────────────
-  const isExhausted = currentDeckIndex >= deck.length;
+  // ── Auto-fetch next page near the end of the loaded pool ──────────────────
+  // Fires when the user is NEAR_END_THRESHOLD cards from the end of the
+  // current pool AND a next page exists AND no fetch is already in-flight.
+  // A `useRef` guard (`nextPageFiredRef`) prevents firing more than once for
+  // the same deck length, complementing React Query's built-in deduplication.
+  const nextPageFiredRef = useRef(false);
+  useEffect(() => {
+    const nearEnd = currentDeckIndex >= deck.length - NEAR_END_THRESHOLD;
+    if (nearEnd && hasNextPage && !isFetchingNextPage && !nextPageFiredRef.current) {
+      nextPageFiredRef.current = true;
+      void fetchNextPage();
+    }
+    // Reset the guard once a new page lands (deck.length grows) so the
+    // threshold can fire again when the user approaches the new end.
+    if (!nearEnd) {
+      nextPageFiredRef.current = false;
+    }
+  }, [currentDeckIndex, deck.length, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   // ── Loading / error gates ──────────────────────────────────────────────────
   // Loading: first fetch in flight with no data yet. Error: network fetch
@@ -496,17 +525,18 @@ export function MarriageLandingScreen(): React.ReactElement {
         scrollEventThrottle={16}
         contentContainerStyle={{ paddingBottom: 200 }}
       >
-        {/* Deck-transition wrapper — animates the card in/out on index
-            change. The EmptyState also lives inside the wrapper so exhausting
-            the deck slides into view rather than snapping. */}
+        {/* Deck-transition wrapper — animates the card in/out on index change. */}
         <Animated.View style={cardAnimatedStyle} testID="deck-card-wrapper">
-          {isExhausted ? (
-            <EmptyState
-              title={t('landing.deckExhausted.title')}
-              description={t('landing.deckExhausted.description')}
+          {currentDeckIndex >= deck.length ? (
+            /* Between-deck loading state — next page is in-flight (or pending
+               the auto-fetch trigger). Replaced by a polished animation in
+               story 17.F6.2. */
+            <LoadingState
+              message={t('common.loading')}
+              testID="deck-next-page-loading"
             />
           ) : (
-            /* Active deck card — index is in bounds because !isExhausted */
+            /* Active deck card — index is in bounds */
             <DeckCard
               deck={deck[currentDeckIndex]!}
               onBlockSuccess={() => { animateDeckTransition(1); }}
@@ -515,8 +545,8 @@ export function MarriageLandingScreen(): React.ReactElement {
         </Animated.View>
       </Animated.ScrollView>
 
-      {/* Floating 4-button action bar — hidden entirely in exhausted state (S3 / AC3) */}
-      {!isExhausted && (
+      {/* Floating 4-button action bar — hidden during between-deck loading */}
+      {currentDeckIndex < deck.length && (
         <CollapsingActionBar
           onPass={handleDislike}
           onLike={handleLike}
@@ -539,11 +569,9 @@ export function MarriageLandingScreen(): React.ReactElement {
           advance only fires after the two-step Yes + pleasewait sequence. */}
       <SendRequestModal
         visible={requestModalVisible}
-        userId={!isExhausted ? (deck[currentDeckIndex]?.user_id ?? '') : ''}
+        userId={deck[currentDeckIndex]?.user_id ?? ''}
         targetName={
-          !isExhausted
-            ? `${deck[currentDeckIndex]!.first_name ?? ''} ${deck[currentDeckIndex]!.last_name ?? ''}`.trim()
-            : ''
+          `${deck[currentDeckIndex]?.first_name ?? ''} ${deck[currentDeckIndex]?.last_name ?? ''}`.trim()
         }
         onCancel={handleRequestCancel}
         onConfirmed={handleRequestConfirmed}

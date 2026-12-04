@@ -503,10 +503,6 @@
     "errors": {
       "deckLoadFailed": "ہم ڈیک لوڈ نہیں کر سکے۔ براہ کرم دوبارہ کوشش کریں۔"
     },
-    "deckExhausted": {
-      "title": "آپ نے سبھی کو دیکھ لیا",
-      "description": "نئی پروفائلز کے لیے بعد میں واپس آئیں۔"
-    },
     "header": {
       "filter": "فلٹر",
       "notifications": "اطلاعات"

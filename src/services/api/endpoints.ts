@@ -17,7 +17,7 @@ import type {
   UserProfile,
   UserProfileWritable,
 } from '@/types/api/UserProfile';
-import type { DeckProfile, DeckResponse } from '@/types/api/DeckProfile';
+import type { DeckResponse } from '@/types/api/DeckProfile';
 import type { Friend } from '@/types/api/Friend';
 import type { FriendRequest } from '@/types/api/FriendRequest';
 import type {
@@ -78,10 +78,19 @@ export const matchApi = {
    *
    * Returns the full {@link DeckResponse} envelope — callers get both
    * `results` (array of {@link DeckProfile}) and `next_cursor` (for
-   * pagination). `useDeckQuery` plucks `results` for the common case.
+   * pagination). Pass an opaque `cursor` string from a previous response's
+   * `next_cursor` to fetch subsequent pages.
+   *
+   * @param cursor - Optional opaque cursor string from a previous response's
+   *   `next_cursor` field. When omitted the backend starts at the first page
+   *   for the current shuffle epoch.
    */
-  getDeck: (): Promise<DeckResponse> =>
-    request<DeckResponse>({ method: 'GET', path: '/match/deck' }),
+  getDeck: (cursor?: string): Promise<DeckResponse> =>
+    request<DeckResponse>({
+      method: 'GET',
+      path: '/match/deck',
+      query: cursor !== undefined ? { cursor } : undefined,
+    }),
 } as const;
 
 // ── Friends ──────────────────────────────────────────────────────────────────

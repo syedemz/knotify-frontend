@@ -503,10 +503,6 @@
     "errors": {
       "deckLoadFailed": "We couldn't load the deck. Please try again."
     },
-    "deckExhausted": {
-      "title": "You've seen everyone",
-      "description": "Check back later for new profiles."
-    },
     "header": {
       "filter": "Filter",
       "notifications": "Notifications"

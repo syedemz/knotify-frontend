@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-04 (story 17.F5.6 shipped: useDeckQuery key changed from ['match','deck'] to ['deck', filterSignature]; buildFilterSignature helper (sort+stringify, 'default' fallback); DECK_QUERY_KEY_BASE + buildDeckQueryKey exported; useInvalidateDeck now uses predicate; blocks/api.ts + friends/api.ts ['deck'] invalidations updated to predicate-match; 16 new useDeckQuery tests; blocks + unfriend + filter tests updated; tsc: zero errors; eslint: zero warnings)
+last_updated: 2026-12-04 (story 17.F6.1 shipped: useDeckQuery converted from useQuery → useInfiniteQuery with cursor pagination; DECK_PAGE_SIZE=20 exported; matchApi.getDeck extended with optional cursor query param; MarriageLandingScreen auto-fetch trigger (near-end useEffect + nextPageFiredRef guard); between-deck LoadingState in card slot; "come back later" / deckExhausted empty-state branch removed; labels.en.json + labels.ur.json: deckExhausted.title + deckExhausted.description deleted; existing landing screen tests updated for new useInfiniteQuery mock shape; +11 new tests (7 deckAutoFetch + 4 useDeckQuery); 3102 total tests pass; tsc: zero errors; eslint: zero warnings (208 pre-existing))
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -330,7 +330,7 @@ stories:
   - id: 17.F6.1
     title: Delete "come back later" copy; auto-fetch next page when current deck exhausts
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 185
     depends_on: [backend:F1.3]
     acceptance_criteria:
