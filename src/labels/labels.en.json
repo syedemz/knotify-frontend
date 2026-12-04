@@ -681,7 +681,24 @@
       "partnersReligiousLevelPlaceholder": "Select level"
     },
     "siblings": {
-      "title": "Siblings"
+      "title": "Siblings",
+      "addButton": "Add sibling",
+      "newSiblingLabel": "New sibling",
+      "avatarA11y": "Sibling avatar for",
+      "editButton": "Edit",
+      "deleteButton": "Delete",
+      "deleteConfirmTitle": "Remove sibling?",
+      "deleteConfirmBody": "Remove {name} from your siblings list?",
+      "deleteConfirmYes": "Remove",
+      "deleteConfirmCancel": "Cancel",
+      "nameLabel": "Name",
+      "namePlaceholder": "e.g. Ali",
+      "ageLabel": "Age",
+      "agePlaceholder": "e.g. 25",
+      "genderLabel": "Gender",
+      "maritalStatusLabel": "Marital status",
+      "professionLabel": "Profession",
+      "professionPlaceholder": "e.g. Engineer"
     },
     "placeholder": "Edit UI coming in a later story",
     "updateError": "Something went wrong. Please try again.",

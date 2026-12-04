@@ -4,10 +4,10 @@
  * Renders the logged-in user's own profile in two segments:
  * - **Preview tab**: `<ProfileScrollView profile={profile} viewer="self" />`
  *   with `<ShareProfileButton variant="row-link" />` appended at the bottom.
- * - **Edit tab** (story 17.F7.2): Each editable section is rendered with a
- *   `SectionPencil` in the top-right corner. Tapping a pencil sets `openModal`
- *   to the section's `EditModalKey`; a dispatch map renders the corresponding
- *   stub `<EditModal>`. Full modal content ships in stories 17.F7.3–17.F7.5.
+ * - **Edit tab** (stories 17.F7.2–17.F7.5): Each editable section is rendered
+ *   with a `SectionPencil` in the top-right corner. Tapping a pencil sets
+ *   `openModal` to the section's `EditModalKey`; a dispatch map renders the
+ *   corresponding real edit modal (all modals shipped: 17.F7.3–17.F7.5).
  *
  * Non-editable sections (HeroBlock, VerifiedProfileSection, PhotoBlockSection)
  * render without pencil icons per scope decision documented in the phase PRD.
@@ -41,7 +41,6 @@ import {
   LoadingState,
   EmptyState,
   SectionPencil,
-  EditModal,
 } from '@/components';
 import { t } from '@/labels';
 import { ProfileScrollView } from '@/features/profile-sections';
@@ -75,6 +74,7 @@ import { AddressEditModal } from '../../profile-sections/sections/AddressEditMod
 import { ParentsEditModal } from '../../profile-sections/sections/ParentsEditModal';
 import { EducationEditModal } from '../../profile-sections/sections/EducationEditModal';
 import { FaithEditModal } from '../../profile-sections/sections/FaithEditModal';
+import { SiblingsEditModal } from '../../profile-sections/sections/SiblingsEditModal';
 
 // ── Navigation ────────────────────────────────────────────────────────────────
 
@@ -145,20 +145,6 @@ const rowStyles = StyleSheet.create({
     zIndex: 1,
   },
 });
-
-// ── Stub modal body ──────────────────────────────────────────────────────────
-
-/**
- * Minimal placeholder body rendered inside every stub `EditModal`.
- * Full contents ship in 17.F7.3 / 17.F7.4 / 17.F7.5.
- */
-function StubModalBody(): React.ReactElement {
-  return (
-    <Text variant="body.md" color="secondary">
-      {t('profileEdit.placeholder')}
-    </Text>
-  );
-}
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
@@ -244,9 +230,7 @@ export function MyProfileScreen(): React.ReactElement {
   const profileForSections = ownProfile as UserProfile & DummyOverlay;
 
   // ── Dispatch map: EditModalKey → () => ReactNode ───────────────────────────
-  // Story 17.F7.3: AboutMe, MarriageIntentions, FuturePlans, Personality,
-  // ProfessionalCareer, and Address entries replaced with real modal components.
-  // Parents, Education, Faith, Siblings remain stubs (ship in 17.F7.4 / 17.F7.5).
+  // All section modals are real components (stories 17.F7.3–17.F7.5).
   const editModalDispatch: Record<EditModalKey, () => React.ReactNode> = {
     aboutMe: () => (
       <AboutMeEditModal
@@ -303,16 +287,10 @@ export function MyProfileScreen(): React.ReactElement {
       />
     ),
     siblings: () => (
-      <EditModal
-        title={t('profileEdit.siblings.title')}
+      <SiblingsEditModal
         visible={openModal === 'siblings'}
-        onSave={handleCloseModal}
-        onCancel={handleCloseModal}
-        saving={false}
-        dirty={false}
-      >
-        <StubModalBody />
-      </EditModal>
+        onClose={handleCloseModal}
+      />
     ),
   };
 

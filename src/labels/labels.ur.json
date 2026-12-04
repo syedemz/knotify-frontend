@@ -681,7 +681,24 @@
       "partnersReligiousLevelPlaceholder": "سطح منتخب کریں"
     },
     "siblings": {
-      "title": "بہن بھائی"
+      "title": "بہن بھائی",
+      "addButton": "بہن بھائی شامل کریں",
+      "newSiblingLabel": "نیا بہن بھائی",
+      "avatarA11y": "بہن بھائی کی تصویر",
+      "editButton": "ترمیم",
+      "deleteButton": "حذف کریں",
+      "deleteConfirmTitle": "بہن بھائی ہٹائیں؟",
+      "deleteConfirmBody": "{name} کو آپ کی فہرست سے ہٹائیں؟",
+      "deleteConfirmYes": "ہٹائیں",
+      "deleteConfirmCancel": "منسوخ",
+      "nameLabel": "نام",
+      "namePlaceholder": "مثلاً علی",
+      "ageLabel": "عمر",
+      "agePlaceholder": "مثلاً ۲۵",
+      "genderLabel": "جنس",
+      "maritalStatusLabel": "ازدواجی حیثیت",
+      "professionLabel": "پیشہ",
+      "professionPlaceholder": "مثلاً انجینئر"
     },
     "placeholder": "ترمیم کا انٹرفیس بعد کی کہانی میں آئے گا",
     "updateError": "کچھ غلط ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔",

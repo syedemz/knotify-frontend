@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-04 (story 17.F7.4 shipped: three mixed-section modals — ParentsEditModal, EducationEditModal, FaithEditModal; LockedRow catalog component; MyProfileScreen stubs replaced; labels EN+UR populated; 59 new tests all pass; tsc zero errors; eslint zero warnings)
+last_updated: 2026-12-04 (story 17.F7.5 shipped: SiblingsEditModal — list editor with inline expand/collapse form, 2-step delete confirm, full-array PATCH via serializeSiblings; MyProfileScreen siblings stub replaced; 18 label keys EN+UR; 27 new tests all pass; tsc zero errors; eslint zero src warnings)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -411,7 +411,7 @@ stories:
   - id: 17.F7.5
     title: Siblings list editor modal (add/edit/remove)
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 190
     depends_on: [17.F7.2, 17.F7.6]
     acceptance_criteria:
