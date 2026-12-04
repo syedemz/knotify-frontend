@@ -1,6 +1,6 @@
 phase: 17
 title: Core feature round-up — notifications, chat pagination, blocking UX, filtering, deck shuffle, profile edit, registration S3 uploads
-last_updated: 2026-12-04 (story 17.F7.3 shipped: six section edit modals — AboutMe, MarriageIntentions, FuturePlans, Personality, ProfessionalCareer, Address; stable-ref mock pattern; MyProfileScreen dispatch map wired; labels EN+UR populated; 45 new modal tests + 46 MyProfileScreen tests all pass; tsc zero errors; eslint zero warnings)
+last_updated: 2026-12-04 (story 17.F7.4 shipped: three mixed-section modals — ParentsEditModal, EducationEditModal, FaithEditModal; LockedRow catalog component; MyProfileScreen stubs replaced; labels EN+UR populated; 59 new tests all pass; tsc zero errors; eslint zero warnings)
 
 context_summary: |
   Phase 17 consolidates seven user-facing feature slices into a single phase per
@@ -395,7 +395,7 @@ stories:
   - id: 17.F7.4
     title: Mixed-section edit modals (Parents, Education, Faith) with locked rows
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 189
     depends_on: [17.F7.2, 17.F7.6]
     acceptance_criteria:

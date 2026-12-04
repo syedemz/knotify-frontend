@@ -175,3 +175,7 @@ export type { UnreadPillProps } from "./catalog/UnreadPill";
 // Catalog — dual-thumb age slider (story 17.F5.4)
 export { DualThumbSlider } from "./catalog/DualThumbSlider";
 export type { DualThumbSliderProps } from "./catalog/DualThumbSlider";
+
+// Catalog — locked row for immutable profile fields (story 17.F7.4)
+export { LockedRow } from "./catalog/LockedRow";
+export type { LockedRowProps } from "./catalog/LockedRow";

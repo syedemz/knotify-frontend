@@ -649,13 +649,36 @@
       "familyAddressPlaceholder": "Street, city, postcode"
     },
     "parents": {
-      "title": "Parents"
+      "title": "Parents",
+      "fathersNameLabel": "Father's name",
+      "mothersNameLabel": "Mother's name",
+      "fathersJobLabel": "Father's occupation",
+      "fathersJobPlaceholder": "e.g. Retired Teacher",
+      "fatherRetiredLabel": "Is father retired?",
+      "mothersJobLabel": "Mother's occupation",
+      "mothersJobPlaceholder": "e.g. Homemaker",
+      "motherRetiredLabel": "Is mother retired?"
     },
     "education": {
-      "title": "Education"
+      "title": "Education",
+      "collegeNameLabel": "College / University",
+      "higherSecondaryLabel": "Higher Secondary (12th)",
+      "highSchoolLabel": "High School (10th)",
+      "educationLevelLabel": "Education level",
+      "educationLevelPlaceholder": "Select level",
+      "highestDegreeLabel": "Highest degree",
+      "highestDegreePlaceholder": "e.g. BSc Computer Science",
+      "graduationYearLabel": "Graduation year",
+      "graduationYearPlaceholder": "e.g. 2019"
     },
     "faith": {
-      "title": "Faith"
+      "title": "Faith",
+      "religionLabel": "Religion",
+      "subsectLabel": "Subsect",
+      "religiousLevelLabel": "My religious level",
+      "religiousLevelPlaceholder": "Select level",
+      "partnersReligiousLevelLabel": "Partner's religious level",
+      "partnersReligiousLevelPlaceholder": "Select level"
     },
     "siblings": {
       "title": "Siblings"

@@ -72,6 +72,9 @@ import { FuturePlansEditModal } from '../../profile-sections/sections/FuturePlan
 import { PersonalityEditModal } from '../../profile-sections/sections/PersonalityEditModal';
 import { ProfessionalCareerEditModal } from '../../profile-sections/sections/ProfessionalCareerEditModal';
 import { AddressEditModal } from '../../profile-sections/sections/AddressEditModal';
+import { ParentsEditModal } from '../../profile-sections/sections/ParentsEditModal';
+import { EducationEditModal } from '../../profile-sections/sections/EducationEditModal';
+import { FaithEditModal } from '../../profile-sections/sections/FaithEditModal';
 
 // ── Navigation ────────────────────────────────────────────────────────────────
 
@@ -282,40 +285,22 @@ export function MyProfileScreen(): React.ReactElement {
       />
     ),
     parents: () => (
-      <EditModal
-        title={t('profileEdit.parents.title')}
+      <ParentsEditModal
         visible={openModal === 'parents'}
-        onSave={handleCloseModal}
-        onCancel={handleCloseModal}
-        saving={false}
-        dirty={false}
-      >
-        <StubModalBody />
-      </EditModal>
+        onClose={handleCloseModal}
+      />
     ),
     education: () => (
-      <EditModal
-        title={t('profileEdit.education.title')}
+      <EducationEditModal
         visible={openModal === 'education'}
-        onSave={handleCloseModal}
-        onCancel={handleCloseModal}
-        saving={false}
-        dirty={false}
-      >
-        <StubModalBody />
-      </EditModal>
+        onClose={handleCloseModal}
+      />
     ),
     faith: () => (
-      <EditModal
-        title={t('profileEdit.faith.title')}
+      <FaithEditModal
         visible={openModal === 'faith'}
-        onSave={handleCloseModal}
-        onCancel={handleCloseModal}
-        saving={false}
-        dirty={false}
-      >
-        <StubModalBody />
-      </EditModal>
+        onClose={handleCloseModal}
+      />
     ),
     siblings: () => (
       <EditModal

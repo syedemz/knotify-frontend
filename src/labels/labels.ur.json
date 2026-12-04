@@ -649,13 +649,36 @@
       "familyAddressPlaceholder": "گلی، شہر، پن کوڈ"
     },
     "parents": {
-      "title": "والدین"
+      "title": "والدین",
+      "fathersNameLabel": "والد کا نام",
+      "mothersNameLabel": "والدہ کا نام",
+      "fathersJobLabel": "والد کا پیشہ",
+      "fathersJobPlaceholder": "مثلاً ریٹائرڈ استاد",
+      "fatherRetiredLabel": "کیا والد ریٹائرڈ ہیں؟",
+      "mothersJobLabel": "والدہ کا پیشہ",
+      "mothersJobPlaceholder": "مثلاً گھریلو خاتون",
+      "motherRetiredLabel": "کیا والدہ ریٹائرڈ ہیں؟"
     },
     "education": {
-      "title": "تعلیم"
+      "title": "تعلیم",
+      "collegeNameLabel": "کالج / یونیورسٹی",
+      "higherSecondaryLabel": "انٹرمیڈیٹ (12ویں)",
+      "highSchoolLabel": "ہائی اسکول (10ویں)",
+      "educationLevelLabel": "تعلیمی سطح",
+      "educationLevelPlaceholder": "سطح منتخب کریں",
+      "highestDegreeLabel": "اعلیٰ ترین ڈگری",
+      "highestDegreePlaceholder": "مثلاً بی ایس سی کمپیوٹر سائنس",
+      "graduationYearLabel": "فراغت کا سال",
+      "graduationYearPlaceholder": "مثلاً 2019"
     },
     "faith": {
-      "title": "عقیدہ"
+      "title": "عقیدہ",
+      "religionLabel": "مذہب",
+      "subsectLabel": "فرقہ",
+      "religiousLevelLabel": "میری مذہبی سطح",
+      "religiousLevelPlaceholder": "سطح منتخب کریں",
+      "partnersReligiousLevelLabel": "شریک حیات کی مذہبی سطح",
+      "partnersReligiousLevelPlaceholder": "سطح منتخب کریں"
     },
     "siblings": {
       "title": "بہن بھائی"
