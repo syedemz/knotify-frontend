@@ -776,7 +776,17 @@ export function ChatRoomScreen(): React.ReactElement {
                   testID="chat-room-conversation-start"
                   style={styles.conversationStartLabel}
                 >
-                  <Text variant="body.sm" align="center">
+                  {/*
+                    The chatroom background is a fixed dark pattern regardless
+                    of the active theme, so this label must be pinned to a
+                    light colour explicitly — otherwise the body.sm variant's
+                    theme-tied text colour renders dark-on-dark in light theme.
+                  */}
+                  <Text
+                    variant="body.sm"
+                    align="center"
+                    style={styles.conversationStartText}
+                  >
                     {t('chatRoom.conversationStart')}
                   </Text>
                 </View>
@@ -935,9 +945,13 @@ function createStyles(theme: Theme) {
     // reads as a system note, not a message bubble.
     conversationStartLabel: {
       textAlign: 'center',
-      color: CHAT_PLACEHOLDER,
       paddingVertical: theme.spacing.md,
       paddingHorizontal: theme.spacing.lg,
+    },
+    conversationStartText: {
+      // Pinned white — see JSX comment above. Must NOT follow the theme's
+      // text palette or it reads dark-on-dark in light theme.
+      color: '#FFFFFF',
     },
     // ── Composer ─────────────────────────────────────────────────────────────
     composer: {

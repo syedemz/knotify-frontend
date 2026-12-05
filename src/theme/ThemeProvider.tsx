@@ -16,7 +16,12 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme();
-  const [override, setOverride] = useState<ThemeMode>("system");
+  // Default to explicit "light" (not "system"): the dark theme currently has
+  // several unresolved contrast issues on secondary screens, so we pin new
+  // launches to the light palette. The user can still switch via `setMode`
+  // / `toggleTheme` (used by AppearanceSection). Flip back to "system" once
+  // the dark theme is polished.
+  const [override, setOverride] = useState<ThemeMode>("light");
   const resolvedScheme = override === "system" ? (systemScheme ?? "light") : override;
   const theme = resolvedScheme === "dark" ? darkTheme : lightTheme;
 
