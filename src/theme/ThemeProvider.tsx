@@ -14,9 +14,31 @@ type ThemeContextValue = {
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
+/**
+ * Props for the `ThemeProvider` component.
+ */
+export interface ThemeProviderProps {
+  children: React.ReactNode;
+  /**
+   * Initial theme-mode selection used before the user has flipped the switch.
+   *
+   * Defaults to `"system"` so the component behaves like plain-vanilla RN
+   * (follow the OS colour scheme). The real app in `App.tsx` passes `"light"`
+   * explicitly because the dark palette currently has several unresolved
+   * contrast issues on secondary screens — flip that back to `"system"` once
+   * the dark theme is polished. Keeping `"system"` as the component default
+   * preserves the behaviour that existing component tests rely on (they mock
+   * `useColorScheme` and expect the provider to pick it up).
+   */
+  initialMode?: ThemeMode;
+}
+
+export function ThemeProvider({
+  children,
+  initialMode = "system",
+}: ThemeProviderProps) {
   const systemScheme = useColorScheme();
-  const [override, setOverride] = useState<ThemeMode>("system");
+  const [override, setOverride] = useState<ThemeMode>(initialMode);
   const resolvedScheme = override === "system" ? (systemScheme ?? "light") : override;
   const theme = resolvedScheme === "dark" ? darkTheme : lightTheme;
 

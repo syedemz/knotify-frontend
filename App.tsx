@@ -143,7 +143,13 @@ export default function App() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
-        <ThemeProvider>
+        {/*
+          Pinned to "light" until the dark palette's contrast issues on
+          secondary screens are resolved. Users can still switch via
+          AppearanceSection (setMode / toggleTheme). Flip back to omitting
+          initialMode (default "system") once the dark theme is polished.
+        */}
+        <ThemeProvider initialMode="light">
           <LanguageProvider>
             <QueryProvider>
               <AuthProvider>

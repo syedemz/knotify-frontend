@@ -41,6 +41,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
+  Text as RNText,
   TextInput as RNTextInput,
   View,
 } from 'react-native';
@@ -52,7 +53,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, MoreVertical, Mic, Send } from 'lucide-react-native';
 
-import { EmptyState, ErrorState, LoadingState, Heading, Text, TouchableArea } from '@/components';
+import { EmptyState, ErrorState, LoadingState, Heading, TouchableArea } from '@/components';
 import { t } from '@/labels';
 import {
   messagesQueryKey,
@@ -776,9 +777,17 @@ export function ChatRoomScreen(): React.ReactElement {
                   testID="chat-room-conversation-start"
                   style={styles.conversationStartLabel}
                 >
-                  <Text variant="body.sm" align="center">
+                  {/*
+                    The chatroom background is a fixed dark pattern regardless
+                    of the active theme, so this label must be pinned to a
+                    light colour explicitly. The custom <Text> component only
+                    exposes theme-token colours (inverse flips with the theme,
+                    so it would render black-on-dark in dark mode), so we drop
+                    to RN's native Text here for a true theme-independent white.
+                  */}
+                  <RNText style={styles.conversationStartText}>
                     {t('chatRoom.conversationStart')}
-                  </Text>
+                  </RNText>
                 </View>
               )
               : null
@@ -889,7 +898,6 @@ export function ChatRoomScreen(): React.ReactElement {
 const CHAT_BG_DARK = '#0B141A';       // Base dark — blends with the pattern.
 const CHAT_PILL_BG = '#1F2C33';       // Pill fill — subtly lighter than base.
 const CHAT_TEXT_PRIMARY = '#E9EDEF';  // Input text on pill.
-const CHAT_PLACEHOLDER = '#8696A0';   // Placeholder colour.
 
 function createStyles(theme: Theme) {
   return StyleSheet.create({
@@ -935,9 +943,17 @@ function createStyles(theme: Theme) {
     // reads as a system note, not a message bubble.
     conversationStartLabel: {
       textAlign: 'center',
-      color: CHAT_PLACEHOLDER,
       paddingVertical: theme.spacing.md,
       paddingHorizontal: theme.spacing.lg,
+    },
+    conversationStartText: {
+      // Pinned white — see JSX comment above. Must NOT follow the theme's
+      // text palette or it reads dark-on-dark in light theme.
+      // Font size / lineHeight mirror the previous `Text variant="body.sm"`.
+      color: '#FFFFFF',
+      fontSize: 13,
+      lineHeight: 20,
+      textAlign: 'center',
     },
     // ── Composer ─────────────────────────────────────────────────────────────
     composer: {

@@ -41,3 +41,10 @@ muzzscreenshots/*
 
 # EAS Build APK downloads
 builds/
+
+# FCM credentials — fetched via EAS, never committed. The `android/` ignore
+# above already covers android/app/google-services.json, but listing it
+# explicitly documents intent. The firebase-adminsdk pattern catches any
+# Firebase Service Account private key downloaded locally during setup.
+android/app/google-services.json
+*firebase-adminsdk*.json

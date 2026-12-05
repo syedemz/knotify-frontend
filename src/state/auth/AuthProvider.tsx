@@ -222,9 +222,13 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
 
     pushRegisteredRef.current = true;
 
-    // Fire-and-forget: errors are non-fatal (push is a best-effort feature).
-    registerForPushNotifications().catch(() => {
-      // Registration failed — reset sentinel so the next remount retries once.
+    // Fire-and-forget: errors are non-fatal (push is a best-effort feature),
+    // but we DO want them visible in Metro — a silent catch hid an FCM
+    // misconfiguration (no google-services.json → getExpoPushTokenAsync throws)
+    // for an entire test cycle. Logging surfaces future failures immediately.
+    registerForPushNotifications().catch((err) => {
+      // eslint-disable-next-line no-console
+      console.warn('[push] registration failed:', err);
       pushRegisteredRef.current = false;
     });
   }, [status]);
