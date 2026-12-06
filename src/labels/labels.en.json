@@ -910,7 +910,9 @@
     "alreadyFriendsTitle": "You're already connected",
     "alreadyFriendsBody": "You and this person are already friends.",
     "requestPendingTitle": "Request already pending",
-    "requestPendingBody": "There is already a pending connection request between you and this person."
+    "requestPendingBody": "There is already a pending connection request between you and this person.",
+    "errorTitle": "Something went wrong",
+    "errorBody": "We couldn't check whether you can send this request. Please try again in a moment."
   },
   "filter": {
     "title": "Filters",
