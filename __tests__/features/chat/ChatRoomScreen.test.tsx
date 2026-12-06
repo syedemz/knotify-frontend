@@ -103,6 +103,11 @@ jest.mock('@react-navigation/native', () => ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
   },
+  // useIsFocused: the real hook relies on NavigationContainer context. In
+  // isolated unit tests the screen renders without a real navigator, so we
+  // stub it as always-focused — which matches the test's intent (the
+  // component IS the thing under test and IS on screen).
+  useIsFocused: () => true,
 }));
 
 // suppress unused variable warning on the hoisted require

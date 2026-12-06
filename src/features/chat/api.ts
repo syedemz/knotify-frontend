@@ -1039,6 +1039,17 @@ export function useMarkReadMutation() {
         readReceiptsQueryKey(roomId),
         entry,
       );
+
+      // Invalidate the rooms list so the chat-tab badge + chat-list row
+      // unread counter reflect the new read cursor immediately. Without
+      // this, the per-room `unreadCount` on listMyRooms (computed by the
+      // backend from `ChatRoomMembership.last_read_message_id` — which
+      // markAsRead just advanced) stays stale until some other code path
+      // invalidates `['rooms']` (chat-list useFocusEffect on return
+      // navigation). The user-visible symptom was the badge persisting
+      // through the first-entry/leave cycle and only clearing on the
+      // second visit.
+      void queryClient.invalidateQueries({ queryKey: ROOMS_QUERY_KEY });
     },
   });
 }
