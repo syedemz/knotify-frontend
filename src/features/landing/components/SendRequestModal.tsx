@@ -76,6 +76,7 @@ type ModalStep =
   | 'cannot_send'
   | 'already_friends'
   | 'request_pending'
+  | 'error'
   | 'ask'
   | 'confirm'
   | 'sending';
@@ -126,11 +127,21 @@ export function SendRequestModal({
   const {
     data: canRequestData,
     isLoading: isPreflightLoading,
+    isError: isPreflightError,
   } = useCanRequestQuery(visible ? userId : '');
 
   // ── Drive the step from preflight query state ──────────────────────────────
   useEffect(() => {
     if (!visible) return;
+
+    // Any query failure (network / 401 after refresh / 403 Lambda-level denial /
+    // 5xx) → render a dismiss-only error card so the user is never trapped
+    // behind the loading spinner. Without this, isPreflightLoading would be
+    // false but canRequestData undefined and the modal would stay stuck.
+    if (isPreflightError) {
+      setStep('error');
+      return;
+    }
 
     if (isPreflightLoading || canRequestData === undefined) {
       setStep('preflight_loading');
@@ -163,7 +174,7 @@ export function SendRequestModal({
       // 'request_pending'
       setStep('request_pending');
     }
-  }, [visible, isPreflightLoading, canRequestData, queryClient]);
+  }, [visible, isPreflightLoading, isPreflightError, canRequestData, queryClient]);
 
   // Reset to loading state whenever visible flips so a re-open starts fresh
   // (the preflight query will re-evaluate from its cache / network).
@@ -264,10 +275,11 @@ export function SendRequestModal({
             </View>
           )}
 
-          {/* ── Dismiss-only variants (can_request: false) ────────────────── */}
+          {/* ── Dismiss-only variants (can_request: false OR preflight error) ── */}
           {(step === 'cannot_send' ||
             step === 'already_friends' ||
-            step === 'request_pending') && (
+            step === 'request_pending' ||
+            step === 'error') && (
             <View style={styles.dismissBlock} testID={`send-request-blocked-${step}`}>
               <View style={styles.textBlock}>
                 <Heading variant="heading.md" color="primary" align="center">
@@ -275,7 +287,9 @@ export function SendRequestModal({
                     ? t('sendRequest.cannotSendTitle')
                     : step === 'already_friends'
                     ? t('sendRequest.alreadyFriendsTitle')
-                    : t('sendRequest.requestPendingTitle')}
+                    : step === 'request_pending'
+                    ? t('sendRequest.requestPendingTitle')
+                    : t('sendRequest.errorTitle')}
                 </Heading>
               </View>
               <View style={styles.textBlock}>
@@ -284,7 +298,9 @@ export function SendRequestModal({
                     ? t('sendRequest.cannotSendBody')
                     : step === 'already_friends'
                     ? t('sendRequest.alreadyFriendsBody')
-                    : t('sendRequest.requestPendingBody')}
+                    : step === 'request_pending'
+                    ? t('sendRequest.requestPendingBody')
+                    : t('sendRequest.errorBody')}
                 </Text>
               </View>
               <View style={styles.buttonRow}>

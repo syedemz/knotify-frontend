@@ -32,12 +32,14 @@
 // Control the preflight query result per test.
 let mockCanRequestData: { can_request: boolean; reason?: string } | undefined;
 let mockCanRequestIsLoading = false;
+let mockCanRequestIsError = false;
 
 jest.mock('@/features/friendRequests/api', () => ({
   ...jest.requireActual('@/features/friendRequests/api'),
   useCanRequestQuery: () => ({
     data: mockCanRequestData,
     isLoading: mockCanRequestIsLoading,
+    isError: mockCanRequestIsError,
   }),
 }));
 
@@ -104,18 +106,33 @@ function renderModal(overrides: Partial<React.ComponentProps<typeof SendRequestM
 /** Set up the mock to return `can_request: true` (normal flow). */
 function mockCanRequest() {
   mockCanRequestIsLoading = false;
+  mockCanRequestIsError = false;
   mockCanRequestData = { can_request: true };
 }
 
 /** Set up the mock to return a denied response with the given reason. */
 function mockCannotRequest(reason: string) {
   mockCanRequestIsLoading = false;
+  mockCanRequestIsError = false;
   mockCanRequestData = { can_request: false, reason };
 }
 
 /** Set up the mock to simulate a loading in-flight preflight. */
 function mockPreflightLoading() {
   mockCanRequestIsLoading = true;
+  mockCanRequestIsError = false;
+  mockCanRequestData = undefined;
+}
+
+/**
+ * Set up the mock to simulate a failed preflight query (e.g. 403 from the
+ * backend, 5xx, network failure, or a 401 that couldn't be recovered via
+ * silent refresh). Modal must not get stuck on the loading spinner —
+ * covered by the "SendRequestModal — preflight error" describe block below.
+ */
+function mockPreflightError() {
+  mockCanRequestIsLoading = false;
+  mockCanRequestIsError = true;
   mockCanRequestData = undefined;
 }
 
@@ -130,6 +147,7 @@ beforeEach(() => {
 afterEach(() => {
   mockCanRequestData = undefined;
   mockCanRequestIsLoading = false;
+  mockCanRequestIsError = false;
 });
 
 // ── Preflight: loading state ──────────────────────────────────────────────────
@@ -260,6 +278,39 @@ describe('SendRequestModal — already_friends', () => {
     expect(mockInvalidateQueries).toHaveBeenCalledWith(
       expect.objectContaining({ predicate: expect.any(Function) }),
     );
+  });
+});
+
+describe('SendRequestModal — preflight error (query failed)', () => {
+  beforeEach(() => mockPreflightError());
+
+  it('renders error title (modal is NOT stuck on the spinner)', () => {
+    renderModal();
+    expect(screen.getByText(t('sendRequest.errorTitle'))).toBeTruthy();
+    expect(screen.queryByTestId('send-request-preflight-spinner')).toBeNull();
+  });
+
+  it('renders error body', () => {
+    renderModal();
+    expect(screen.getByText(t('sendRequest.errorBody'))).toBeTruthy();
+  });
+
+  it('shows a Dismiss button, NOT Yes / No', () => {
+    renderModal();
+    expect(screen.getByTestId('send-request-dismiss')).toBeTruthy();
+    expect(screen.queryByTestId('send-request-yes-ask')).toBeNull();
+  });
+
+  it('Dismiss fires onCancel', () => {
+    const { props } = renderModal();
+    fireEvent.press(screen.getByTestId('send-request-dismiss'));
+    expect(props.onCancel).toHaveBeenCalledTimes(1);
+    expect(props.onConfirmed).not.toHaveBeenCalled();
+  });
+
+  it('does NOT invalidate the deck cache on a transient error', () => {
+    renderModal();
+    expect(mockInvalidateQueries).not.toHaveBeenCalled();
   });
 });
 
