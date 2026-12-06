@@ -42,9 +42,13 @@ muzzscreenshots/*
 # EAS Build APK downloads
 builds/
 
-# FCM credentials — fetched via EAS, never committed. The `android/` ignore
-# above already covers android/app/google-services.json, but listing it
-# explicitly documents intent. The firebase-adminsdk pattern catches any
+# FCM credentials — fetched via EAS, never committed. The source-of-truth
+# location is the repo root (./google-services.json); expo's config-plugin
+# COPIES it into android/app/ at prebuild time. Keeping it at the root
+# means it survives `expo prebuild --clean` (which wipes android/ entirely).
+# The bare `google-services.json` pattern matches anywhere so a stray copy
+# in any subdir is also ignored. The firebase-adminsdk pattern catches any
 # Firebase Service Account private key downloaded locally during setup.
+google-services.json
 android/app/google-services.json
 *firebase-adminsdk*.json

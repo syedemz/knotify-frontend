@@ -37,6 +37,21 @@ jest.mock('expo-device', () => ({
   },
 }));
 
+// SecureStore is used to persist the device_id across launches.
+// Jest hoists `jest.mock()` factory calls above the module's top-level
+// statements, so the factory can only reference identifiers whose names
+// start with `mock` (Jest's own escape hatch for this hoisting rule).
+const mockSecureStoreMap = new Map<string, string>();
+function resetSecureStore(): void {
+  mockSecureStoreMap.clear();
+}
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: jest.fn(async (key: string) => mockSecureStoreMap.get(key) ?? null),
+  setItemAsync: jest.fn(async (key: string, value: string) => {
+    mockSecureStoreMap.set(key, value);
+  }),
+}));
+
 let mockIsMockAuth = false;
 jest.mock('@/config/env', () => ({
   env: {
@@ -76,6 +91,7 @@ const originalPlatformOS = Platform.OS;
 
 beforeEach(() => {
   jest.clearAllMocks();
+  resetSecureStore();
   mockIsDevice = true;
   mockIsMockAuth = false;
   setPlatformOS('ios');
@@ -103,7 +119,7 @@ describe('registerForPushNotifications — platform field', () => {
     expect(mockRequest).toHaveBeenCalledWith(
       expect.objectContaining({
         method: 'POST',
-        path: '/v1/push-tokens',
+        path: '/push-tokens',
         body: expect.objectContaining({ platform: 'ios' }),
       }),
     );
@@ -117,13 +133,13 @@ describe('registerForPushNotifications — platform field', () => {
     expect(mockRequest).toHaveBeenCalledWith(
       expect.objectContaining({
         method: 'POST',
-        path: '/v1/push-tokens',
+        path: '/push-tokens',
         body: expect.objectContaining({ platform: 'android' }),
       }),
     );
   });
 
-  it('given registration succeeds, then POST body includes both token and platform', async () => {
+  it('given registration succeeds, then POST body includes push_token, platform, and a device_id UUID', async () => {
     setPlatformOS('ios');
     const expectedToken = 'ExponentPushToken[test123]';
     mockGetExpoPushTokenAsync.mockResolvedValue({ data: expectedToken });
@@ -132,7 +148,13 @@ describe('registerForPushNotifications — platform field', () => {
 
     expect(mockRequest).toHaveBeenCalledWith(
       expect.objectContaining({
-        body: { token: expectedToken, platform: 'ios' },
+        body: expect.objectContaining({
+          push_token: expectedToken,
+          platform: 'ios',
+          device_id: expect.stringMatching(
+            /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+          ),
+        }),
       }),
     );
   });

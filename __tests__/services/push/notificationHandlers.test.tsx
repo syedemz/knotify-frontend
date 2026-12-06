@@ -217,17 +217,17 @@ describe('useNotificationTapListener — chat_message (tap)', () => {
 // ── chat_message foreground ───────────────────────────────────────────────────
 
 describe('useNotificationTapListener — chat_message (foreground)', () => {
-  it('given chat_message foreground notification, then navigates to ChatRoomScreen', async () => {
+  it('given chat_message foreground notification, then DOES NOT navigate (user is already using the app)', async () => {
     renderHook(() => useNotificationTapListener(), { wrapper: makeWrapper() });
 
     await act(async () => {
       capturedFgListener!(makeFgEvent({ type: 'chat_message', room_id: 'room-fg' }));
     });
 
-    expect(mockNavigate).toHaveBeenCalledWith(
-      'Chat',
-      expect.objectContaining({ screen: 'ChatRoomScreen', params: { roomId: 'room-fg' } }),
-    );
+    // The foreground path invalidates caches but must not force-navigate
+    // away from whatever screen the user is currently on. Previous behaviour
+    // yanked the user into the chat room on every incoming message.
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('given chat_message foreground notification, then invalidates both caches', async () => {

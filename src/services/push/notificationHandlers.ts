@@ -162,9 +162,16 @@ function navigateToOtherProfile(ref: AppNavigationRef, userId: string): void {
 export async function dispatchNotification(
   data: NotificationData,
   deps: DispatchDependencies,
+  options: { navigate?: boolean } = {},
 ): Promise<void> {
   const { navigation, queryClient, createRoom } = deps;
   const { type } = data;
+  // Default true so existing callsites (tap-handler, in-app dropdown item
+  // tap) keep their navigation behaviour. The foreground-arrival listener
+  // passes { navigate: false } so an incoming push does NOT yank the user
+  // out of whatever screen they are currently on — it just refreshes the
+  // relevant caches (chat-tab badge etc.) in the background.
+  const navigate = options.navigate ?? true;
 
   if (type === 'chat_message') {
     const roomId = data.room_id;
@@ -177,7 +184,9 @@ export async function dispatchNotification(
     }
     void queryClient.invalidateQueries({ queryKey: messagesQueryKey(roomId) });
     void queryClient.invalidateQueries({ queryKey: ROOMS_QUERY_KEY });
-    navigateToChatRoom(navigation, roomId);
+    if (navigate) {
+      navigateToChatRoom(navigation, roomId);
+    }
     return;
   }
 
@@ -191,14 +200,18 @@ export async function dispatchNotification(
       return;
     }
     void queryClient.invalidateQueries({ queryKey: INCOMING_REQUESTS_QUERY_KEY });
-    navigateToOtherProfile(navigation, userId);
+    if (navigate) {
+      navigateToOtherProfile(navigation, userId);
+    }
     return;
   }
 
   if (type === 'friend_request_accepted') {
     const payloadRoomId = data.room_id;
     if (typeof payloadRoomId === 'string' && payloadRoomId !== '') {
-      navigateToChatRoom(navigation, payloadRoomId);
+      if (navigate) {
+        navigateToChatRoom(navigation, payloadRoomId);
+      }
       return;
     }
 
@@ -208,6 +221,14 @@ export async function dispatchNotification(
         '[dispatchNotification] friend_request_accepted notification missing both room_id and user_id',
         data,
       );
+      return;
+    }
+
+    if (!navigate) {
+      // Foreground arrival with no pre-resolved room — nothing to invalidate
+      // without first creating the room, and we don't want to trigger a
+      // side-effecting createRoom call just from receiving a push. Caller
+      // (tap handler) will do that path when the user actually taps.
       return;
     }
 
@@ -282,7 +303,10 @@ export function useNotificationTapListener(): void {
    * @param data - The `notification.request.content.data` field.
    */
   const handleNotificationData = useCallback(
-    async (data: NotificationData): Promise<void> => {
+    async (
+      data: NotificationData,
+      options: { navigate?: boolean } = {},
+    ): Promise<void> => {
       if (statusRef.current !== 'authenticated') return;
 
       // For `friend_request_accepted` without `room_id` we guard against
@@ -295,22 +319,30 @@ export function useNotificationTapListener(): void {
         if (isResolvingRoomRef.current) return;
         isResolvingRoomRef.current = true;
         try {
-          await dispatchNotification(data, {
-            navigation: navigationRef,
-            queryClient,
-            createRoom: mutateAsyncRef.current,
-          });
+          await dispatchNotification(
+            data,
+            {
+              navigation: navigationRef,
+              queryClient,
+              createRoom: mutateAsyncRef.current,
+            },
+            options,
+          );
         } finally {
           isResolvingRoomRef.current = false;
         }
         return;
       }
 
-      await dispatchNotification(data, {
-        navigation: navigationRef,
-        queryClient,
-        createRoom: mutateAsyncRef.current,
-      });
+      await dispatchNotification(
+        data,
+        {
+          navigation: navigationRef,
+          queryClient,
+          createRoom: mutateAsyncRef.current,
+        },
+        options,
+      );
     },
     [queryClient],
   );
@@ -318,26 +350,32 @@ export function useNotificationTapListener(): void {
   // ── Listener registration ─────────────────────────────────────────────────
 
   useEffect(() => {
-    // Tap listener: fires when the user taps a notification while the app is
-    // backgrounded or killed.
+    // Tap listener: fires when the user explicitly taps the notification
+    // (from the lock screen, notification shade, or in-app banner). The
+    // user's intent is clear — navigate to the target screen, so pass the
+    // default `navigate: true`.
     const tapSub = Notifications.addNotificationResponseReceivedListener(
       (response) => {
         // Cast via `unknown` first because `content.data` is typed as
         // `Record<string, unknown>` by expo-notifications, which does not
         // structurally overlap with `NotificationData` (required `type` field).
         const data = response.notification.request.content.data as unknown as NotificationData;
-        void handleNotificationData(data);
+        void handleNotificationData(data, { navigate: true });
       },
     );
 
-    // Foreground listener: fires when a push arrives while the app is in the
-    // foreground. Same dispatch logic — the system banner was already shown by
-    // the `setNotificationHandler` in App.tsx; this handler updates app state.
+    // Foreground listener: fires silently when a push arrives while the app
+    // is in the foreground. The user has NOT tapped anything — they are
+    // doing something else in the app — so we must NOT force-navigate them
+    // out of their current screen. Pass `navigate: false` so we only
+    // refresh caches (chat-tab badge, messages pages, etc.). The system
+    // banner (shown by `setNotificationHandler` in App.tsx) stays visible,
+    // and tapping that banner reaches the tap listener above which DOES
+    // navigate.
     const fgSub = Notifications.addNotificationReceivedListener(
       (notification) => {
-        // Cast via `unknown` for the same reason as the tap listener above.
         const data = notification.request.content.data as unknown as NotificationData;
-        void handleNotificationData(data);
+        void handleNotificationData(data, { navigate: false });
       },
     );
 
