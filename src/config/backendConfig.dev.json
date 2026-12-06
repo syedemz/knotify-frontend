@@ -23,7 +23,7 @@
     }
   },
   "pushNotifications": {
-    "registerEndpoint": "/v1/push-tokens"
+    "registerEndpoint": "/push-tokens"
   },
   "media": {
     "readPhotoCloudFrontDomain": "<FILL_PHOTO_CLOUDFRONT_DOMAIN>"

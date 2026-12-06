@@ -47,7 +47,7 @@ import {
 } from 'react-native';
 import type { AppStateStatus } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRoute, useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useRoute, useNavigation, useFocusEffect, useIsFocused } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
@@ -280,9 +280,29 @@ export function ChatRoomScreen(): React.ReactElement {
   // has fully resolved (the ref is updated separately after messages load).
   const markReadMutation = useMarkReadMutation();
 
-  // A ref that tracks the latest *received* (from friend) message id visible
-  // in the current page window. Updated after messages resolve (see useMemo).
-  const latestReceivedMessageIdRef = useRef<string | null>(null);
+  // Tracks the latest *received* (from friend) message id visible in the
+  // current page window. Holds the id as STATE (not just a ref) so a React
+  // re-render fires when it changes — that way the mark-as-read effect
+  // (below) runs both on first page resolution AND when a new inbound
+  // message arrives via the subscription while the user is already in
+  // the room. A pre-2026-12-06 version stored this only as a ref and ran
+  // markAsRead inside `useFocusEffect`, which read the ref at focus time —
+  // on first entry the ref was still null (messages hadn't resolved yet),
+  // so markAsRead never fired; on second entry the ref retained the prior
+  // session's id, so it finally fired. Bugs 1 & 2 from 2026-12-06 testing.
+  const [latestReceivedMessageId, setLatestReceivedMessageId] = useState<string | null>(null);
+
+  // Dedupes markAsRead calls: we only fire when the id actually advances
+  // past what we've previously sent to the backend. Not using TanStack's
+  // built-in mutation key because we DO want fresh fires across roomId
+  // changes within the same screen instance (handled via the deps array).
+  const lastMarkedMessageIdRef = useRef<string | null>(null);
+
+  // Whether the screen is currently focused — drives the effect below so we
+  // skip spurious fires when the screen is mounted-but-off-tree (navigation
+  // can keep inactive stacks mounted) and to avoid double-firing on pure
+  // render churn.
+  const isFocused = useIsFocused();
 
   // ── Typing indicator — inbound (16.CH2) ──────────────────────────────────
   //
@@ -393,18 +413,38 @@ export function ChatRoomScreen(): React.ReactElement {
     // roomId is a route param — stable for the lifetime of this screen mount.
   }, [roomId]);
 
-  // Debounced mark-as-read: fires at most once per focus event.
-  useFocusEffect(
-    useCallback(() => {
-      const latestId = latestReceivedMessageIdRef.current;
-      if (latestId !== null) {
-        markReadMutation.mutate({ roomId, lastMessageId: latestId });
-      }
-      // `markReadMutation.mutate` is stable across renders (TanStack mutation
-      // object identity is stable); `roomId` is a route param — no extra deps.
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [roomId]),
-  );
+  // Mark-as-read on inbound-message changes while focused.
+  //
+  // Fires when BOTH:
+  //   - the screen is currently focused (user is actually viewing this room), AND
+  //   - a new latestReceivedMessageId resolves past the last id we've marked
+  //
+  // This covers three scenarios that the old `useFocusEffect`-driven version
+  // missed or mis-ordered:
+  //
+  //   1. First entry into the room: focus fires before messages resolve, so
+  //      `latestReceivedMessageId` starts as `null` and the effect no-ops.
+  //      When the query resolves, state updates, the effect re-runs with
+  //      a real id, and markAsRead fires.
+  //
+  //   2. New message arrives mid-session: the onMessagePostedInRoom
+  //      subscription updates the messages cache; the useMemo below picks
+  //      up the new id via `setLatestReceivedMessageId`; this effect re-runs;
+  //      markAsRead fires immediately — no need to exit-and-return.
+  //
+  //   3. Re-entering the room: on remount the effect runs with the current
+  //      latest id and fires once; the dedupe ref prevents a second fire
+  //      for the same id within the same session.
+  useEffect(() => {
+    if (!isFocused) return;
+    if (latestReceivedMessageId === null) return;
+    if (lastMarkedMessageIdRef.current === latestReceivedMessageId) return;
+    lastMarkedMessageIdRef.current = latestReceivedMessageId;
+    markReadMutation.mutate({ roomId, lastMessageId: latestReceivedMessageId });
+    // markReadMutation.mutate is a stable reference (TanStack guarantees
+    // mutation object identity across renders).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFocused, latestReceivedMessageId, roomId]);
 
   // Refresh the messages cache on focus so any messages that arrived while
   // this screen was unmounted (or while the user was on another tab) are
@@ -440,10 +480,15 @@ export function ChatRoomScreen(): React.ReactElement {
   // of the screen and oldest at the bottom. See
   // useSendMessageMutation.onMutate for the matching prepend-to-first-page
   // contract that keeps new sends at the correct end.
-  const messages: readonly ChatMessage[] = useMemo(() => {
-    if (messagesQuery.data === undefined) return [];
+  const messages: {
+    adapted: readonly ChatMessage[];
+    latestReceivedId: string | null;
+  } = useMemo(() => {
+    if (messagesQuery.data === undefined) {
+      return { adapted: [], latestReceivedId: null };
+    }
 
-    // Track the latest received-message id for the mark-read focus handler.
+    // Track the latest received-message id for the mark-read effect.
     // ISO-8601 string comparison is lexicographically equivalent to chronological
     // order (the server uses UTC ISO strings), so we find the max by createdAt.
     let latestReceivedId: string | null = null;
@@ -466,15 +511,19 @@ export function ChatRoomScreen(): React.ReactElement {
       }),
     );
 
-    // Update the ref so the focus handler always has the latest id.
-    latestReceivedMessageIdRef.current = latestReceivedId;
-
-    return adapted;
+    return { adapted, latestReceivedId };
   }, [messagesQuery.data, currentUserId, lastReadMessageCreatedAt]);
+
+  // Propagate the latest-received id into React state. Running this in a
+  // dedicated effect (rather than a side-effect inside useMemo) avoids the
+  // React warning about setState-during-render AND keeps the memo pure.
+  useEffect(() => {
+    setLatestReceivedMessageId(messages.latestReceivedId);
+  }, [messages.latestReceivedId]);
 
   // messages is already in the order FlatList inverted wants (newest at index 0).
   // Kept as a separate name so the `data=` prop below reads clearly.
-  const messagesDescending = messages;
+  const messagesDescending = messages.adapted;
 
   const handleBack = useCallback(() => {
     navigation.goBack();

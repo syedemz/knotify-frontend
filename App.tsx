@@ -31,16 +31,53 @@ SplashScreen.preventAutoHideAsync();
 // Without this handler, all foreground pushes are silenced by default on both
 // iOS and Android. Set at module scope so it is registered before any
 // component mounts and before the first push can arrive.
+//
+// Chat-message pushes are suppressed when the user is ALREADY viewing the
+// chat list OR already in the matching chat room — showing a banner on top
+// of those screens is pure noise. The cache invalidation in
+// `notificationHandlers.ts` still fires regardless (that path runs on push
+// arrival independent of the banner-visibility decision), so unread counts
+// and message lists refresh in the background either way.
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    // shouldShowAlert is deprecated in SDK 53+ — use shouldShowBanner + shouldShowList.
-    // Both are set to true so foreground pushes display a banner and appear in
-    // the notification list (Notification Center on iOS, shade on Android).
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
+  handleNotification: async (notification) => {
+    const data = notification.request.content.data as
+      | { type?: string; room_id?: string }
+      | undefined;
+
+    if (data?.type === 'chat_message' && navigationRef.isReady()) {
+      const current = navigationRef.getCurrentRoute();
+      // navigationRef.getCurrentRoute() returns the DEEPEST focused route at
+      // runtime (nested stack / tab leaves), but its TypeScript return type
+      // is narrowed to the ROOT param list only. Cast to `string` so we can
+      // compare against nested route names like `ChatListScreen` /
+      // `ChatRoomScreen` without the (incorrect) narrow-type error.
+      const currentName = current?.name as string | undefined;
+      const currentParams = current?.params as { roomId?: string } | undefined;
+
+      const onChatList = currentName === 'ChatListScreen' || currentName === 'Chat';
+      const onThisRoom =
+        currentName === 'ChatRoomScreen' &&
+        typeof data.room_id === 'string' &&
+        currentParams?.roomId === data.room_id;
+
+      if (onChatList || onThisRoom) {
+        return {
+          shouldShowBanner: false,
+          shouldShowList: false,
+          shouldPlaySound: false,
+          shouldSetBadge: false,
+        };
+      }
+    }
+
+    return {
+      // shouldShowAlert is deprecated in SDK 53+ — use shouldShowBanner + shouldShowList.
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    };
+  },
 });
 
 // ── Android notification channel ──────────────────────────────────────────
