@@ -333,7 +333,7 @@ export const blocksApi = {
     request<BlockedUser>({
       method: 'POST',
       path: '/blocks',
-      body: { user_id: userId },
+      body: { userId },
     }),
 
   /**
@@ -367,7 +367,7 @@ export const notificationsApi = {
   list: async (limit: number): Promise<readonly AppNotification[]> => {
     const resp = await request<NotificationsResponse | readonly AppNotification[]>({
       method: 'GET',
-      path: '/v1/notifications',
+      path: '/notifications',
       query: { limit },
     });
     if (Array.isArray(resp)) return resp;
@@ -386,7 +386,7 @@ export const notificationsApi = {
   markAllRead: (): Promise<void> =>
     request<void>({
       method: 'POST',
-      path: '/v1/notifications/mark-all-read',
+      path: '/notifications/mark-all-read',
     }),
 } as const;
 
@@ -414,7 +414,7 @@ export const filtersApi = {
    * @returns The caller's current {@link FiltersPayload}.
    */
   get: (): Promise<FiltersPayload> =>
-    request<FiltersPayload>({ method: 'GET', path: '/v1/profile/filters' }),
+    request<FiltersPayload>({ method: 'GET', path: '/profile/filters' }),
 
   /**
    * `PATCH /v1/profile/filters` — replace the signed-in user's saved
@@ -431,7 +431,7 @@ export const filtersApi = {
   update: (payload: FiltersPayload): Promise<FiltersPayload> =>
     request<FiltersPayload>({
       method: 'PATCH',
-      path: '/v1/profile/filters',
+      path: '/profile/filters',
       body: payload,
     }),
 } as const;
@@ -490,7 +490,7 @@ export const photoPresignApi = {
   presignSelfie: (body: PresignRequestBody): Promise<PresignResponse> =>
     request<PresignResponse>({
       method: 'POST',
-      path: '/v1/profile/selfie',
+      path: '/profile/selfie',
       body,
     }),
 
@@ -509,7 +509,7 @@ export const photoPresignApi = {
   presignPhoto: (body: PresignRequestBody): Promise<PresignResponse> =>
     request<PresignResponse>({
       method: 'POST',
-      path: '/v1/profile/photos',
+      path: '/profile/photos',
       body,
     }),
 } as const;

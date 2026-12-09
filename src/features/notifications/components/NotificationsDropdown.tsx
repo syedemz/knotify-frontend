@@ -105,7 +105,7 @@ function formatRelativeTime(isoString: string): string {
  * @returns Localised body string.
  */
 function formatNotificationBody(notification: AppNotification): string {
-  const name = notification.actor_first_name;
+  const name = notification.actor_first_name ?? '';
   const knownTypes = ['friend_request', 'friend_request_accepted', 'chat_message'] as const;
   type KnownType = (typeof knownTypes)[number];
 
@@ -204,9 +204,9 @@ export function NotificationsDropdown({
                 {/* Actor avatar */}
                 <Avatar
                   uri={notification.actor_photo_url ?? undefined}
-                  initials={notification.actor_first_name.slice(0, 1).toUpperCase()}
+                  initials={(notification.actor_first_name ?? '?').slice(0, 1).toUpperCase()}
                   size="sm"
-                  accessibilityLabel={notification.actor_first_name}
+                  accessibilityLabel={notification.actor_first_name ?? ''}
                 />
 
                 {/* Body + timestamp */}

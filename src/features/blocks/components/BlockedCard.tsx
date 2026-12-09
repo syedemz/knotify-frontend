@@ -16,9 +16,11 @@
  * **Scrim:** Plain `View` with `backgroundColor: 'rgba(0,0,0,0.55)'` spanning
  * the bottom ~28% of the card. NO `LinearGradient`, NO `expo-linear-gradient`.
  *
- * **Image source:** Resolved via `resolveDummyPhoto()` from
- * `src/assets/dummyPhotoRegistry.ts`. Falls back to `theme.colors.bg.surface`
- * solid background if `resolveDummyPhoto()` returns `undefined`.
+ * **Image source:** Resolved via `resolvePhotoOrGenderPlaceholder()` from
+ * `src/assets/dummyPhotoRegistry.ts` — prefers `photo_url`, falls back to
+ * a gender-appropriate placeholder (Male1.png / Female3.png) when
+ * `photo_url` is null. The solid `theme.colors.bg.surface` background is a
+ * last-resort fallback when both inputs are missing.
  *
  * **Border / shadow:** 3px border in `theme.colors.accent.primary` (brand pink)
  * paired with `theme.shadows.sm` to give a clean raised-card look consistent
@@ -37,7 +39,10 @@ import {
 
 import { Column, Heading, Text } from '@/components';
 import { useTheme } from '@/theme';
-import { resolveDummyPhoto } from '@/assets/dummyPhotoRegistry';
+import {
+  resolvePhotoOrGenderPlaceholder,
+  type Sex,
+} from '@/assets/dummyPhotoRegistry';
 import type { BlockedUser } from '@/services/api/endpoints';
 import type { Theme } from '@/theme/theme';
 
@@ -96,10 +101,16 @@ export function BlockedCard({ profile, onPress, testID }: BlockedCardProps): Rea
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   // ── Image source ──────────────────────────────────────────────────────────
-  // Use photo_url from the profile snapshot when available.
-  // If resolveDummyPhoto returns undefined, the card renders a solid bg.surface.
+  // Prefer the backend profile snapshot's photo_url; fall back to the
+  // gender-appropriate placeholder (same pattern as DeckCard /
+  // CandidateHero / Avatar). Solid bg.surface remains the last-resort
+  // fallback when both sex and photo_url are missing.
   const rawPath: string | undefined = profile.photo_url ?? undefined;
-  const imageSource = resolveDummyPhoto(rawPath);
+  const sex =
+    profile.sex === 'Male' || profile.sex === 'Female'
+      ? (profile.sex as Sex)
+      : undefined;
+  const imageSource = resolvePhotoOrGenderPlaceholder(rawPath, sex);
 
   // ── Display name ──────────────────────────────────────────────────────────
   // Prefer the full name from the enriched profile snapshot; fall back to
