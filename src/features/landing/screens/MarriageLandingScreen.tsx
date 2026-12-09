@@ -574,10 +574,7 @@ export function MarriageLandingScreen(): React.ReactElement {
             />
           ) : (
             /* Active deck card — index is in bounds */
-            <DeckCard
-              deck={deck[currentDeckIndex]!}
-              onBlockSuccess={() => { animateDeckTransition(1); }}
-            />
+            <DeckCard deck={deck[currentDeckIndex]!} />
           )}
         </Animated.View>
       </Animated.ScrollView>

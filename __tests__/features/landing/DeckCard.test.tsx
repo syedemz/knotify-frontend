@@ -4,25 +4,12 @@
  * Story 13.3 AC7a — verifies DeckCard renders CandidateHero + 4 sections
  * and does NOT render the other 10 sections.
  *
- * Story 17.F4.5 — verifies:
- *   (a) Block button is rendered inside the hero area.
- *   (b) Tapping the button opens the first Alert (action sheet).
- *   (c) Confirming through both steps fires the block mutation + onBlockSuccess.
- *   (d) The swipe gesture area (the full card) is not accidentally captured by
- *       the block button's bounded hit area.
+ * Phase 17 F4.5's deck block button was removed — blocking is only
+ * surfaced from `OtherProfileScreen`'s `ContactActionsSection` (phase 17
+ * F4.4). No block-related tests belong here anymore.
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
-
-// ── Mutation mock — must be declared before import ────────────────────────────
-const mockBlockMutate = jest.fn();
-
-jest.mock('@/features/blocks/api', () => ({
-  useBlockUserMutation: () => ({
-    mutate: mockBlockMutate,
-    isPending: false,
-  }),
-}));
 
 // ── Native-module mocks ───────────────────────────────────────────────────────
 
@@ -58,29 +45,23 @@ jest.mock('expo-image', () => {
 /* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
 
 import React from 'react';
-import { Alert } from 'react-native';
-import { render, screen, fireEvent } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import { ThemeProvider } from '@/theme';
 import { DeckCard } from '@/features/landing/components/DeckCard';
 import type { DummyDeckProfile } from '@/types/DummyDeckProfile';
 
 // ── Fixture ───────────────────────────────────────────────────────────────────
 
-// Use the first deck fixture (Aisha) for rendering tests.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const deckFixture = require('../../../assets/dummyfemale.json') as DummyDeckProfile;
 
-function renderCard(onBlockSuccess?: () => void) {
+function renderCard() {
   return render(
     <ThemeProvider>
-      <DeckCard deck={deckFixture} onBlockSuccess={onBlockSuccess} />
+      <DeckCard deck={deckFixture} />
     </ThemeProvider>,
   );
 }
-
-beforeEach(() => {
-  jest.clearAllMocks();
-});
 
 // ── Included sections ─────────────────────────────────────────────────────────
 
@@ -165,131 +146,11 @@ describe('DeckCard does NOT render excluded sections', () => {
   });
 });
 
-// ── Block button — story 17.F4.5 ──────────────────────────────────────────────
+// ── Block button removed ──────────────────────────────────────────────────────
 
-describe('17.F4.5 — block button on deck card', () => {
-  it('(a) renders the block button inside the hero area', () => {
+describe('deck block button is not rendered', () => {
+  it('does NOT render deck-block-button (block is only in OtherProfileScreen)', () => {
     renderCard();
-    expect(screen.getByTestId('deck-block-button')).toBeTruthy();
-  });
-
-  it('(b) tapping the block button opens the first Alert (action sheet)', () => {
-    const alertSpy = jest.spyOn(Alert, 'alert');
-    renderCard();
-    fireEvent.press(screen.getByTestId('deck-block-button'));
-    expect(alertSpy).toHaveBeenCalledTimes(1);
-    // First alert title is the block label
-    expect(alertSpy).toHaveBeenCalledWith(
-      expect.stringContaining('Block'),
-      undefined,
-      expect.any(Array),
-    );
-    alertSpy.mockRestore();
-  });
-
-  it('(c) confirming through both steps fires the mutation and onBlockSuccess', () => {
-    // Capture Alert.alert calls and invoke the destructive button handler manually
-    const alertCalls: Parameters<typeof Alert.alert>[] = [];
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation((...args) => {
-      alertCalls.push(args as Parameters<typeof Alert.alert>);
-    });
-
-    const onBlockSuccess = jest.fn();
-    renderCard(onBlockSuccess);
-
-    // Step 1: tap block button → first alert fires
-    fireEvent.press(screen.getByTestId('deck-block-button'));
-    expect(alertCalls.length).toBe(1);
-
-    // Step 1: press the destructive "Block" button in the action sheet
-    const step1Buttons = alertCalls[0]?.[2];
-    const step1Destructive = step1Buttons?.find(
-      (btn) => btn.style === 'destructive',
-    );
-    expect(step1Destructive).toBeDefined();
-    step1Destructive?.onPress?.();
-
-    // Step 2: second alert fires (confirm dialog)
-    expect(alertCalls.length).toBe(2);
-
-    // Step 2: press "Block" (destructive) in the confirm dialog
-    const step2Buttons = alertCalls[1]?.[2];
-    const step2Destructive = step2Buttons?.find(
-      (btn) => btn.style === 'destructive',
-    );
-    expect(step2Destructive).toBeDefined();
-    step2Destructive?.onPress?.();
-
-    // Mutation must have been called with the deck profile's userId
-    expect(mockBlockMutate).toHaveBeenCalledTimes(1);
-    expect(mockBlockMutate).toHaveBeenCalledWith(
-      { userId: deckFixture.user_id },
-      expect.objectContaining({ onSuccess: expect.any(Function) }),
-    );
-
-    // Simulate the mutation's onSuccess callback — should fire onBlockSuccess
-    const mutateOptions = mockBlockMutate.mock.calls[0]?.[1] as {
-      onSuccess: () => void;
-    };
-    mutateOptions.onSuccess();
-    expect(onBlockSuccess).toHaveBeenCalledTimes(1);
-
-    alertSpy.mockRestore();
-  });
-
-  it('(c) cancelling at step 1 does not fire the mutation', () => {
-    const alertCalls: Parameters<typeof Alert.alert>[] = [];
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation((...args) => {
-      alertCalls.push(args as Parameters<typeof Alert.alert>);
-    });
-
-    renderCard();
-    fireEvent.press(screen.getByTestId('deck-block-button'));
-
-    // Press Cancel in step 1 action sheet
-    const step1Buttons = alertCalls[0]?.[2];
-    const cancelBtn = step1Buttons?.find((btn) => btn.style === 'cancel');
-    cancelBtn?.onPress?.();
-
-    expect(mockBlockMutate).not.toHaveBeenCalled();
-    alertSpy.mockRestore();
-  });
-
-  it('(c) cancelling at step 2 confirm does not fire the mutation', () => {
-    const alertCalls: Parameters<typeof Alert.alert>[] = [];
-    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation((...args) => {
-      alertCalls.push(args as Parameters<typeof Alert.alert>);
-    });
-
-    renderCard();
-    fireEvent.press(screen.getByTestId('deck-block-button'));
-
-    // Advance to step 2
-    const step1Destructive = alertCalls[0]?.[2]?.find(
-      (btn) => btn.style === 'destructive',
-    );
-    step1Destructive?.onPress?.();
-
-    // Press Cancel in step 2
-    const step2Buttons = alertCalls[1]?.[2];
-    const cancelBtn = step2Buttons?.find((btn) => btn.style === 'cancel');
-    cancelBtn?.onPress?.();
-
-    expect(mockBlockMutate).not.toHaveBeenCalled();
-    alertSpy.mockRestore();
-  });
-
-  it('(d) swipe area across the full card is not blocked (block button is bounded)', () => {
-    // The card container renders at testID="deck-card" and the block button is
-    // contained inside a small Pressable. The deck-card container itself must
-    // still be present and pressable in its own right (the button does not
-    // cover the full card). Assert the deck-card testID exists independently.
-    renderCard();
-    const card = screen.getByTestId('deck-card');
-    const blockBtn = screen.getByTestId('deck-block-button');
-    // Both must exist — they are separate elements, so the button does not
-    // absorb the whole card's touch area.
-    expect(card).toBeTruthy();
-    expect(blockBtn).toBeTruthy();
+    expect(screen.queryByTestId('deck-block-button')).toBeNull();
   });
 });

@@ -929,6 +929,8 @@
     "professionsCapToast": "آپ زیادہ سے زیادہ 3 پیشے منتخب کر سکتے ہیں",
     "onlyReceiveRequestsFromTheseProfessions": "صرف ان پیشوں سے درخواستیں وصول کریں",
     "inboundSwitchA11y": "منتخب پیشوں سے صرف درخواستیں وصول کریں",
+    "saveErrorGeneric": "فلٹرز محفوظ نہیں ہو سکے۔ دوبارہ کوشش کریں۔",
+    "saveErrorInvalidValue": "آپ کے انتخاب میں سے کچھ قبول نہیں ہیں۔ براہ کرم مختلف اقدار آزمائیں۔",
     "sections": {
       "age": "عمر",
       "religion": "مذہب",

@@ -929,6 +929,8 @@
     "professionsCapToast": "You can select up to 3 professions",
     "onlyReceiveRequestsFromTheseProfessions": "Only receive requests from these professions",
     "inboundSwitchA11y": "Only receive requests from selected professions",
+    "saveErrorGeneric": "Could not save your filters. Please try again.",
+    "saveErrorInvalidValue": "One of your selections is not accepted. Please try different values.",
     "sections": {
       "age": "Age",
       "religion": "Religion",
