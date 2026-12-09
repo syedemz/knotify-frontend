@@ -887,6 +887,9 @@
     }
   },
   "notifications": {
+    "staleRequest": "This request is no longer available",
+    "staleConnection": "This connection is no longer available",
+    "openFailed": "Couldn't open this notification. Try again.",
     "empty": "No notifications yet",
     "unknownActor": "Someone",
     "friend_request_received": {

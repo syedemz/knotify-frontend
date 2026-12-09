@@ -20,7 +20,7 @@
  * @module features/notifications/components/NotificationsDropdown
  */
 
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -141,6 +141,9 @@ export function NotificationsDropdown({
   const createOrGetRoom = useCreateOrGetRoomMutation();
   const styles = useMemo(() => createStyles(theme, anchorTop), [theme, anchorTop]);
   const rows = useMemo(() => notifications.filter(isBellNotification), [notifications]);
+  // Notifications found stale (request declined / connection gone) during this
+  // session — rendered de-emphasised. Local only; no backend call.
+  const [staleIds, setStaleIds] = useState<ReadonlySet<string>>(() => new Set());
 
   /**
    * Handles a tap on a notification row: dispatches the deep-link navigation
@@ -148,18 +151,23 @@ export function NotificationsDropdown({
    */
   const handleItemPress = useCallback(
     (notification: AppNotification) => {
-      void dispatchNotification(
-        {
-          type: notification.type,
-          room_id: notification.room_id ?? undefined,
-          user_id: notification.actor_user_id,
-        },
-        {
-          navigation: navigationRef,
-          queryClient,
-          createRoom: createOrGetRoom.mutateAsync,
-        },
-      );
+      void (async () => {
+        const result = await dispatchNotification(
+          {
+            type: notification.type,
+            room_id: notification.room_id ?? undefined,
+            user_id: notification.actor_user_id,
+          },
+          {
+            navigation: navigationRef,
+            queryClient,
+            createRoom: createOrGetRoom.mutateAsync,
+          },
+        );
+        if (result === 'stale') {
+          setStaleIds((prev) => new Set(prev).add(notification.notification_id));
+        }
+      })();
       onClose();
     },
     [queryClient, createOrGetRoom.mutateAsync, onClose],
@@ -205,7 +213,11 @@ export function NotificationsDropdown({
               return (
                 <Pressable
                   key={notification.notification_id}
-                  style={[styles.row, isUnread && styles.rowUnread]}
+                  style={[
+                    styles.row,
+                    isUnread && styles.rowUnread,
+                    staleIds.has(notification.notification_id) && styles.rowStale,
+                  ]}
                   onPress={() => handleItemPress(notification)}
                   accessibilityRole="button"
                   accessibilityLabel={`${actorName} ${actionText}`}
@@ -287,6 +299,9 @@ function createStyles(theme: Theme, anchorTop: number) {
     },
     rowUnread: {
       backgroundColor: theme.colors.bg.muted,
+    },
+    rowStale: {
+      opacity: 0.45,
     },
     textBlock: {
       flex: 1,
