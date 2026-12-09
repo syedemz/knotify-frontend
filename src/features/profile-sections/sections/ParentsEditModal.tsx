@@ -26,7 +26,8 @@ import { FormField, TextInput, PillPickOneGroup } from '@/components';
 import { useTheme } from '@/theme';
 import type { Theme } from '@/theme/theme';
 import { t } from '@/labels';
-import { useProfileQuery, useUpdateProfileMutation } from '@/features/profile/api';
+import { useUpdateProfileMutation } from '@/features/profile/api';
+import { useOwnProfile } from '@/state/ownProfile/OwnProfileProvider';
 import { options } from '@/config/options';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -65,7 +66,7 @@ export function ParentsEditModal({
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const { data: profile } = useProfileQuery('me');
+  const { profile } = useOwnProfile();
 
   const currentFathersJob = profile?.fathers_job ?? undefined;
   const currentMothersJob = profile?.mothers_job ?? undefined;

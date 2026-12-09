@@ -21,8 +21,8 @@ import { useTheme } from '@/theme';
 import { textStyles } from '@/theme/typography';
 import type { Theme } from '@/theme/theme';
 import { t } from '@/labels';
-import { useProfileQuery } from '@/features/profile/api';
 import { useUpdateProfileMutation } from '@/features/profile/api';
+import { useOwnProfile } from '@/state/ownProfile/OwnProfileProvider';
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -49,8 +49,7 @@ export interface AboutMeEditModalProps {
 /**
  * Full-screen edit modal for the "About me" section.
  *
- * Reads the current `preferences.about_me` value from the `['profile','me']`
- * React Query cache, keeps a local draft for editing, and fires
+ * Reads the current `preferences.about_me` value from `useOwnProfile()`, keeps a local draft for editing, and fires
  * `useUpdateProfileMutation` with `{ preferences: { about_me: draft } }` on Save.
  *
  * @example
@@ -65,7 +64,7 @@ export function AboutMeEditModal({
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const { data: profile } = useProfileQuery('me');
+  const { profile } = useOwnProfile();
 
   const currentAboutMe =
     typeof profile?.preferences?.about_me === 'string'
@@ -95,7 +94,9 @@ export function AboutMeEditModal({
   });
 
   const handleSave = async () => {
-    await mutation.mutateAsync({ preferences: { ...profile?.preferences, about_me: draft } });
+    // Only this modal's key — useUpdateProfileMutation merges the rest of
+    // `preferences` from the latest own profile at save time.
+    await mutation.mutateAsync({ preferences: { about_me: draft } });
     onClose();
   };
 

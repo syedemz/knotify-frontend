@@ -16,8 +16,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { profileApi } from '@/services/api/endpoints';
 import { ApiError } from '@/services/api/errors';
 import { t } from '@/labels';
+import { useOwnProfile } from '@/state/ownProfile/OwnProfileProvider';
 import { FRIENDS_QUERY_KEY } from '@/features/friends/api';
 import { ROOMS_QUERY_KEY } from '@/features/chat/api';
+import type { SerializedSibling } from '@/features/onboarding/buildPatchBody';
 import type { UserProfile, UserProfileWritable } from '@/types/api/UserProfile';
 
 // ── Query key factory ─────────────────────────────────────────────────────────
@@ -25,22 +27,14 @@ import type { UserProfile, UserProfileWritable } from '@/types/api/UserProfile';
 /**
  * Returns the TanStack Query key for a single user's profile.
  *
- * Uses a two-element tuple per §7.3: `['profile', userId]`. Downstream
- * invalidations (e.g. after a profile update) can target an individual
- * profile entry without touching the own-profile (`/profile/me`) cache.
+ * Uses a two-element tuple per §7.3: `['profile', userId]`. This is for OTHER
+ * users' profiles (`GET /profiles/:userId`, deck-view fields only). The
+ * signed-in user's own profile is NOT in React Query — it lives in
+ * `OwnProfileProvider` (`useOwnProfile()`).
  *
  * @param userId - The `user_id` (Cognito sub) of the profile to cache.
  */
 export const profileQueryKey = (userId: string) => ['profile', userId] as const;
-
-/**
- * Query key for the signed-in user's own profile (`/profile/me`).
- *
- * Uses the two-element tuple `['profile', 'me']` consistent with
- * `profileQueryKey` so predicate-match invalidations on `key[0] === 'profile'`
- * cover both own-profile and other-profile caches simultaneously.
- */
-export const OWN_PROFILE_QUERY_KEY = ['profile', 'me'] as const;
 
 // ── Query hook ────────────────────────────────────────────────────────────────
 
@@ -81,6 +75,14 @@ export function useProfileQuery(userId: string) {
 // ── Mutation types ─────────────────────────────────────────────────────────────
 
 /**
+ * Body accepted by `useUpdateProfileMutation`: any writable profile column
+ * plus `siblings` (full-replace array, serialized to the wire shape).
+ */
+export type UpdateProfilePatch = Partial<UserProfileWritable> & {
+  readonly siblings?: readonly SerializedSibling[];
+};
+
+/**
  * Optional callbacks accepted by {@link useUpdateProfileMutation}.
  *
  * The calling component supplies `onError` to surface a toast message.
@@ -105,32 +107,26 @@ export interface UpdateProfileMutationOptions {
   onSuccess?: (data: UserProfile) => void;
 }
 
-/**
- * Rollback context returned by `onMutate` and consumed by `onError`.
- */
-interface UpdateProfileMutationContext {
-  /** Snapshot of the `['profile', 'me']` cache captured before the optimistic write. */
-  previous: UserProfile | undefined;
-}
-
 // ── Mutation hook ─────────────────────────────────────────────────────────────
 
 /**
  * Updates the signed-in user's own profile via `PATCH /v1/profile/me`.
  *
- * **Optimistic update on `onMutate`:** merges the patch into the
- * `['profile', 'me']` cache immediately so the UI reflects the change before
- * the server responds. The previous cache snapshot is saved for rollback.
- *
- * **Rollback on `onError`:** restores the `['profile', 'me']` cache to its
- * pre-optimistic state. The optional `onError` callback receives a
- * pre-resolved toast message:
+ * **Source of truth:** the own profile lives in `OwnProfileProvider`. On
+ * success the PATCH 200 body (the full updated profile) is applied to the
+ * provider via `applyServerProfile`, so every consumer — MyProfileScreen, the
+ * Menu tab avatar, the edit modals — updates immediately and the AsyncStorage
+ * cache is refreshed. On failure nothing is applied; the UI keeps the last
+ * good profile and the optional `onError` callback receives a toast message:
  * - `t('profileEdit.immutableFieldError')` — when `error.code === 'immutable_field'`
  * - `t('profileEdit.updateError')` — for all other failures
  *
- * **Cache invalidation on `onSuccess`:** invalidates the following caches so
- * every surface reflects the updated profile:
- * - `['profile', 'me']` — own-profile detail
+ * **Preferences merge:** the backend replaces `preferences` wholesale, so a
+ * patch carrying `preferences` is merged over the LATEST own profile's
+ * preferences at save time (read from the provider, not from a render
+ * closure). Callers send only the preference keys they own.
+ *
+ * **Cache invalidation on `onSuccess`:**
  * - `['deck', *]` — predicate-match on `key[0] === 'deck'` (profile changes
  *   affect deck candidate presentation)
  * - `['profile', <any userId>]` — predicate-match on `key[0] === 'profile'`
@@ -149,44 +145,32 @@ interface UpdateProfileMutationContext {
  *   onError: (msg) => setToastMsg(msg),
  *   onSuccess: () => onClose(),
  * });
- * mutation.mutate({ about_me: 'Updated bio' });
+ * mutation.mutate({ job_title: 'Updated title' });
  * ```
  */
 export function useUpdateProfileMutation(
   options: UpdateProfileMutationOptions = {},
 ) {
   const queryClient = useQueryClient();
+  const { applyServerProfile, getLatestProfile } = useOwnProfile();
   const { onError: callerOnError, onSuccess: callerOnSuccess } = options;
 
-  return useMutation<UserProfile, Error, Partial<UserProfileWritable>, UpdateProfileMutationContext>({
-    mutationFn: (patch) => profileApi.updateMe(patch),
-
-    onMutate: async (patch) => {
-      // Cancel any in-flight refetches so they do not overwrite the optimistic
-      // write before the server responds.
-      await queryClient.cancelQueries({ queryKey: OWN_PROFILE_QUERY_KEY });
-
-      // Snapshot the current cache for rollback.
-      const previous = queryClient.getQueryData<UserProfile>(OWN_PROFILE_QUERY_KEY);
-
-      // Optimistically merge the patch into the cache.
-      // Guard with `prev ?? patch` for the theoretical case where the cache
-      // is empty (should not occur for an authenticated user, but safe to handle).
-      queryClient.setQueryData<UserProfile>(OWN_PROFILE_QUERY_KEY, (prev) =>
-        prev !== undefined
-          ? ({ ...prev, ...patch } as UserProfile)
-          : (patch as UserProfile),
-      );
-
-      return { previous };
+  return useMutation<UserProfile, Error, UpdateProfilePatch>({
+    mutationFn: (patch) => {
+      const body =
+        patch.preferences === undefined || patch.preferences === null
+          ? patch
+          : {
+              ...patch,
+              preferences: {
+                ...getLatestProfile()?.preferences,
+                ...patch.preferences,
+              },
+            };
+      return profileApi.updateMe(body);
     },
 
-    onError: (err, _variables, context) => {
-      // Rollback the optimistic write before surfacing the error.
-      if (context?.previous !== undefined) {
-        queryClient.setQueryData(OWN_PROFILE_QUERY_KEY, context.previous);
-      }
-
+    onError: (err) => {
       // Resolve the toast message: special-case immutable_field, generic otherwise.
       const message =
         err instanceof ApiError && err.code === 'immutable_field'
@@ -197,8 +181,9 @@ export function useUpdateProfileMutation(
     },
 
     onSuccess: (data) => {
-      // 1. Invalidate own-profile to reconcile any server-side differences.
-      void queryClient.invalidateQueries({ queryKey: OWN_PROFILE_QUERY_KEY });
+      // 1. Own profile: apply the authoritative server response so the UI
+      //    reflects the edit instantly and the persisted cache is refreshed.
+      applyServerProfile(data);
 
       // 2. Deck: profile changes affect candidate presentation.
       //    Predicate-match covers ['deck'], ['deck', <filterSig>], etc.
@@ -211,7 +196,6 @@ export function useUpdateProfileMutation(
       });
 
       // 3. Other user profile caches (viewer profiles, search, etc.).
-      //    Predicate-match covers ['profile', 'me'] and ['profile', <userId>].
       void queryClient.invalidateQueries({
         predicate: (query) => {
           const key = query.queryKey;

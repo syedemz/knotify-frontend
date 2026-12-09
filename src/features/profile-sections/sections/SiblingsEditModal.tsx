@@ -1,7 +1,7 @@
 /**
  * SiblingsEditModal — list editor for the Siblings profile section.
  *
- * Renders the current `profile.siblings` list from cache. Each row shows:
+ * Renders the current `profile.siblings` list from the own profile. Each row shows:
  * - An `Avatar` with initials (name first letter, or '?' for blank siblings).
  * - A name + age summary ("Name, 25" or "New sibling" for blank rows).
  * - An Edit button (Pencil icon) that expands/collapses an inline form.
@@ -15,7 +15,7 @@
  * state). Consistent with 17.F5.5's full-shape pattern.
  *
  * The `SiblingDraft` shape from `draftSchema.ts` is used as the in-modal edit
- * type, with `DummySibling → SiblingDraft` conversion on open and
+ * type, with `ProfileSibling → SiblingDraft` conversion on open and
  * `SiblingDraft → SerializedSibling` conversion on save via `serializeSiblings`.
  *
  * Dirty detection: `JSON.stringify` comparison of the serialized draft vs the
@@ -43,11 +43,11 @@ import { PillPickOneGroup } from '@/components';
 import { useTheme } from '@/theme';
 import type { Theme } from '@/theme/theme';
 import { t } from '@/labels';
-import { useProfileQuery, useUpdateProfileMutation } from '@/features/profile/api';
+import { useUpdateProfileMutation } from '@/features/profile/api';
+import { useOwnProfile } from '@/state/ownProfile/OwnProfileProvider';
 import { serializeSiblings } from '@/features/onboarding/buildPatchBody';
 import type { SiblingDraft } from '@/features/onboarding/draftSchema';
-import type { UserProfileWritable } from '@/types/api/UserProfile';
-import type { DummySibling } from '@/types/DummySibling';
+import { siblingToDraft } from '@/features/profile-sections/siblings';
 import { options } from '@/config/options';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -64,28 +64,6 @@ export interface SiblingsEditModalProps {
 
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-/**
- * Converts a `DummySibling` (the display shape read from cache) into the
- * `SiblingDraft` shape used for in-modal editing.
- *
- * The two types differ in field naming:
- * - `DummySibling.marital_status` → `SiblingDraft.maritalStatus`
- * - `DummySibling.name: string | null` → `SiblingDraft.name: string`
- *   (null name becomes `''` while editing)
- *
- * @param s - The display sibling from the profile cache.
- * @returns An editable `SiblingDraft`.
- */
-function displayToEdit(s: DummySibling): SiblingDraft {
-  return {
-    name: s.name ?? '',
-    age: s.age,
-    maritalStatus: s.marital_status,
-    gender: s.gender,
-    profession: s.profession,
-  };
-}
 
 /** Returns a blank sibling draft for a newly-added row. */
 function blankSibling(): SiblingDraft {
@@ -108,8 +86,7 @@ function draftKey(draft: readonly SiblingDraft[]): string {
 /**
  * Full-screen edit modal for the "Siblings" section.
  *
- * Shows a list of sibling rows sourced from the own-profile cache's `siblings`
- * field (DummyOverlay). Each row can be expanded to an inline edit form or
+ * Shows a list of sibling rows sourced from the own profile's `siblings` field. Each row can be expanded to an inline edit form or
  * trashed with a 2-step confirmation. An "Add sibling" button appends a new
  * blank row. Save sends the full serialized array as `{ siblings: [...] }`.
  *
@@ -125,13 +102,10 @@ export function SiblingsEditModal({
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  // ── Cache read ────────────────────────────────────────────────────────────
-  // The own profile is read from the ['profile','me'] cache. Siblings live on
-  // the DummyOverlay extension which the cache exposes as a typed extra field.
-  // We cast to access DummyOverlay.siblings — the cache shape at runtime always
-  // has the DummyOverlay fields populated for own-profile.
-  const { data: rawProfile } = useProfileQuery('me');
-  const profile = rawProfile as (typeof rawProfile & { siblings?: DummySibling[] }) | undefined;
+  // ── Own profile ───────────────────────────────────────────────────────────
+  // `siblings` arrives from GET /v1/profile/me in the wire shape
+  // (`sibling_age`); `siblingToDraft` maps it to the editable draft.
+  const { profile } = useOwnProfile();
 
   // ── Local draft state ─────────────────────────────────────────────────────
   const [draft, setDraft] = useState<SiblingDraft[]>([]);
@@ -143,7 +117,7 @@ export function SiblingsEditModal({
   useEffect(() => {
     if (visible) {
       const cached = profile?.siblings ?? [];
-      setDraft(cached.map(displayToEdit));
+      setDraft(cached.map(siblingToDraft));
       setExpandedIndex(null);
       setToastMsg(null);
     }
@@ -152,7 +126,7 @@ export function SiblingsEditModal({
   // ── Dirty detection ───────────────────────────────────────────────────────
   const originalKey = useMemo(() => {
     const cached = profile?.siblings ?? [];
-    return draftKey(cached.map(displayToEdit));
+    return draftKey(cached.map(siblingToDraft));
   }, [profile]);
 
   const dirty = draftKey(draft) !== originalKey;
@@ -165,12 +139,7 @@ export function SiblingsEditModal({
   // ── Handlers ──────────────────────────────────────────────────────────────
 
   const handleSave = useCallback(async () => {
-    // Cast extended payload — `siblings` is accepted at top level by the backend
-    // (see buildPatchBody.ts) even though it isn't part of UserProfileWritable.
-    const patch = {
-      siblings: serializeSiblings(draft),
-    } as unknown as Partial<UserProfileWritable>;
-    await mutation.mutateAsync(patch);
+    await mutation.mutateAsync({ siblings: serializeSiblings(draft) });
     onClose();
   }, [draft, mutation, onClose]);
 

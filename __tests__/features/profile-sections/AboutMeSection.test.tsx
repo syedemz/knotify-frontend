@@ -30,6 +30,41 @@ describe('AboutMeSection', () => {
     });
   });
 
+  describe('(about_me text)', () => {
+    it('renders preferences.about_me text when non-empty', () => {
+      const profile = buildProfile({ preferences: { about_me: 'I love hiking and books.' } });
+      renderSection(<AboutMeSection profile={profile} />);
+      expect(screen.getByTestId('about-me-text')).toBeTruthy();
+      expect(screen.getByText('I love hiking and books.')).toBeTruthy();
+    });
+
+    it('renders the section from about_me alone when marital_status and has_children are null', () => {
+      const profile = buildProfile({
+        marital_status: null,
+        has_children: null,
+        preferences: { about_me: 'Hello' },
+      });
+      renderSection(<AboutMeSection profile={profile} />);
+      expect(screen.getByTestId('about-me-section')).toBeTruthy();
+    });
+
+    it('hides the text block when about_me is empty or whitespace', () => {
+      const profile = buildProfile({ preferences: { about_me: '   ' } });
+      renderSection(<AboutMeSection profile={profile} />);
+      expect(screen.queryByTestId('about-me-text')).toBeNull();
+    });
+
+    it('hides the section when about_me is empty and both chips are null', () => {
+      const profile = buildProfile({
+        marital_status: null,
+        has_children: null,
+        preferences: { about_me: '' },
+      });
+      renderSection(<AboutMeSection profile={profile} />);
+      expect(screen.queryByTestId('about-me-section')).toBeNull();
+    });
+  });
+
   describe('(b) section-level hide', () => {
     it('returns null when both marital_status and has_children are null', () => {
       const profile = buildProfile({ marital_status: null, has_children: null });

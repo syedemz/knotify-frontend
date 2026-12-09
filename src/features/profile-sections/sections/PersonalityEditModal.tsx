@@ -20,7 +20,8 @@ import { useTheme } from '@/theme';
 import { textStyles } from '@/theme/typography';
 import type { Theme } from '@/theme/theme';
 import { t } from '@/labels';
-import { useProfileQuery, useUpdateProfileMutation } from '@/features/profile/api';
+import { useUpdateProfileMutation } from '@/features/profile/api';
+import { useOwnProfile } from '@/state/ownProfile/OwnProfileProvider';
 import { options } from '@/config/options';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -71,7 +72,7 @@ export function PersonalityEditModal({
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const { data: profile } = useProfileQuery('me');
+  const { profile } = useOwnProfile();
 
   const currentTraits = useMemo(
     () => getCurrentTraits(profile?.preferences),
@@ -104,11 +105,10 @@ export function PersonalityEditModal({
   };
 
   const handleSave = async () => {
+    // Only this modal's key — useUpdateProfileMutation merges the rest of
+    // `preferences` from the latest own profile at save time.
     await mutation.mutateAsync({
-      preferences: {
-        ...profile?.preferences,
-        personalityTraits: selectedTraits,
-      },
+      preferences: { personalityTraits: selectedTraits },
     });
     onClose();
   };

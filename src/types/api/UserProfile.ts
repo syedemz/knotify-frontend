@@ -14,6 +14,22 @@
  */
 
 /**
+ * One sibling as returned in `GET /v1/profile/me` → `siblings[]`.
+ *
+ * `sibling_age` is the wire field (DB TEXT, so it may arrive as a string such
+ * as `'24'` or free text such as `'late 20s'`). `age` is the legacy display
+ * field used by the phase-12 dummy fixtures; real responses never send it.
+ */
+export interface ProfileSibling {
+  readonly name: string | null;
+  readonly sibling_age?: string | number | null;
+  readonly age?: number | null;
+  readonly marital_status: string | null;
+  readonly gender: string | null;
+  readonly profession: string | null;
+}
+
+/**
  * The shape of a user row as returned by the REST API.
  *
  * Fields map 1-to-1 to `db-schema.json → tables.users.columns`, with the
@@ -216,6 +232,14 @@ export interface UserProfile {
    */
   readonly profile_image_keys: string[];
 
+  /**
+   * Siblings of the user. Returned by `GET /v1/profile/me` (and the PATCH 200
+   * body) as `[]` when none. Written via `PATCH` as a full-replace array of
+   * `SerializedSibling` (see `buildPatchBody.ts`). Absent on responses from
+   * older backends and on other users' deck-view profiles.
+   */
+  readonly siblings?: readonly ProfileSibling[];
+
   /** ISO-8601 timestamp of row creation. Non-nullable in DB. */
   readonly created_at: string;
 
@@ -249,4 +273,5 @@ export type UserProfileWritable = Omit<
   | 'updated_at'
   | 'deleted_at'
   | 'profile_complete_verified'
+  | 'siblings'
 >;

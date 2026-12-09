@@ -12,6 +12,32 @@ import { SiblingsSection } from '@/features/profile-sections/sections/SiblingsSe
 import { renderSection, buildProfile } from './_harness';
 
 describe('SiblingsSection', () => {
+  describe('(wire shape) GET /v1/profile/me siblings use sibling_age', () => {
+    it('renders the age chip from a numeric sibling_age', () => {
+      const profile = buildProfile({
+        siblings: [{ name: 'Zara', sibling_age: 24, marital_status: null, gender: null, profession: null }],
+      });
+      renderSection(<SiblingsSection profile={profile} />);
+      expect(screen.getByText('24 years')).toBeTruthy();
+    });
+
+    it('renders the age chip from a string sibling_age (DB TEXT column)', () => {
+      const profile = buildProfile({
+        siblings: [{ name: 'Zara', sibling_age: '24', marital_status: null, gender: null, profession: null }],
+      });
+      renderSection(<SiblingsSection profile={profile} />);
+      expect(screen.getByText('24 years')).toBeTruthy();
+    });
+
+    it('hides the age chip when sibling_age is not a number', () => {
+      const profile = buildProfile({
+        siblings: [{ name: 'Zara', sibling_age: 'late 20s', marital_status: null, gender: null, profession: null }],
+      });
+      renderSection(<SiblingsSection profile={profile} />);
+      expect(screen.queryByTestId('sibling-age-chip-0')).toBeNull();
+    });
+  });
+
   describe('(a) full-data render', () => {
     it('renders siblings-section testID', () => {
       const profile = buildProfile({

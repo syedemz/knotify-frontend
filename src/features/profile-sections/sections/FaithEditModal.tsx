@@ -25,7 +25,8 @@ import type { SelectOption } from '@/components/Select';
 import { useTheme } from '@/theme';
 import type { Theme } from '@/theme/theme';
 import { t } from '@/labels';
-import { useProfileQuery, useUpdateProfileMutation } from '@/features/profile/api';
+import { useUpdateProfileMutation } from '@/features/profile/api';
+import { useOwnProfile } from '@/state/ownProfile/OwnProfileProvider';
 import { options } from '@/config/options';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -72,7 +73,7 @@ export function FaithEditModal({
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const { data: profile } = useProfileQuery('me');
+  const { profile } = useOwnProfile();
 
   const currentReligiousLevel = profile?.religious_level ?? undefined;
   const currentPartnersReligiousLevel = profile?.partners_religious_level ?? undefined;
