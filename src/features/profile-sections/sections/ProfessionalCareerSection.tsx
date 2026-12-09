@@ -21,11 +21,12 @@ import { StyleSheet, Text as RNText, View } from 'react-native';
 import { useTheme } from '@/theme';
 import { textStyles } from '@/theme/typography';
 import type { Theme } from '@/theme/theme';
-import type { UserProfile } from '@/types/api/UserProfile';
+import type { PublicProfile } from '@/types/api/UserProfile';
 import type { DummyOverlay } from '@/types/DummyOverlay';
+import { hasText } from '../hasValue';
 
 export interface ProfessionalCareerSectionProps {
-  readonly profile: UserProfile & DummyOverlay;
+  readonly profile: PublicProfile & DummyOverlay;
 }
 
 export function ProfessionalCareerSection({
@@ -35,27 +36,27 @@ export function ProfessionalCareerSection({
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const chips: ReadonlyArray<{ testID: string; label: string }> = [
-    profile.professional_category !== null && {
+    hasText(profile.professional_category) && {
       testID: 'career-category-chip',
       label: profile.professional_category,
     },
-    profile.job_title !== null && {
+    hasText(profile.job_title) && {
       testID: 'career-job-title-chip',
       label: profile.job_title,
     },
-    profile.employer_name !== null && {
+    hasText(profile.employer_name) && {
       testID: 'career-employer-chip',
       label: profile.employer_name,
     },
-    profile.employment_type !== null && {
+    hasText(profile.employment_type) && {
       testID: 'career-employment-type-chip',
       label: profile.employment_type,
     },
-    profile.office_address !== null && {
+    hasText(profile.office_address) && {
       testID: 'career-office-address-chip',
       label: profile.office_address,
     },
-    profile.salary_range !== null && {
+    hasText(profile.salary_range) && {
       testID: 'career-salary-chip',
       label: profile.salary_range,
     },

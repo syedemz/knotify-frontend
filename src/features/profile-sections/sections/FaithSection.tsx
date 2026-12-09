@@ -19,13 +19,14 @@ import { StyleSheet, Text as RNText, View } from 'react-native';
 import { useTheme } from '@/theme';
 import { textStyles } from '@/theme/typography';
 import type { Theme } from '@/theme/theme';
-import type { UserProfile } from '@/types/api/UserProfile';
+import type { PublicProfile } from '@/types/api/UserProfile';
 import type { DummyOverlay } from '@/types/DummyOverlay';
+import { hasText } from '../hasValue';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 export interface FaithSectionProps {
-  readonly profile: UserProfile & DummyOverlay;
+  readonly profile: PublicProfile & DummyOverlay;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -40,13 +41,13 @@ export function FaithSection({ profile }: FaithSectionProps): React.ReactElement
   type ChipSpec = { testID: string; label: string };
   const chips: ChipSpec[] = [];
 
-  if (profile.religion !== null) {
+  if (hasText(profile.religion)) {
     chips.push({ testID: 'faith-religion-chip', label: profile.religion });
   }
-  if (profile.subsect !== null) {
+  if (hasText(profile.subsect)) {
     chips.push({ testID: 'faith-subsect-chip', label: profile.subsect });
   }
-  if (profile.religious_level !== null) {
+  if (hasText(profile.religious_level)) {
     chips.push({ testID: 'faith-religious-level-chip', label: profile.religious_level });
   }
   if (dummy?.dress_code !== undefined) {

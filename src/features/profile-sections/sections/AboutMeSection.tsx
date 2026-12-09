@@ -18,13 +18,14 @@ import { StyleSheet, Text as RNText, View } from 'react-native';
 import { useTheme } from '@/theme';
 import { textStyles } from '@/theme/typography';
 import type { Theme } from '@/theme/theme';
-import type { UserProfile } from '@/types/api/UserProfile';
+import type { PublicProfile } from '@/types/api/UserProfile';
 import type { DummyOverlay } from '@/types/DummyOverlay';
+import { hasBoolean, hasText } from '../hasValue';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 export interface AboutMeSectionProps {
-  readonly profile: UserProfile & DummyOverlay;
+  readonly profile: PublicProfile & DummyOverlay;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -36,8 +37,8 @@ export function AboutMeSection({ profile }: AboutMeSectionProps): React.ReactEle
   const rawAboutMe = profile.preferences?.about_me;
   const aboutMe = typeof rawAboutMe === 'string' ? rawAboutMe.trim() : '';
   const hasAboutMe = aboutMe !== '';
-  const hasMaritalStatus = profile.marital_status !== null;
-  const hasChildren = profile.has_children !== null;
+  const hasMaritalStatus = hasText(profile.marital_status);
+  const hasChildren = hasBoolean(profile.has_children);
 
   if (!hasAboutMe && !hasMaritalStatus && !hasChildren) {
     return null;

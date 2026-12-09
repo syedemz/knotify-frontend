@@ -51,12 +51,12 @@ import {
 import { IncomingRequestModal } from './components/IncomingRequestModal';
 import { RequestAcceptedModal } from './components/RequestAcceptedModal';
 import type { DummyFullProfile } from '@/types/DummyFullProfile';
-import type { UserProfile } from '@/types/api/UserProfile';
+import type { PublicProfile } from '@/types/api/UserProfile';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 /**
- * Coerces a `UserProfile` to `DummyFullProfile` so it can be passed to the
+ * Coerces a `PublicProfile` to `DummyFullProfile` so it can be passed to the
  * presentation-only modals (which accept `DummyFullProfile | null`).
  *
  * `DummyFullProfile` extends `UserProfile` by adding optional `photos`,
@@ -66,7 +66,7 @@ import type { UserProfile } from '@/types/api/UserProfile';
  * required because TypeScript cannot prove structural assignability direction
  * on nominal types.
  */
-function asDummyFullProfile(profile: UserProfile): DummyFullProfile {
+function asDummyFullProfile(profile: PublicProfile): DummyFullProfile {
   return profile as unknown as DummyFullProfile;
 }
 

@@ -42,7 +42,7 @@ import { EmptyState, LoadingState, Snackbar, Button, Row } from '@/components';
 import { t } from '@/labels';
 import { ProfileScrollView } from '@/features/profile-sections';
 import type { DummyOverlay } from '@/types/DummyOverlay';
-import type { UserProfile } from '@/types/api/UserProfile';
+import type { PublicProfile } from '@/types/api/UserProfile';
 import type { ExploreStackParamList } from '@/navigation/types';
 import { CandidateHero } from '@/features/landing/components/CandidateHero';
 import type { CandidateHeroProfile } from '@/features/landing/components/CandidateHero';
@@ -148,7 +148,11 @@ export function OtherProfileScreen(): React.ReactElement {
 
   // ── Profile data (from query) ──────────────────────────────────────────────
   const profile = profileQuery.data;
-  const profileForSections = profile as unknown as UserProfile & DummyOverlay;
+  // `profile.view` says how much the backend returned (full / request / deck).
+  // Fields outside that view are absent, and every section hides absent values,
+  // so a deck-sized profile (e.g. backend not yet serving the full view)
+  // renders as just the hero — never as "undefined" text.
+  const profileForSections = profile as unknown as PublicProfile & DummyOverlay;
 
   // ── Incoming request row (needed to get request_id for mutations) ──────────
   const incomingRequest = requests.find((r) => r.from_user_id === userId);

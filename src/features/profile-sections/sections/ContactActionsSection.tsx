@@ -28,8 +28,9 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme } from '@/theme';
 import { textStyles } from '@/theme/typography';
 import type { Theme } from '@/theme/theme';
-import type { UserProfile } from '@/types/api/UserProfile';
+import type { PublicProfile } from '@/types/api/UserProfile';
 import type { DummyOverlay, ProfileViewer } from '@/types/DummyOverlay';
+import { hasText } from '../hasValue';
 import { ShareProfileButton } from '@/features/profile/components/ShareProfileButton';
 import { useBlockUserMutation } from '@/features/blocks/api';
 import { t } from '@/labels';
@@ -46,7 +47,7 @@ import { t } from '@/labels';
 export type ContactActionSource = 'friend' | 'request' | 'deck';
 
 export interface ContactActionsSectionProps {
-  readonly profile: UserProfile & DummyOverlay;
+  readonly profile: PublicProfile & DummyOverlay;
   readonly viewer: ProfileViewer;
   /**
    * Which surface is displaying this profile.
@@ -116,7 +117,7 @@ export function ContactActionsSection({
 
       {/* Phone number row — hidden for request source (phone-number leak guard
           per 13.4 brainstorm Q13/S5). Hidden entirely if null. */}
-      {source !== 'request' && profile.phone_number !== null && (
+      {source !== 'request' && hasText(profile.phone_number) && (
         <View style={styles.phoneRow} testID="contact-phone-row">
           <RNText style={styles.phoneLabel}>Phone</RNText>
           <RNText style={styles.phoneValue}>{profile.phone_number}</RNText>

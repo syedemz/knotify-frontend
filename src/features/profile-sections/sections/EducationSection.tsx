@@ -21,11 +21,12 @@ import { StyleSheet, Text as RNText, View } from 'react-native';
 import { useTheme } from '@/theme';
 import { textStyles } from '@/theme/typography';
 import type { Theme } from '@/theme/theme';
-import type { UserProfile } from '@/types/api/UserProfile';
+import type { PublicProfile } from '@/types/api/UserProfile';
 import type { DummyOverlay } from '@/types/DummyOverlay';
+import { hasText, labelWithYear } from '../hasValue';
 
 export interface EducationSectionProps {
-  readonly profile: UserProfile & DummyOverlay;
+  readonly profile: PublicProfile & DummyOverlay;
 }
 
 export function EducationSection({
@@ -34,29 +35,16 @@ export function EducationSection({
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const degreeLabel = profile.highest_degree ?? profile.education_level;
-  const degreeChip =
-    degreeLabel !== null
-      ? profile.graduation_year !== null
-        ? `${degreeLabel} (${profile.graduation_year})`
-        : degreeLabel
-      : null;
-
-  const collegeChip = profile.college_name;
-
-  const higherSecondaryChip =
-    profile.higher_secondary !== null
-      ? profile.higher_secondary_passing_year !== null
-        ? `${profile.higher_secondary} (${profile.higher_secondary_passing_year})`
-        : profile.higher_secondary
-      : null;
-
-  const highSchoolChip =
-    profile.high_school !== null
-      ? profile.high_school_passing_year !== null
-        ? `${profile.high_school} (${profile.high_school_passing_year})`
-        : profile.high_school
-      : null;
+  const degreeLabel = hasText(profile.highest_degree)
+    ? profile.highest_degree
+    : profile.education_level;
+  const degreeChip = labelWithYear(degreeLabel, profile.graduation_year);
+  const collegeChip = hasText(profile.college_name) ? profile.college_name.trim() : null;
+  const higherSecondaryChip = labelWithYear(
+    profile.higher_secondary,
+    profile.higher_secondary_passing_year,
+  );
+  const highSchoolChip = labelWithYear(profile.high_school, profile.high_school_passing_year);
 
   const chips: ReadonlyArray<{ testID: string; label: string }> = [
     degreeChip !== null && { testID: 'education-degree-chip', label: degreeChip },

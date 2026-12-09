@@ -21,12 +21,12 @@
  * field used by the phase-12 dummy fixtures; real responses never send it.
  */
 export interface ProfileSibling {
-  readonly name: string | null;
+  readonly name?: string | null;
   readonly sibling_age?: string | number | null;
   readonly age?: number | null;
-  readonly marital_status: string | null;
-  readonly gender: string | null;
-  readonly profession: string | null;
+  readonly marital_status?: string | null;
+  readonly gender?: string | null;
+  readonly profession?: string | null;
 }
 
 /**
@@ -252,6 +252,28 @@ export interface UserProfile {
    */
   readonly deleted_at: string | null;
 }
+
+/**
+ * How much of another user's profile `GET /v1/profiles/:userId` returned.
+ *
+ * - `full`    — friend: every profile column plus `phone_number` and `siblings`.
+ * - `request` — pending friend request either direction: as `full`, no `phone_number`.
+ * - `deck`    — anyone else: the 13 deck-card fields only.
+ */
+export type ProfileView = 'full' | 'request' | 'deck';
+
+/**
+ * A profile as the UI may receive it — own profile (every field present) or
+ * another user's profile, where fields outside the returned {@link ProfileView}
+ * are absent (`undefined`) rather than `null`. Only `user_id` is guaranteed.
+ *
+ * Section components accept this so the compiler forces every field read to
+ * handle `undefined` as well as `null`.
+ */
+export type PublicProfile = Pick<UserProfile, 'user_id'> &
+  Partial<Omit<UserProfile, 'user_id'>> & {
+    readonly view?: ProfileView;
+  };
 
 /**
  * The writable subset of {@link UserProfile} — safe to include in

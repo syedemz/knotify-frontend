@@ -18,11 +18,12 @@ import { StyleSheet, Text as RNText, View } from 'react-native';
 import { useTheme } from '@/theme';
 import { textStyles } from '@/theme/typography';
 import type { Theme } from '@/theme/theme';
-import type { UserProfile } from '@/types/api/UserProfile';
+import type { PublicProfile } from '@/types/api/UserProfile';
 import type { DummyOverlay } from '@/types/DummyOverlay';
+import { hasText } from '../hasValue';
 
 export interface AddressSectionProps {
-  readonly profile: UserProfile & DummyOverlay;
+  readonly profile: PublicProfile & DummyOverlay;
 }
 
 export function AddressSection({
@@ -32,15 +33,15 @@ export function AddressSection({
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const chips: ReadonlyArray<{ testID: string; label: string }> = [
-    profile.current_residence_city !== null && {
+    hasText(profile.current_residence_city) && {
       testID: 'address-city-chip',
       label: profile.current_residence_city,
     },
-    profile.district !== null && {
+    hasText(profile.district) && {
       testID: 'address-district-chip',
       label: profile.district,
     },
-    profile.family_residence_address !== null && {
+    hasText(profile.family_residence_address) && {
       testID: 'address-family-chip',
       label: profile.family_residence_address,
     },
