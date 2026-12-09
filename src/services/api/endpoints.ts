@@ -333,7 +333,7 @@ export const blocksApi = {
     request<BlockedUser>({
       method: 'POST',
       path: '/blocks',
-      body: { user_id: userId },
+      body: { userId },
     }),
 
   /**
