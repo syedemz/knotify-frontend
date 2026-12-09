@@ -2,7 +2,7 @@
  * SiblingsSection — renders one card per sibling.
  *
  * Field bindings:
- * - `siblings[]` — one card per entry. Inside each card, `name` / `age` /
+ * - `siblings[]` — one card per entry (wire shape: `sibling_age`). Inside each card, `name` / `age` /
  *   `marital_status` / `gender` / `profession` each hide on null.
  *
  * Section hides if `siblings.length === 0` or `siblings` is undefined.
@@ -16,9 +16,9 @@ import { StyleSheet, Text as RNText, View } from 'react-native';
 import { useTheme } from '@/theme';
 import { textStyles } from '@/theme/typography';
 import type { Theme } from '@/theme/theme';
-import type { UserProfile } from '@/types/api/UserProfile';
+import type { ProfileSibling, UserProfile } from '@/types/api/UserProfile';
 import type { DummyOverlay } from '@/types/DummyOverlay';
-import type { DummySibling } from '@/types/DummySibling';
+import { siblingAge } from '@/features/profile-sections/siblings';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -60,14 +60,15 @@ export function SiblingsSection({
 // ── Internal helpers ──────────────────────────────────────────────────────────
 
 interface SiblingCardProps {
-  readonly sibling: DummySibling;
+  readonly sibling: ProfileSibling;
   readonly index: number;
   readonly styles: ReturnType<typeof createStyles>;
 }
 
 function SiblingCard({ sibling, index, styles }: SiblingCardProps) {
   const hasName = sibling.name !== null;
-  const hasAge = sibling.age !== null;
+  const age = siblingAge(sibling);
+  const hasAge = age !== null;
   const hasMaritalStatus = sibling.marital_status !== null;
   const hasGender = sibling.gender !== null;
   const hasProfession = sibling.profession !== null;
@@ -87,7 +88,7 @@ function SiblingCard({ sibling, index, styles }: SiblingCardProps) {
         )}
         {hasAge && (
           <View style={styles.chip} testID={`sibling-age-chip-${index}`}>
-            <RNText style={styles.chipLabel}>{sibling.age} years</RNText>
+            <RNText style={styles.chipLabel}>{age} years</RNText>
           </View>
         )}
         {hasMaritalStatus && (

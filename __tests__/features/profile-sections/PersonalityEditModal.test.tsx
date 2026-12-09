@@ -42,6 +42,14 @@ jest.mock('@/features/profile/api', () => {
   };
 });
 
+// The modals read the own profile from OwnProfileProvider (single source of
+// truth); serve the same stable fixture the api mock exposes.
+jest.mock('@/state/ownProfile/OwnProfileProvider', () => ({
+  useOwnProfile: () => ({
+    profile: (jest.requireMock('@/features/profile/api') as { __stableProfile: unknown }).__stableProfile,
+  }),
+}));
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function getMock() {
@@ -124,14 +132,22 @@ describe('(c) Save fires mutation with correct preferences diff', () => {
     await act(async () => {
       fireEvent.press(screen.getByTestId('edit-modal-save'));
     });
-    expect(getMock().__mutateAsync).toHaveBeenCalledWith(
-      expect.objectContaining({
-        preferences: expect.objectContaining({
-          personalityTraits: expect.arrayContaining(['Adventurous', 'Ambitious', 'Active Listener']),
-        }),
-      }),
-    );
+    expect(getMock().__mutateAsync).toHaveBeenCalledWith({
+      preferences: {
+        personalityTraits: expect.arrayContaining(['Adventurous', 'Ambitious', 'Active Listener']),
+      },
+    });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('sends only personalityTraits so an earlier about_me is never overwritten', async () => {
+    renderModal(true);
+    fireEvent.press(screen.getByTestId('personality-chip-Active Listener'));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('edit-modal-save'));
+    });
+    const sent = getMock().__mutateAsync.mock.calls[0][0] as { preferences: Record<string, unknown> };
+    expect(Object.keys(sent.preferences)).toEqual(['personalityTraits']);
   });
 });
 

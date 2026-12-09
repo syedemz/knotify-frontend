@@ -54,6 +54,14 @@ jest.mock('@/features/profile/api', () => {
   };
 });
 
+// The modals read the own profile from OwnProfileProvider (single source of
+// truth); serve the same stable fixture the api mock exposes.
+jest.mock('@/state/ownProfile/OwnProfileProvider', () => ({
+  useOwnProfile: () => ({
+    profile: (jest.requireMock('@/features/profile/api') as { __stableProfile: unknown }).__stableProfile,
+  }),
+}));
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function getMock() {

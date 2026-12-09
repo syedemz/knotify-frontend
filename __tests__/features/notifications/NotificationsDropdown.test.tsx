@@ -12,7 +12,8 @@
  */
 
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@/theme';
 import type { AppNotification } from '@/types/api/Notification';
@@ -58,7 +59,7 @@ import { NotificationsDropdown } from '@/features/notifications/components/Notif
 function makeNotification(overrides: Partial<AppNotification> = {}): AppNotification {
   return {
     notification_id: 'notif-1',
-    type: 'friend_request',
+    type: 'friend_request_received',
     actor_user_id: 'user-abc',
     actor_photo_url: null,
     actor_first_name: 'Zara',
@@ -79,12 +80,14 @@ type RenderProps = {
   visible?: boolean;
   onClose?: () => void;
   notifications?: readonly AppNotification[];
+  anchorTop?: number;
 };
 
 function renderDropdown({
   visible = true,
   onClose = jest.fn(),
   notifications = [],
+  anchorTop = 0,
 }: RenderProps = {}) {
   const client = makeClient();
   return render(
@@ -94,6 +97,7 @@ function renderDropdown({
           visible={visible}
           onClose={onClose}
           notifications={notifications}
+          anchorTop={anchorTop}
         />
       </ThemeProvider>
     </QueryClientProvider>,
@@ -169,7 +173,7 @@ describe('NotificationsDropdown — notification rows', () => {
 // ── Item tap ──────────────────────────────────────────────────────────────────
 
 describe('NotificationsDropdown — item tap', () => {
-  it('given a friend_request row tap, calls dispatchNotification with the correct payload', () => {
+  it('given a legacy friend_request row tap, calls dispatchNotification with the correct payload', () => {
     const notification = makeNotification({
       notification_id: 'n1',
       type: 'friend_request',
@@ -201,10 +205,10 @@ describe('NotificationsDropdown — item tap', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('given a chat_message row tap, dispatches with room_id in the payload', () => {
+  it('given a friend_request_accepted row tap, dispatches with room_id and actor user_id', () => {
     const notification = makeNotification({
       notification_id: 'n2',
-      type: 'chat_message',
+      type: 'friend_request_accepted',
       actor_user_id: 'user-abc',
       room_id: 'room-123',
     });
@@ -215,11 +219,140 @@ describe('NotificationsDropdown — item tap', () => {
 
     expect(mockDispatchNotification).toHaveBeenCalledWith(
       expect.objectContaining({
-        type: 'chat_message',
+        type: 'friend_request_accepted',
         room_id: 'room-123',
+        user_id: 'user-abc',
       }),
       expect.anything(),
     );
+  });
+
+  it('given a friend_request_received row tap, dispatches the received type with the actor user_id', () => {
+    renderDropdown({
+      notifications: [
+        makeNotification({
+          notification_id: 'n3',
+          type: 'friend_request_received',
+          actor_user_id: 'user-sender',
+        }),
+      ],
+    });
+
+    fireEvent.press(screen.getByTestId('notification-row-n3'));
+
+    expect(mockDispatchNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'friend_request_received', user_id: 'user-sender' }),
+      expect.anything(),
+    );
+  });
+});
+
+// ── Content ───────────────────────────────────────────────────────────────────
+
+describe('NotificationsDropdown — row content', () => {
+  it('given a friend_request_received row, shows the actor name and the connection-request copy (not the chat copy)', () => {
+    renderDropdown({
+      notifications: [makeNotification({ type: 'friend_request_received', actor_first_name: 'Emad' })],
+    });
+
+    expect(screen.getByText('Emad')).toBeTruthy();
+    expect(screen.getByText(/sent you a connection request/)).toBeTruthy();
+    expect(screen.queryByText(/sent you a message/)).toBeNull();
+  });
+
+  it('given a friend_request_accepted row, shows the accepted copy', () => {
+    renderDropdown({
+      notifications: [makeNotification({ type: 'friend_request_accepted', actor_first_name: 'Zara' })],
+    });
+
+    expect(screen.getByText(/accepted your connection request/)).toBeTruthy();
+  });
+
+  it('given an empty actor first name, falls back to a generic label instead of a leading blank', () => {
+    renderDropdown({
+      notifications: [makeNotification({ actor_first_name: '' })],
+    });
+
+    expect(screen.getByText('Someone')).toBeTruthy();
+  });
+
+  it('given an actor without a photo, shows the first-name initial', () => {
+    renderDropdown({
+      notifications: [makeNotification({ actor_first_name: 'Emad', actor_photo_url: null })],
+    });
+
+    expect(screen.getByText('E')).toBeTruthy();
+  });
+});
+
+// ── Type filtering ────────────────────────────────────────────────────────────
+
+describe('NotificationsDropdown — type filtering', () => {
+  it('given a chat_message notification, does not render a row for it', () => {
+    renderDropdown({
+      notifications: [
+        makeNotification({ notification_id: 'chat-1', type: 'chat_message', room_id: 'r1' }),
+      ],
+    });
+
+    expect(screen.queryByTestId('notification-row-chat-1')).toBeNull();
+  });
+
+  it('given only chat_message notifications, renders the empty state', () => {
+    renderDropdown({
+      notifications: [makeNotification({ notification_id: 'chat-1', type: 'chat_message' })],
+    });
+
+    expect(screen.getByTestId('notifications-empty-state')).toBeTruthy();
+  });
+
+  it('given a mix of types, renders only friend-request rows', () => {
+    renderDropdown({
+      notifications: [
+        makeNotification({ notification_id: 'a', type: 'friend_request_received' }),
+        makeNotification({ notification_id: 'b', type: 'chat_message' }),
+        makeNotification({ notification_id: 'c', type: 'friend_request_accepted' }),
+        makeNotification({ notification_id: 'd', type: 'friend_request' }),
+      ],
+    });
+
+    expect(screen.getByTestId('notification-row-a')).toBeTruthy();
+    expect(screen.queryByTestId('notification-row-b')).toBeNull();
+    expect(screen.getByTestId('notification-row-c')).toBeTruthy();
+    expect(screen.getByTestId('notification-row-d')).toBeTruthy();
+  });
+});
+
+// ── Overlay / positioning ─────────────────────────────────────────────────────
+
+describe('NotificationsDropdown — overlay', () => {
+  it('renders inside a transparent Modal so the backdrop covers the whole screen', () => {
+    const { UNSAFE_getByType } = renderDropdown();
+    const { Modal } = require('react-native') as typeof import('react-native');
+    const modal = UNSAFE_getByType(Modal);
+
+    expect(modal.props.transparent).toBe(true);
+    expect(modal.props.visible).toBe(true);
+  });
+
+  it('given Android back button (onRequestClose), calls onClose', () => {
+    const onClose = jest.fn();
+    const { UNSAFE_getByType } = renderDropdown({ onClose });
+    const { Modal } = require('react-native') as typeof import('react-native');
+
+    act(() => {
+      UNSAFE_getByType(Modal).props.onRequestClose();
+    });
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('anchors the panel just below the supplied header bottom edge with a small gap', () => {
+    renderDropdown({ anchorTop: 100 });
+
+    const style = StyleSheet.flatten(screen.getByTestId('notifications-dropdown').props.style);
+    expect(style.top).toBeGreaterThan(100);
+    expect(style.top).toBeLessThanOrEqual(108);
   });
 });
 

@@ -1,29 +1,28 @@
 /**
  * NotificationsDropdown — bell dropdown panel for the landing header.
  *
- * Renders a positioned panel anchored to the top-right of the screen (via
- * `position: 'absolute'`). Lists the 10 most recent notifications from
- * `useNotificationsQuery`, newest-first. Each row shows:
+ * Renders in a transparent full-screen `Modal` so that:
  *
- * - Actor avatar (from `actor_photo_url`, falling back to initials).
- * - Body text interpolated from `t('notifications.<type>.body')` with the
- *   actor's first name.
- * - Relative timestamp (`t('notifications.timestamp.*')`).
+ * - the backdrop covers the whole screen (tapping anywhere outside closes it,
+ *   including on Android where touches outside a parent's bounds are dropped);
+ * - the Android back button closes it (`onRequestClose`);
+ * - the panel can be anchored just BELOW the header (`anchorTop`) instead of
+ *   overlapping the header icons.
  *
- * Tapping a row calls `dispatchNotification` (the shared routing helper from
- * `notificationHandlers.ts`) and closes the dropdown.
+ * Only friend-request lifecycle rows are shown (see `bellNotifications.ts`);
+ * chat messages are intentionally filtered out. Each row shows the actor's
+ * avatar (photo, falling back to the first-name initial), a bold name + action
+ * text, and a relative timestamp. Tapping a row calls `dispatchNotification`
+ * (shared with push taps) and closes the dropdown.
  *
  * Empty state: `t('notifications.empty')`.
- *
- * **Implementation note:** `position: 'absolute'` is used instead of a
- * `Modal` to avoid safe-area conflicts on iOS. The panel is clipped to the
- * screen via `maxHeight` and uses `ScrollView` for the list.
  *
  * @module features/notifications/components/NotificationsDropdown
  */
 
 import React, { useCallback, useMemo } from 'react';
 import {
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -42,6 +41,7 @@ import {
   dispatchNotification,
 } from '@/services/push/notificationHandlers';
 import { navigationRef } from '@/navigation/navigationRef';
+import { isBellNotification } from '@/features/notifications/bellNotifications';
 import { useCreateOrGetRoomMutation } from '@/features/chat/api';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -64,6 +64,11 @@ export interface NotificationsDropdownProps {
    * Typically `useNotificationsQuery().data ?? []`.
    */
   readonly notifications: readonly AppNotification[];
+  /**
+   * Window-relative Y coordinate of the header's bottom edge (safe-area inset
+   * already included). The panel is placed a small gap below it.
+   */
+  readonly anchorTop: number;
   /**
    * Optional testID for the outer panel (used in tests).
    *
@@ -95,48 +100,47 @@ function formatRelativeTime(isoString: string): string {
 }
 
 /**
- * Returns the body text for a notification row by interpolating the actor's
- * first name into the type-specific label.
- *
- * Falls back to the `chat_message` body for unknown types so a rogue type
- * never crashes the render.
+ * Returns the name shown for a notification's actor, falling back to a
+ * generic label when the backend has no first name.
  *
  * @param notification - The notification row.
- * @returns Localised body string.
  */
-function formatNotificationBody(notification: AppNotification): string {
-  const name = notification.actor_first_name ?? '';
-  const knownTypes = ['friend_request', 'friend_request_accepted', 'chat_message'] as const;
-  type KnownType = (typeof knownTypes)[number];
+function formatActorName(notification: AppNotification): string {
+  const name = notification.actor_first_name.trim();
+  return name === '' ? t('notifications.unknownActor') : name;
+}
 
-  const isKnown = (t: string): t is KnownType =>
-    (knownTypes as readonly string[]).includes(t);
-
-  const bodyKey = isKnown(notification.type)
-    ? (`notifications.${notification.type}.body` as const)
-    : 'notifications.chat_message.body';
-
-  return t(bodyKey).replace('{name}', name);
+/**
+ * Returns the action text (without the actor name) for a bell notification.
+ * `friend_request` is the legacy alias of `friend_request_received`.
+ *
+ * @param notification - A bell-renderable notification row.
+ */
+function formatActionText(notification: AppNotification): string {
+  return notification.type === 'friend_request_accepted'
+    ? t('notifications.friend_request_accepted.action')
+    : t('notifications.friend_request_received.action');
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
 /**
- * Absolute-positioned notification dropdown panel.
+ * Bell dropdown rendered in a transparent full-screen modal.
  *
- * Renders nothing when `visible === false` so the caller does not need to
- * unmount it — the panel simply has zero height when hidden.
+ * Renders nothing when `visible === false`.
  */
 export function NotificationsDropdown({
   visible,
   onClose,
   notifications,
+  anchorTop,
   testID = 'notifications-dropdown',
 }: NotificationsDropdownProps): React.ReactElement | null {
   const theme = useTheme();
   const queryClient = useQueryClient();
   const createOrGetRoom = useCreateOrGetRoomMutation();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createStyles(theme, anchorTop), [theme, anchorTop]);
+  const rows = useMemo(() => notifications.filter(isBellNotification), [notifications]);
 
   /**
    * Handles a tap on a notification row: dispatches the deep-link navigation
@@ -164,8 +168,14 @@ export function NotificationsDropdown({
   if (!visible) return null;
 
   return (
-    <>
-      {/* Invisible touch-absorbing backdrop — tapping outside closes the panel */}
+    <Modal
+      transparent
+      visible
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
+      {/* Full-screen invisible backdrop — tapping outside the panel closes it */}
       <Pressable
         style={styles.backdrop}
         onPress={onClose}
@@ -174,117 +184,118 @@ export function NotificationsDropdown({
         testID="notifications-dropdown-backdrop"
       />
 
-      {/* Dropdown panel */}
-      <View style={styles.panel} testID={testID} pointerEvents="box-none">
+      <View style={styles.panel} testID={testID}>
         <ScrollView
           style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {notifications.length === 0 ? (
+          {rows.length === 0 ? (
             <View style={styles.emptyRow} testID="notifications-empty-state">
               <RNText style={[textStyles.body.md, styles.emptyText]}>
                 {t('notifications.empty')}
               </RNText>
             </View>
           ) : (
-            notifications.map((notification) => (
-              <Pressable
-                key={notification.notification_id}
-                style={[
-                  styles.row,
-                  notification.read_at === null && styles.rowUnread,
-                ]}
-                onPress={() => handleItemPress(notification)}
-                accessibilityRole="button"
-                accessibilityLabel={formatNotificationBody(notification)}
-                testID={`notification-row-${notification.notification_id}`}
-              >
-                {/* Actor avatar */}
-                <Avatar
-                  uri={notification.actor_photo_url ?? undefined}
-                  initials={(notification.actor_first_name ?? '?').slice(0, 1).toUpperCase()}
-                  size="sm"
-                  accessibilityLabel={notification.actor_first_name ?? ''}
-                />
+            rows.map((notification) => {
+              const actorName = formatActorName(notification);
+              const actionText = formatActionText(notification);
+              const isUnread = notification.read_at === null;
+              return (
+                <Pressable
+                  key={notification.notification_id}
+                  style={[styles.row, isUnread && styles.rowUnread]}
+                  onPress={() => handleItemPress(notification)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${actorName} ${actionText}`}
+                  testID={`notification-row-${notification.notification_id}`}
+                >
+                  <Avatar
+                    uri={notification.actor_photo_url ?? undefined}
+                    initials={actorName.slice(0, 1)}
+                    size="md"
+                    accessibilityLabel={actorName}
+                  />
 
-                {/* Body + timestamp */}
-                <View style={styles.textBlock}>
-                  <RNText
-                    style={[textStyles.body.sm, styles.bodyText]}
-                    numberOfLines={2}
-                  >
-                    {formatNotificationBody(notification)}
-                  </RNText>
-                  <RNText style={[textStyles.caption, styles.timestampText]}>
-                    {formatRelativeTime(notification.created_at)}
-                  </RNText>
-                </View>
+                  <View style={styles.textBlock}>
+                    <RNText
+                      style={[textStyles.body.sm, styles.bodyText]}
+                      numberOfLines={2}
+                    >
+                      <RNText style={[textStyles.label.sm, styles.actorName]}>
+                        {actorName}
+                      </RNText>
+                      {` ${actionText}`}
+                    </RNText>
+                    <RNText style={[textStyles.caption, styles.timestampText]}>
+                      {formatRelativeTime(notification.created_at)}
+                    </RNText>
+                  </View>
 
-                {/* Unread indicator dot */}
-                {notification.read_at === null && (
-                  <View style={styles.unreadDot} testID="notification-unread-dot" />
-                )}
-              </Pressable>
-            ))
+                  {isUnread && (
+                    <View style={styles.unreadDot} testID="notification-unread-dot" />
+                  )}
+                </Pressable>
+              );
+            })
           )}
         </ScrollView>
       </View>
-    </>
+    </Modal>
   );
 }
 
 // ── Styles ─────────────────────────────────────────────────────────────────────
 
-function createStyles(theme: Theme) {
+function createStyles(theme: Theme, anchorTop: number) {
   return StyleSheet.create({
-    // Full-screen invisible backdrop — sits below the panel in z-order but
-    // above the rest of the screen content so taps outside the panel close it.
+    // Full-screen invisible backdrop inside the Modal.
     backdrop: {
       position: 'absolute',
       top: 0,
       left: 0,
       right: 0,
       bottom: 0,
-      zIndex: 10,
     },
-    // Dropdown panel anchored to the top-right of the screen, below the header.
+    // Panel hangs just below the header's bottom edge, inset from the right.
     panel: {
       position: 'absolute',
-      top: 0,
-      right: theme.spacing.md,
-      width: 300,
-      maxHeight: 380,
+      top: anchorTop + theme.spacing.xs,
+      right: theme.spacing.sm,
+      width: 320,
+      maxHeight: 420,
       backgroundColor: theme.colors.bg.elevated,
-      borderRadius: theme.radii.md,
+      borderRadius: theme.radii.lg,
       borderWidth: 1,
       borderColor: theme.colors.border.default,
-      zIndex: 11,
       ...theme.shadows.md,
       overflow: 'hidden',
     },
     scroll: {
-      flex: 1,
+      flexGrow: 0,
     },
     scrollContent: {
       paddingVertical: theme.spacing.xs,
     },
     row: {
       flexDirection: 'row',
-      alignItems: 'flex-start',
+      alignItems: 'center',
       paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
-      gap: theme.spacing.sm,
+      paddingVertical: theme.spacing.md,
+      gap: theme.spacing.md,
     },
     rowUnread: {
       backgroundColor: theme.colors.bg.muted,
     },
     textBlock: {
       flex: 1,
-      gap: theme.spacing.xs,
+      gap: theme.spacing.xxs,
     },
     bodyText: {
+      color: theme.colors.text.secondary,
+    },
+    actorName: {
       color: theme.colors.text.primary,
     },
     timestampText: {
@@ -295,12 +306,11 @@ function createStyles(theme: Theme) {
       height: 8,
       borderRadius: 4,
       backgroundColor: theme.colors.notification.dot,
-      marginTop: 4,
       flexShrink: 0,
     },
     emptyRow: {
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.lg,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.xxl,
       alignItems: 'center',
     },
     emptyText: {

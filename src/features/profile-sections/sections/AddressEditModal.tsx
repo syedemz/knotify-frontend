@@ -25,7 +25,8 @@ import { FormField, TextInput, CountryPicker } from '@/components';
 import { useTheme } from '@/theme';
 import type { Theme } from '@/theme/theme';
 import { t } from '@/labels';
-import { useProfileQuery, useUpdateProfileMutation } from '@/features/profile/api';
+import { useUpdateProfileMutation } from '@/features/profile/api';
+import { useOwnProfile } from '@/state/ownProfile/OwnProfileProvider';
 import { countries } from '@/config/countries';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -61,7 +62,7 @@ export function AddressEditModal({
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const { data: profile } = useProfileQuery('me');
+  const { profile } = useOwnProfile();
 
   const currentCountry = profile?.current_residence_country ?? '';
   const currentCountryCode = profile?.resident_country_code ?? '';

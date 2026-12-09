@@ -52,12 +52,20 @@ export type OwnProfileStatus = 'idle' | 'loading' | 'ready' | 'error';
  *   - `'error'` — the network fetch failed AND no cached snapshot is available
  * - `error`: the last network error, if any (cleared on next successful fetch).
  * - `refresh`: forces a network fetch; resolves when the fetch settles.
+ * - `applyServerProfile`: replaces the profile with an authoritative server
+ *   response (e.g. the `PATCH /profile/me` 200 body) and writes it through to
+ *   the AsyncStorage cache. Every consumer re-renders with the new value.
+ * - `getLatestProfile`: returns the freshest profile at call time (reads a ref,
+ *   so it is never a stale render closure). Use it when building a PATCH from
+ *   existing data.
  */
 export interface OwnProfileContextValue {
   readonly profile: UserProfile | null;
   readonly status: OwnProfileStatus;
   readonly error: Error | null;
   readonly refresh: () => Promise<void>;
+  readonly applyServerProfile: (profile: UserProfile) => void;
+  readonly getLatestProfile: () => UserProfile | null;
 }
 
 const OwnProfileContext = createContext<OwnProfileContextValue | undefined>(
@@ -82,6 +90,10 @@ export function OwnProfileProvider({
   const [status, setStatus] = useState<OwnProfileStatus>('idle');
   const [error, setError] = useState<Error | null>(null);
 
+  // Mirror of `profile` that is updated synchronously on every write, so
+  // `getLatestProfile()` never returns a value captured by an old render.
+  const latestProfileRef = useRef<UserProfile | null>(null);
+
   // Guard against setState-after-unmount races.
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -91,13 +103,37 @@ export function OwnProfileProvider({
     };
   }, []);
 
+  // ── Profile writes ─────────────────────────────────────────────────────────
+
+  const commitProfile = useCallback((next: UserProfile | null): void => {
+    latestProfileRef.current = next;
+    setProfile(next);
+  }, []);
+
+  const applyServerProfile = useCallback(
+    (next: UserProfile): void => {
+      commitProfile(next);
+      setStatus('ready');
+      setError(null);
+      saveCachedOwnProfile(next).catch((err) => {
+        console.warn('[OwnProfileProvider] failed to persist profile cache', err);
+      });
+    },
+    [commitProfile],
+  );
+
+  const getLatestProfile = useCallback(
+    (): UserProfile | null => latestProfileRef.current,
+    [],
+  );
+
   // ── Core fetch routine ─────────────────────────────────────────────────────
 
   const fetchFromNetwork = useCallback(async (): Promise<void> => {
     try {
       const fresh = await profileApi.getMe();
       if (!mountedRef.current) return;
-      setProfile(fresh);
+      commitProfile(fresh);
       setStatus('ready');
       setError(null);
       // Write-through: next cold boot paints instantly.
@@ -111,7 +147,7 @@ export function OwnProfileProvider({
       // Only flip to error if we have no cached data to fall back on.
       setStatus((prev) => (prev === 'ready' ? 'ready' : 'error'));
     }
-  }, []);
+  }, [commitProfile]);
 
   // ── React to auth status transitions ───────────────────────────────────────
 
@@ -126,7 +162,7 @@ export function OwnProfileProvider({
           const cached = await getCachedOwnProfile();
           if (cancelled || !mountedRef.current) return;
           if (cached !== null) {
-            setProfile(cached);
+            commitProfile(cached);
             setStatus('ready');
           }
         } catch (err) {
@@ -137,7 +173,7 @@ export function OwnProfileProvider({
         await fetchFromNetwork();
       } else if (authStatus === 'unauthenticated') {
         // Clear the cache + reset state so the next sign-in starts clean.
-        setProfile(null);
+        commitProfile(null);
         setStatus('idle');
         setError(null);
         clearCachedOwnProfile().catch((err) => {
@@ -151,7 +187,7 @@ export function OwnProfileProvider({
     return () => {
       cancelled = true;
     };
-  }, [authStatus, fetchFromNetwork]);
+  }, [authStatus, fetchFromNetwork, commitProfile]);
 
   // ── Public API ─────────────────────────────────────────────────────────────
 
@@ -161,8 +197,10 @@ export function OwnProfileProvider({
       status,
       error,
       refresh: fetchFromNetwork,
+      applyServerProfile,
+      getLatestProfile,
     }),
-    [profile, status, error, fetchFromNetwork],
+    [profile, status, error, fetchFromNetwork, applyServerProfile, getLatestProfile],
   );
 
   return (

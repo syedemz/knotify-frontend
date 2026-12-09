@@ -4,16 +4,17 @@
  *
  * Acceptance criteria covered:
  *
- * (a) Optimistic update: `onMutate` merges the patch into `['profile', 'me']`
- *     cache immediately.
- * (b) Rollback: `onError` restores the `['profile', 'me']` cache to its prior
- *     state via the context returned by `onMutate`.
+ * (a) Fresh own profile: on success the PATCH response is applied to the
+ *     `OwnProfileProvider` so every consumer (MyProfileScreen, Menu, ...)
+ *     updates immediately and the AsyncStorage cache is refreshed.
+ * (b) Preferences merge: a patch carrying `preferences` is merged over the
+ *     LATEST own profile's preferences at save time, so saving one preference
+ *     key never wipes the others.
  * (c) `immutable_field` toast: when `error.code === 'immutable_field'`, the
  *     `onError` callback receives `t('profileEdit.immutableFieldError')`.
  * (d) Generic toast: for all other errors, the callback receives
  *     `t('profileEdit.updateError')`.
- * (e) onSuccess invalidates all six target caches:
- *     - `['profile', 'me']`
+ * (e) onSuccess invalidates all five target caches:
  *     - `['deck', *]` prefix predicate
  *     - `['profile', <userId>]` prefix predicate
  *     - `['friends']`
@@ -73,6 +74,18 @@ jest.mock('@/labels', () => ({
   t: (key: string) => `label:${key}`,
 }));
 
+// Mock the own-profile provider — the mutation applies the server response to
+// it and reads the latest profile from it at save time.
+const mockApplyServerProfile = jest.fn();
+let mockLatestProfile: unknown = null;
+
+jest.mock('@/state/ownProfile/OwnProfileProvider', () => ({
+  useOwnProfile: () => ({
+    applyServerProfile: (...args: unknown[]) => mockApplyServerProfile(...args),
+    getLatestProfile: () => mockLatestProfile,
+  }),
+}));
+
 // Mock friends and chat api for their exported constants.
 jest.mock('@/features/friends/api', () => ({
   FRIENDS_QUERY_KEY: ['friends'],
@@ -90,7 +103,6 @@ jest.mock('@/features/chat/api', () => ({
 
 import {
   useUpdateProfileMutation,
-  OWN_PROFILE_QUERY_KEY,
   profileQueryKey,
 } from '@/features/profile/api';
 import { ApiError } from '@/services/api/errors';
@@ -187,114 +199,111 @@ function makeWrapperWithClient(): {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockLatestProfile = null;
 });
 
-// ── OWN_PROFILE_QUERY_KEY ─────────────────────────────────────────────────────
+// ── (a) Applies the server response to the own-profile provider ──────────────
 
-describe("OWN_PROFILE_QUERY_KEY", () => {
-  it("equals ['profile', 'me']", () => {
-    expect(OWN_PROFILE_QUERY_KEY).toEqual(['profile', 'me']);
-  });
-});
+describe("useUpdateProfileMutation — (a) applies server response to OwnProfileProvider", () => {
+  it("given a successful PATCH, applyServerProfile receives the server's full profile", async () => {
+    const serverProfile = { ...STUB_PROFILE, job_title: 'Senior Engineer' };
+    mockUpdateMe.mockResolvedValue(serverProfile);
 
-// ── (a) Optimistic update ─────────────────────────────────────────────────────
-
-describe("useUpdateProfileMutation — (a) optimistic cache write", () => {
-  it("given a seeded cache, onMutate merges the patch into ['profile', 'me'] before the server responds", async () => {
-    // Mutation that never resolves so we can observe the interim cache state.
-    mockUpdateMe.mockReturnValue(new Promise(() => undefined));
-
-    const { wrapper, client } = makeWrapperWithClient();
-    client.setQueryData<UserProfile>(OWN_PROFILE_QUERY_KEY, STUB_PROFILE);
-
-    const { result } = renderHook(() => useUpdateProfileMutation(), { wrapper });
-
-    await act(async () => {
-      result.current.mutate({ job_title: 'Senior Engineer' });
-      // Allow onMutate (async) to run through cancelQueries + setQueryData.
-      await new Promise((resolve) => setTimeout(resolve, 20));
+    const { result } = renderHook(() => useUpdateProfileMutation(), {
+      wrapper: makeWrapper(),
     });
 
-    const cached = client.getQueryData<UserProfile>(OWN_PROFILE_QUERY_KEY);
-    expect(cached?.job_title).toBe('Senior Engineer');
-    // Unchanged fields are preserved.
-    expect(cached?.first_name).toBe('Ali');
-    expect(cached?.email).toBe('me@example.com');
-  });
-
-  it("given multiple patch fields, onMutate merges all of them into the cache", async () => {
-    mockUpdateMe.mockReturnValue(new Promise(() => undefined));
-
-    const { wrapper, client } = makeWrapperWithClient();
-    client.setQueryData<UserProfile>(OWN_PROFILE_QUERY_KEY, STUB_PROFILE);
-
-    const { result } = renderHook(() => useUpdateProfileMutation(), { wrapper });
-
     await act(async () => {
-      result.current.mutate({ job_title: 'CTO', employer_name: 'StartupCo' });
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await result.current.mutateAsync({ job_title: 'Senior Engineer' });
     });
 
-    const cached = client.getQueryData<UserProfile>(OWN_PROFILE_QUERY_KEY);
-    expect(cached?.job_title).toBe('CTO');
-    expect(cached?.employer_name).toBe('StartupCo');
+    expect(mockApplyServerProfile).toHaveBeenCalledTimes(1);
+    expect(mockApplyServerProfile).toHaveBeenCalledWith(serverProfile);
   });
 
-  it("when cache is empty, onMutate writes the patch directly to the cache", async () => {
-    mockUpdateMe.mockReturnValue(new Promise(() => undefined));
-
-    const { wrapper, client } = makeWrapperWithClient();
-    // No pre-seeded cache.
-
-    const { result } = renderHook(() => useUpdateProfileMutation(), { wrapper });
-
-    await act(async () => {
-      result.current.mutate({ job_title: 'Architect' });
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
-
-    const cached = client.getQueryData<UserProfile>(OWN_PROFILE_QUERY_KEY);
-    // The patch itself is written as the cache value when no prior data exists.
-    expect(cached).toBeDefined();
-  });
-});
-
-// ── (b) Rollback on error ──────────────────────────────────────────────────────
-
-describe("useUpdateProfileMutation — (b) rollback on error", () => {
-  it("given a failed mutation, restores ['profile', 'me'] cache to the pre-optimistic snapshot", async () => {
+  it("given a failed PATCH, applyServerProfile is NOT called (the screen keeps the last good profile)", async () => {
     mockUpdateMe.mockRejectedValue(new Error('server error'));
 
-    const { wrapper, client } = makeWrapperWithClient();
-    client.setQueryData<UserProfile>(OWN_PROFILE_QUERY_KEY, STUB_PROFILE);
-
-    const { result } = renderHook(() => useUpdateProfileMutation(), { wrapper });
+    const { result } = renderHook(() => useUpdateProfileMutation(), {
+      wrapper: makeWrapper(),
+    });
 
     await act(async () => {
       result.current.mutate({ job_title: 'Senior Engineer' });
       await new Promise((resolve) => setTimeout(resolve, 100));
     });
 
-    const cached = client.getQueryData<UserProfile>(OWN_PROFILE_QUERY_KEY);
-    // The cache should be rolled back to the original value.
-    expect(cached?.job_title).toBe('Software Engineer');
+    expect(mockApplyServerProfile).not.toHaveBeenCalled();
   });
+});
 
-  it("given rollback, all original fields are preserved exactly", async () => {
-    mockUpdateMe.mockRejectedValue(new Error('server error'));
+// ── (b) Preferences merge at save time ────────────────────────────────────────
 
-    const { wrapper, client } = makeWrapperWithClient();
-    client.setQueryData<UserProfile>(OWN_PROFILE_QUERY_KEY, STUB_PROFILE);
+describe("useUpdateProfileMutation — (b) preferences are merged over the latest profile", () => {
+  it("given the latest profile already has about_me, when a patch only carries personalityTraits, then about_me is preserved in the PATCH body", async () => {
+    mockLatestProfile = { ...STUB_PROFILE, preferences: { about_me: 'Hello there' } };
+    mockUpdateMe.mockResolvedValue(STUB_PROFILE);
 
-    const { result } = renderHook(() => useUpdateProfileMutation(), { wrapper });
-
-    await act(async () => {
-      result.current.mutate({ job_title: 'Director', employer_name: 'BigCorp' });
-      await new Promise((resolve) => setTimeout(resolve, 100));
+    const { result } = renderHook(() => useUpdateProfileMutation(), {
+      wrapper: makeWrapper(),
     });
 
-    const cached = client.getQueryData<UserProfile>(OWN_PROFILE_QUERY_KEY);
-    expect(cached).toEqual(STUB_PROFILE);
+    await act(async () => {
+      await result.current.mutateAsync({
+        preferences: { personalityTraits: ['Ambitious'] },
+      });
+    });
+
+    expect(mockUpdateMe).toHaveBeenCalledWith({
+      preferences: { about_me: 'Hello there', personalityTraits: ['Ambitious'] },
+    });
+  });
+
+  it("given the patch overwrites a key that already exists, the patch value wins", async () => {
+    mockLatestProfile = { ...STUB_PROFILE, preferences: { about_me: 'old', keep: 1 } };
+    mockUpdateMe.mockResolvedValue(STUB_PROFILE);
+
+    const { result } = renderHook(() => useUpdateProfileMutation(), {
+      wrapper: makeWrapper(),
+    });
+
+    await act(async () => {
+      await result.current.mutateAsync({ preferences: { about_me: 'new' } });
+    });
+
+    expect(mockUpdateMe).toHaveBeenCalledWith({
+      preferences: { about_me: 'new', keep: 1 },
+    });
+  });
+
+  it("given no latest profile (or null preferences), the patch preferences are sent as-is", async () => {
+    mockLatestProfile = { ...STUB_PROFILE, preferences: null };
+    mockUpdateMe.mockResolvedValue(STUB_PROFILE);
+
+    const { result } = renderHook(() => useUpdateProfileMutation(), {
+      wrapper: makeWrapper(),
+    });
+
+    await act(async () => {
+      await result.current.mutateAsync({ preferences: { about_me: 'x' } });
+    });
+
+    expect(mockUpdateMe).toHaveBeenCalledWith({ preferences: { about_me: 'x' } });
+  });
+
+  it("given a patch without preferences, the body is untouched", async () => {
+    mockLatestProfile = { ...STUB_PROFILE, preferences: { about_me: 'keep me' } };
+    mockUpdateMe.mockResolvedValue(STUB_PROFILE);
+
+    const { result } = renderHook(() => useUpdateProfileMutation(), {
+      wrapper: makeWrapper(),
+    });
+
+    await act(async () => {
+      await result.current.mutateAsync({ job_title: 'CTO' });
+    });
+
+    expect(mockUpdateMe).toHaveBeenCalledWith({ job_title: 'CTO' });
   });
 });
 
@@ -410,33 +419,7 @@ describe("useUpdateProfileMutation — (d) generic toast for non-immutable-field
 
 // ── (e) onSuccess invalidations ───────────────────────────────────────────────
 
-describe("useUpdateProfileMutation — (e) onSuccess invalidates all six cache targets", () => {
-  it("invalidates ['profile', 'me'] on success", async () => {
-    mockUpdateMe.mockResolvedValue({ ...STUB_PROFILE, job_title: 'VP Engineering' });
-
-    const { wrapper, client } = makeWrapperWithClient();
-    const invalidateSpy = jest.spyOn(client, 'invalidateQueries');
-
-    const { result } = renderHook(() => useUpdateProfileMutation(), { wrapper });
-
-    await act(async () => {
-      result.current.mutate({ job_title: 'VP Engineering' });
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    });
-
-    const ownProfileCall = invalidateSpy.mock.calls.find((call) => {
-      const arg = call[0];
-      if (!arg || typeof arg !== 'object') return false;
-      if ('queryKey' in arg) {
-        return JSON.stringify(arg.queryKey) === JSON.stringify(['profile', 'me']);
-      }
-      return false;
-    });
-    expect(ownProfileCall).toBeDefined();
-
-    invalidateSpy.mockRestore();
-  });
-
+describe("useUpdateProfileMutation — (e) onSuccess invalidates all five cache targets", () => {
   it("invalidates ['deck', *] entries via predicate on success", async () => {
     mockUpdateMe.mockResolvedValue({ ...STUB_PROFILE, job_title: 'CTO' });
 
@@ -597,7 +580,7 @@ describe("useUpdateProfileMutation — (e) onSuccess invalidates all six cache t
     invalidateSpy.mockRestore();
   });
 
-  it("all six invalidation targets fire in a single successful mutation", async () => {
+  it("all five invalidation targets fire in a single successful mutation", async () => {
     mockUpdateMe.mockResolvedValue({ ...STUB_PROFILE, job_title: 'CTO' });
 
     const { wrapper, client } = makeWrapperWithClient();
@@ -612,15 +595,7 @@ describe("useUpdateProfileMutation — (e) onSuccess invalidates all six cache t
 
     const calls = invalidateSpy.mock.calls;
 
-    // 1. ['profile', 'me']
-    const hasOwnProfile = calls.some((call) => {
-      const arg = call[0];
-      return arg && typeof arg === 'object' && 'queryKey' in arg &&
-        JSON.stringify(arg.queryKey) === JSON.stringify(['profile', 'me']);
-    });
-    expect(hasOwnProfile).toBe(true);
-
-    // 2. ['deck', *] predicate
+    // 1. ['deck', *] predicate
     const hasDeckPredicate = calls.some((call) => {
       const arg = call[0];
       if (!arg || typeof arg !== 'object' || !('predicate' in arg)) return false;
@@ -629,7 +604,7 @@ describe("useUpdateProfileMutation — (e) onSuccess invalidates all six cache t
     });
     expect(hasDeckPredicate).toBe(true);
 
-    // 3. ['profile', <userId>] predicate
+    // 2. ['profile', <userId>] predicate
     const hasProfilePredicate = calls.some((call) => {
       const arg = call[0];
       if (!arg || typeof arg !== 'object' || !('predicate' in arg)) return false;
@@ -638,7 +613,7 @@ describe("useUpdateProfileMutation — (e) onSuccess invalidates all six cache t
     });
     expect(hasProfilePredicate).toBe(true);
 
-    // 4. ['friends']
+    // 3. ['friends']
     const hasFriends = calls.some((call) => {
       const arg = call[0];
       return arg && typeof arg === 'object' && 'queryKey' in arg &&
@@ -646,7 +621,7 @@ describe("useUpdateProfileMutation — (e) onSuccess invalidates all six cache t
     });
     expect(hasFriends).toBe(true);
 
-    // 5. ['rooms']
+    // 4. ['rooms']
     const hasRooms = calls.some((call) => {
       const arg = call[0];
       return arg && typeof arg === 'object' && 'queryKey' in arg &&
@@ -654,7 +629,7 @@ describe("useUpdateProfileMutation — (e) onSuccess invalidates all six cache t
     });
     expect(hasRooms).toBe(true);
 
-    // 6. ['can-request', *] predicate
+    // 5. ['can-request', *] predicate
     const hasCanRequestPredicate = calls.some((call) => {
       const arg = call[0];
       if (!arg || typeof arg !== 'object' || !('predicate' in arg)) return false;

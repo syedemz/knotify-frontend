@@ -41,11 +41,11 @@ jest.mock('@/features/profile/api', () => {
   const mockStableProfile = {
     first_name: 'Ali',
     last_name: 'Khan',
-    // DummyOverlay.siblings — cast in the component
+    // GET /v1/profile/me wire shape: `sibling_age` (DB TEXT, so a string).
     siblings: [
       {
         name: 'Zara Khan',
-        age: 24,
+        sibling_age: '24',
         marital_status: 'Never Married',
         gender: 'Female',
         profession: 'Doctor',
@@ -54,6 +54,7 @@ jest.mock('@/features/profile/api', () => {
   };
   return {
     __mutateAsync: mockMutateAsync,
+    __stableProfile: mockStableProfile,
     useProfileQuery: jest.fn(() => ({ data: mockStableProfile, isLoading: false })),
     useUpdateProfileMutation: jest.fn(() => ({
       mutateAsync: mockMutateAsync,
@@ -63,6 +64,14 @@ jest.mock('@/features/profile/api', () => {
     profileQueryKey: (userId: string) => ['profile', userId],
   };
 });
+
+// The modals read the own profile from OwnProfileProvider (single source of
+// truth); serve the same stable fixture the api mock exposes.
+jest.mock('@/state/ownProfile/OwnProfileProvider', () => ({
+  useOwnProfile: () => ({
+    profile: (jest.requireMock('@/features/profile/api') as { __stableProfile: unknown }).__stableProfile,
+  }),
+}));
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 

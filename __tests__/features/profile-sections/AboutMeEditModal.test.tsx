@@ -45,6 +45,14 @@ jest.mock('@/features/profile/api', () => {
   };
 });
 
+// The modals read the own profile from OwnProfileProvider (single source of
+// truth); serve the same stable fixture the api mock exposes.
+jest.mock('@/state/ownProfile/OwnProfileProvider', () => ({
+  useOwnProfile: () => ({
+    profile: (jest.requireMock('@/features/profile/api') as { __stableProfile: unknown }).__stableProfile,
+  }),
+}));
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function getMock() {
@@ -119,10 +127,20 @@ describe('(c) Save fires mutation with correct payload', () => {
     await act(async () => {
       fireEvent.press(screen.getByTestId('edit-modal-save'));
     });
-    expect(getMock().__mutateAsync).toHaveBeenCalledWith(
-      expect.objectContaining({ preferences: expect.objectContaining({ about_me: 'New bio' }) }),
-    );
+    expect(getMock().__mutateAsync).toHaveBeenCalledWith({
+      preferences: { about_me: 'New bio' },
+    });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('sends only its own preference key (the mutation merges the rest from the latest profile)', async () => {
+    renderModal(true);
+    fireEvent.changeText(screen.getByLabelText('Bio'), 'Another bio');
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('edit-modal-save'));
+    });
+    const sent = getMock().__mutateAsync.mock.calls[0][0] as { preferences: Record<string, unknown> };
+    expect(Object.keys(sent.preferences)).toEqual(['about_me']);
   });
 });
 

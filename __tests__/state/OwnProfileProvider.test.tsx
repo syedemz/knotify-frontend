@@ -239,3 +239,60 @@ describe("useOwnProfile — refresh()", () => {
     expect(result.current.profile?.first_name).toBe("Second");
   });
 });
+
+// ── (g) applyServerProfile() ─────────────────────────────────────────────────
+
+describe("useOwnProfile — applyServerProfile()", () => {
+  it("given a ready profile, when applyServerProfile is called, then consumers see the new profile immediately without a network fetch", async () => {
+    mockAuthState.status = "authenticated";
+    mockGetMe.mockResolvedValue(makeProfile({ first_name: "Before" }));
+
+    const { result } = renderHook(() => useOwnProfile(), { wrapper: makeWrapper() });
+    await waitFor(() => {
+      expect(result.current.profile?.first_name).toBe("Before");
+    });
+    mockGetMe.mockClear();
+
+    await act(async () => {
+      result.current.applyServerProfile(makeProfile({ first_name: "After" }));
+    });
+
+    expect(result.current.profile?.first_name).toBe("After");
+    expect(mockGetMe).not.toHaveBeenCalled();
+  });
+
+  it("persists the applied profile to the AsyncStorage cache", async () => {
+    mockAuthState.status = "authenticated";
+    mockGetMe.mockResolvedValue(makeProfile({ first_name: "Before" }));
+
+    const { result } = renderHook(() => useOwnProfile(), { wrapper: makeWrapper() });
+    await waitFor(() => {
+      expect(result.current.status).toBe("ready");
+    });
+
+    await act(async () => {
+      result.current.applyServerProfile(makeProfile({ first_name: "Saved" }));
+    });
+
+    await waitFor(() => {
+      const parsed = JSON.parse(mockStore[OWN_PROFILE_STORAGE_KEY] as string) as UserProfile;
+      expect(parsed.first_name).toBe("Saved");
+    });
+  });
+
+  it("getLatestProfile returns the applied profile synchronously, before React re-renders", async () => {
+    mockAuthState.status = "authenticated";
+    mockGetMe.mockResolvedValue(makeProfile({ first_name: "Before" }));
+
+    const { result } = renderHook(() => useOwnProfile(), { wrapper: makeWrapper() });
+    await waitFor(() => {
+      expect(result.current.status).toBe("ready");
+    });
+
+    const { getLatestProfile, applyServerProfile } = result.current;
+    await act(async () => {
+      applyServerProfile(makeProfile({ first_name: "Latest" }));
+      expect(getLatestProfile()?.first_name).toBe("Latest");
+    });
+  });
+});

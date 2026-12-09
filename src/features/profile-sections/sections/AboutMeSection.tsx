@@ -1,11 +1,13 @@
 /**
- * AboutMeSection — renders marital status and children status chips.
+ * AboutMeSection — renders the free-text bio plus marital status and
+ * children status chips.
  *
  * Field bindings:
+ * - `preferences.about_me` — bio text; hides if missing or blank.
  * - `marital_status` — chip; hides if null.
  * - `has_children` — chip; hides if null.
  *
- * Section hides if both fields are null.
+ * Section hides if the bio and both chips are all absent.
  *
  * @module features/profile-sections/sections/AboutMeSection
  */
@@ -31,16 +33,24 @@ export function AboutMeSection({ profile }: AboutMeSectionProps): React.ReactEle
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
+  const rawAboutMe = profile.preferences?.about_me;
+  const aboutMe = typeof rawAboutMe === 'string' ? rawAboutMe.trim() : '';
+  const hasAboutMe = aboutMe !== '';
   const hasMaritalStatus = profile.marital_status !== null;
   const hasChildren = profile.has_children !== null;
 
-  if (!hasMaritalStatus && !hasChildren) {
+  if (!hasAboutMe && !hasMaritalStatus && !hasChildren) {
     return null;
   }
 
   return (
     <View style={styles.section} testID="about-me-section">
       <RNText style={styles.title}>🙋 About me</RNText>
+      {hasAboutMe && (
+        <RNText style={styles.aboutText} testID="about-me-text">
+          {aboutMe}
+        </RNText>
+      )}
       <View style={styles.chipRow}>
         {hasMaritalStatus && (
           <View style={styles.chip} testID="about-marital-chip">
@@ -72,6 +82,10 @@ function createStyles(theme: Theme) {
     title: {
       ...textStyles.heading.lg,
       color: theme.colors.text.primary,
+    },
+    aboutText: {
+      ...textStyles.body.md,
+      color: theme.colors.text.secondary,
     },
     chipRow: {
       flexDirection: 'row',

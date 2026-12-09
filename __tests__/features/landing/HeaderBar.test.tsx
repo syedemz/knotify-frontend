@@ -21,7 +21,7 @@ import { ThemeProvider } from '@/theme';
 // ── Mock notifications api ────────────────────────────────────────────────────
 
 const mockMarkAllReadMutate = jest.fn();
-let mockNotificationsData: Array<{ notification_id: string; read_at: string | null }> = [];
+let mockNotificationsData: Array<{ notification_id: string; type?: string; read_at: string | null }> = [];
 
 jest.mock('@/features/notifications/api', () => ({
   useNotificationsQuery: () => ({ data: mockNotificationsData }),
@@ -108,7 +108,7 @@ beforeEach(() => {
 describe('HeaderBar — unread dot', () => {
   it('given at least one notification with read_at null, shows the unread dot', () => {
     mockNotificationsData = [
-      { notification_id: 'n1', read_at: null },
+      { notification_id: 'n1', type: 'friend_request_received', read_at: null },
     ];
 
     renderHeader();
@@ -118,7 +118,7 @@ describe('HeaderBar — unread dot', () => {
 
   it('given all notifications are read, does not show the unread dot', () => {
     mockNotificationsData = [
-      { notification_id: 'n1', read_at: '2026-12-01T10:00:00Z' },
+      { notification_id: 'n1', type: 'friend_request_received', read_at: '2026-12-01T10:00:00Z' },
     ];
 
     renderHeader();
@@ -136,6 +136,24 @@ describe('HeaderBar — unread dot', () => {
 });
 
 // ── Bell tap ──────────────────────────────────────────────────────────────────
+
+describe('HeaderBar — unread dot ignores non-renderable types', () => {
+  it('given the only unread notification is a chat_message, does not show the unread dot', () => {
+    mockNotificationsData = [
+      { notification_id: 'n1', type: 'chat_message', read_at: null },
+    ];
+    renderHeader();
+    expect(screen.queryByTestId('landing-header-unread-dot')).toBeNull();
+  });
+
+  it('given an unread friend_request_received, shows the unread dot', () => {
+    mockNotificationsData = [
+      { notification_id: 'n1', type: 'friend_request_received', read_at: null },
+    ];
+    renderHeader();
+    expect(screen.getByTestId('landing-header-unread-dot')).toBeTruthy();
+  });
+});
 
 describe('HeaderBar — bell tap', () => {
   it('given the bell is tapped, the notifications dropdown becomes visible', () => {
@@ -173,7 +191,7 @@ describe('HeaderBar — bell tap', () => {
 
 describe('HeaderBar — dot disappears on open (via mark-all-read optimistic update)', () => {
   it('given unread notifications, after bell tap the mark-all-read mutation fires (which triggers optimistic read_at update)', () => {
-    mockNotificationsData = [{ notification_id: 'n1', read_at: null }];
+    mockNotificationsData = [{ notification_id: 'n1', type: 'friend_request_received', read_at: null }];
 
     renderHeader();
 

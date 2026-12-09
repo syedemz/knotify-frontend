@@ -11,7 +11,7 @@
  * @module types/DummyOverlay
  */
 
-import type { DummySibling } from '@/types/DummySibling';
+import type { ProfileSibling } from '@/types/api/UserProfile';
 import type { DummyDisplayOnly } from '@/types/DummyFemaleProfile';
 
 /**
@@ -34,14 +34,10 @@ export interface DummyOverlay {
   faceSelfieUri?: string | null;
 
   /**
-   * Sibling entries. Client-side dummy only in phase 12.
-   *
-   * @remarks
-   * A future backend migration will introduce a dedicated `siblings` table;
-   * when that lands this field is removed and data arrives via the profile
-   * response include.
+   * Sibling entries. Mirrors `UserProfile.siblings` (the real wire shape,
+   * `sibling_age`); dummy fixtures may still use the legacy `age` field.
    */
-  siblings?: DummySibling[];
+  siblings?: readonly ProfileSibling[];
 
   /**
    * Narrowed preferences shape allowing `PersonalitySection` to read
