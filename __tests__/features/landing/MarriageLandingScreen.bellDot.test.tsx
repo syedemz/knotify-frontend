@@ -41,7 +41,7 @@ jest.mock('@/features/landing/hooks/useDeckQuery', () => {
 // Mock notifications api — drive the unread-dot via real query data, not dummy fixture.
 jest.mock('@/features/notifications/api', () => ({
   useNotificationsQuery: () => ({
-    data: [{ notification_id: 'n1', read_at: null }],
+    data: [{ notification_id: 'n1', type: 'friend_request_received', read_at: null }],
   }),
   useMarkAllNotificationsReadMutation: () => ({ mutate: jest.fn() }),
   NOTIFICATIONS_QUERY_KEY: ['notifications'],

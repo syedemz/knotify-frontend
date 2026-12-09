@@ -278,6 +278,36 @@ describe('useNotificationTapListener — friend_request', () => {
   });
 });
 
+describe('useNotificationTapListener — friend_request_received', () => {
+  it('given friend_request_received notification, when tapped, then navigates to OtherProfileScreen with source: request', async () => {
+    renderHook(() => useNotificationTapListener(), { wrapper: makeWrapper() });
+
+    await act(async () => {
+      capturedTapListener!(makeTapEvent({ type: 'friend_request_received', user_id: 'user-456' }));
+    });
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      'Explore',
+      expect.objectContaining({
+        screen: 'OtherProfileScreen',
+        params: { userId: 'user-456', source: 'request' },
+      }),
+    );
+  });
+
+  it('given friend_request_received notification, when tapped, then invalidates incoming friend-requests cache', async () => {
+    renderHook(() => useNotificationTapListener(), { wrapper: makeWrapper() });
+
+    await act(async () => {
+      capturedTapListener!(makeTapEvent({ type: 'friend_request_received', user_id: 'user-456' }));
+    });
+
+    expect(mockInvalidateQueries).toHaveBeenCalledWith(
+      expect.objectContaining({ queryKey: ['friend-requests', 'incoming'] }),
+    );
+  });
+});
+
 // ── friend_request_accepted with room_id ──────────────────────────────────────
 
 describe('useNotificationTapListener — friend_request_accepted with room_id', () => {

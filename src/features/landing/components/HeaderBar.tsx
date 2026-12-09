@@ -17,8 +17,8 @@
  * @module features/landing/components/HeaderBar
  */
 
-import React, { useCallback, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SlidersHorizontal, Bell } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -31,6 +31,7 @@ import {
   useNotificationsQuery,
   useMarkAllNotificationsReadMutation,
 } from '@/features/notifications/api';
+import { isBellNotification } from '@/features/notifications/bellNotifications';
 import { NotificationsDropdown } from '@/features/notifications/components/NotificationsDropdown';
 import type { MarriageStackParamList } from '@/navigation/types';
 
@@ -68,14 +69,28 @@ export function HeaderBar(_props: HeaderBarProps): React.ReactElement {
   const markAllRead = useMarkAllNotificationsReadMutation();
 
   const hasUnread = useMemo(
-    () => notifications.some((n) => n.read_at === null),
+    () => notifications.some((n) => isBellNotification(n) && n.read_at === null),
     [notifications],
   );
 
   // ── Dropdown visibility ──────────────────────────────────────────────────
   const [dropdownVisible, setDropdownVisible] = useState(false);
 
+  // Bottom edge of the header in window coordinates — the dropdown panel is
+  // anchored just below it. `onLayout` seeds a value (the header sits at the
+  // top of the screen); `measureInWindow` on bell press refines it.
+  const containerRef = useRef<View>(null);
+  const [headerBottom, setHeaderBottom] = useState(0);
+
+  const handleLayout = useCallback((event: LayoutChangeEvent) => {
+    const { y, height } = event.nativeEvent.layout;
+    setHeaderBottom(y + height);
+  }, []);
+
   const handleBellPress = useCallback(() => {
+    containerRef.current?.measureInWindow((_x, y, _width, height) => {
+      setHeaderBottom(y + height);
+    });
     setDropdownVisible(true);
     // Fire mark-all-read immediately on open so the dot disappears instantly
     // via the optimistic update in the mutation.
@@ -88,6 +103,8 @@ export function HeaderBar(_props: HeaderBarProps): React.ReactElement {
 
   return (
     <View
+      ref={containerRef}
+      onLayout={handleLayout}
       style={[styles.container, { paddingTop: insets.top + theme.spacing.sm }]}
       testID="landing-header-bar"
     >
@@ -131,11 +148,12 @@ export function HeaderBar(_props: HeaderBarProps): React.ReactElement {
         </View>
       </Pressable>
 
-      {/* Notifications dropdown — renders in absolute position when visible */}
+      {/* Notifications dropdown — full-screen Modal, panel anchored below the header */}
       <NotificationsDropdown
         visible={dropdownVisible}
         onClose={handleDropdownClose}
         notifications={notifications}
+        anchorTop={headerBottom}
         testID="notifications-dropdown"
       />
     </View>

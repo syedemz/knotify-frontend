@@ -18,7 +18,7 @@
  * | `type`                   | navigation target            | cache invalidated             |
  * |--------------------------|------------------------------|-------------------------------|
  * | `chat_message`           | `Chat → ChatRoomScreen`      | `['messages', roomId]`, `['rooms']` |
- * | `friend_request`         | `Explore → OtherProfileScreen` | `['friend-requests','incoming']` |
+ * | `friend_request_received` (alias `friend_request`) | `Explore → OtherProfileScreen` | `['friend-requests','incoming']` |
  * | `friend_request_accepted`| `Chat → ChatRoomScreen`      | —  (room resolved first)      |
  * | unknown                  | (logged + ignored)           | —                             |
  *
@@ -68,7 +68,7 @@ export interface NotificationData {
   /**
    * User identifier.
    *
-   * Present for `friend_request` (the sender) and `friend_request_accepted`
+   * Present for `friend_request_received` (the sender) and `friend_request_accepted`
    * (the acceptor) when `room_id` is absent.
    */
   readonly user_id?: string;
@@ -121,7 +121,11 @@ function navigateToChatRoom(ref: AppNavigationRef, roomId: string): void {
   ref.navigate('AppTabs', undefined);
   // @ts-expect-error — nested navigator navigate overload; RootParamList does
   // not describe AppTabs' internal stacks, so we use the runtime navigate API.
-  ref.navigate('Chat', { screen: 'ChatRoomScreen', params: { roomId } });
+  ref.navigate('Chat', {
+    screen: 'ChatRoomScreen',
+    params: { roomId },
+    initial: false,
+  });
 }
 
 /**
@@ -137,6 +141,7 @@ function navigateToOtherProfile(ref: AppNavigationRef, userId: string): void {
   ref.navigate('Explore', {
     screen: 'OtherProfileScreen',
     params: { userId, source: 'request' },
+    initial: false,
   });
 }
 
@@ -190,7 +195,9 @@ export async function dispatchNotification(
     return;
   }
 
-  if (type === 'friend_request') {
+  // `friend_request_received` is what the backend emits today; `friend_request`
+  // is the legacy alias kept so older rows / payloads still route.
+  if (type === 'friend_request' || type === 'friend_request_received') {
     const userId = data.user_id;
     if (typeof userId !== 'string' || userId === '') {
       console.warn(

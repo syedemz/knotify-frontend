@@ -888,14 +888,15 @@
   },
   "notifications": {
     "empty": "ابھی تک کوئی اطلاع نہیں",
+    "unknownActor": "کوئی شخص",
+    "friend_request_received": {
+      "action": "نے آپ کو کنیکشن کی درخواست بھیجی"
+    },
     "friend_request": {
-      "body": "{name} نے آپ کو کنیکشن کی درخواست بھیجی"
+      "action": "نے آپ کو کنیکشن کی درخواست بھیجی"
     },
     "friend_request_accepted": {
-      "body": "{name} نے آپ کی کنیکشن کی درخواست قبول کر لی"
-    },
-    "chat_message": {
-      "body": "{name} نے آپ کو ایک پیغام بھیجا"
+      "action": "نے آپ کی کنیکشن کی درخواست قبول کر لی"
     },
     "timestamp": {
       "justNow": "ابھی",

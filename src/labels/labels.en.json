@@ -888,14 +888,15 @@
   },
   "notifications": {
     "empty": "No notifications yet",
+    "unknownActor": "Someone",
+    "friend_request_received": {
+      "action": "sent you a connection request"
+    },
     "friend_request": {
-      "body": "{name} sent you a connection request"
+      "action": "sent you a connection request"
     },
     "friend_request_accepted": {
-      "body": "{name} accepted your connection request"
-    },
-    "chat_message": {
-      "body": "{name} sent you a message"
+      "action": "accepted your connection request"
     },
     "timestamp": {
       "justNow": "just now",

@@ -14,6 +14,7 @@
 export type NotificationType =
   | 'chat_message'
   | 'friend_request'
+  | 'friend_request_received'
   | 'friend_request_accepted';
 
 /**
@@ -32,7 +33,7 @@ export interface AppNotification {
   /**
    * Opaque user identifier of the actor that triggered this notification.
    *
-   * - For `friend_request`: the sender.
+   * - For `friend_request_received` (and legacy `friend_request`): the sender.
    * - For `friend_request_accepted`: the acceptor.
    * - For `chat_message`: the message sender.
    */
@@ -43,13 +44,13 @@ export interface AppNotification {
    * `null` when the actor has no photo (placeholder rendered instead).
    */
   readonly actor_photo_url: string | null;
-  /** Display name of the actor. */
+  /** Display name of the actor. May be empty when the backend has no name. */
   readonly actor_first_name: string;
   /**
    * Optional opaque chat room identifier.
    *
    * Present for `chat_message` and `friend_request_accepted` types.
-   * `null` for `friend_request`.
+   * `null` for `friend_request_received`.
    */
   readonly room_id: string | null;
   /**
