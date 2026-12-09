@@ -33,11 +33,11 @@ export function siblingToDraft(sibling: ProfileSibling): SiblingDraft {
   return {
     name: sibling.name ?? '',
     age: siblingAge(sibling),
-    maritalStatus: sibling.marital_status,
+    maritalStatus: sibling.marital_status ?? null,
     gender:
       sibling.gender === 'Male' || sibling.gender === 'Female'
         ? sibling.gender
         : null,
-    profession: sibling.profession,
+    profession: sibling.profession ?? null,
   };
 }

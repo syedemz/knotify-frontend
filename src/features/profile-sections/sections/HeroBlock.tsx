@@ -32,15 +32,16 @@ import { CheckCircle } from 'lucide-react-native';
 import { useTheme } from '@/theme';
 import { textStyles } from '@/theme/typography';
 import type { Theme } from '@/theme/theme';
-import type { UserProfile } from '@/types/api/UserProfile';
+import type { PublicProfile } from '@/types/api/UserProfile';
 import type { DummyOverlay, ProfileViewer } from '@/types/DummyOverlay';
+import { hasNumber, hasText } from '../hasValue';
 import { resolvePhotoOrGenderPlaceholder } from '@/assets/dummyPhotoRegistry';
 import { CountryFlag } from '@/components/CountryFlag';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 export interface HeroBlockProps {
-  readonly profile: UserProfile & DummyOverlay;
+  readonly profile: PublicProfile & DummyOverlay;
   readonly viewer: ProfileViewer;
 }
 
@@ -61,15 +62,14 @@ export function HeroBlock({ profile, viewer }: HeroBlockProps): React.ReactEleme
   // Fall back to the gender placeholder when no real photo exists — the user
   // hasn't uploaded yet (real photo pipeline lands in a later phase).
   const photoSource = resolvePhotoOrGenderPlaceholder(photoPath, profile.sex);
+  const city = hasText(profile.current_residence_city)
+    ? profile.current_residence_city.trim().toUpperCase()
+    : null;
+  const country = hasText(profile.current_residence_country)
+    ? profile.current_residence_country.trim().toUpperCase()
+    : null;
   const cityCountry =
-    profile.current_residence_city !== null &&
-    profile.current_residence_country !== null
-      ? `${profile.current_residence_city.toUpperCase()}, ${profile.current_residence_country.toUpperCase()}`
-      : profile.current_residence_city !== null
-      ? profile.current_residence_city.toUpperCase()
-      : profile.current_residence_country !== null
-      ? profile.current_residence_country.toUpperCase()
-      : null;
+    city !== null && country !== null ? `${city}, ${country}` : city ?? country;
 
   const hasVerified = profile.faceSelfieUri != null;
 
@@ -97,8 +97,8 @@ export function HeroBlock({ profile, viewer }: HeroBlockProps): React.ReactEleme
         {/* Name + age + verified tick */}
         <View style={styles.nameRow}>
           <RNText style={styles.name}>
-            {[profile.first_name, profile.last_name].filter(Boolean).join(' ')}
-            {profile.age !== null ? `, ${profile.age}` : ''}
+            {[profile.first_name, profile.last_name].filter(hasText).join(' ')}
+            {hasNumber(profile.age) ? `, ${profile.age}` : ''}
           </RNText>
           {hasVerified && (
             <View testID="hero-verified-tick">
@@ -120,7 +120,7 @@ export function HeroBlock({ profile, viewer }: HeroBlockProps): React.ReactEleme
 
         {/* Chip strip: country flag, job title, religious level */}
         <View style={styles.chipRow}>
-          {profile.resident_country_code !== null && (
+          {hasText(profile.resident_country_code) && (
             <View
               style={[styles.chip, styles.countryChip]}
               testID="hero-country-chip"
@@ -131,12 +131,12 @@ export function HeroBlock({ profile, viewer }: HeroBlockProps): React.ReactEleme
               </RNText>
             </View>
           )}
-          {profile.job_title !== null && (
+          {hasText(profile.job_title) && (
             <View style={styles.chip} testID="hero-job-chip">
               <RNText style={styles.chipLabel}>{profile.job_title}</RNText>
             </View>
           )}
-          {profile.religious_level !== null && (
+          {hasText(profile.religious_level) && (
             <View style={styles.chip} testID="hero-religious-level-chip">
               <RNText style={styles.chipLabel}>{profile.religious_level}</RNText>
             </View>

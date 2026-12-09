@@ -12,7 +12,7 @@
  * @module features/profile/buildShareMessage
  */
 
-import type { UserProfile } from '@/types/api/UserProfile';
+import type { PublicProfile } from '@/types/api/UserProfile';
 
 /**
  * The result of {@link buildShareMessage}.
@@ -39,7 +39,7 @@ export interface ShareMessageResult {
  * @returns An object with `message` and `url` fields.
  */
 export function buildShareMessage(
-  profile: Pick<UserProfile, 'user_id' | 'first_name'>,
+  profile: Pick<PublicProfile, 'user_id' | 'first_name'>,
 ): ShareMessageResult {
   const url = `knotify://profile/${profile.user_id}`;
   const name = profile.first_name ?? profile.user_id;

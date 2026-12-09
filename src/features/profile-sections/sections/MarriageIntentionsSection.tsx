@@ -27,11 +27,12 @@ import { Heart, MessageCircle, Users, Gem, Info } from 'lucide-react-native';
 import { useTheme } from '@/theme';
 import { textStyles } from '@/theme/typography';
 import type { Theme } from '@/theme/theme';
-import type { UserProfile } from '@/types/api/UserProfile';
+import type { PublicProfile } from '@/types/api/UserProfile';
 import type { DummyOverlay } from '@/types/DummyOverlay';
+import { hasText } from '../hasValue';
 
 export interface MarriageIntentionsSectionProps {
-  readonly profile: UserProfile & DummyOverlay;
+  readonly profile: PublicProfile & DummyOverlay;
 }
 
 export function MarriageIntentionsSection({
@@ -40,7 +41,7 @@ export function MarriageIntentionsSection({
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  if (profile.marriage_time === null) {
+  if (!hasText(profile.marriage_time)) {
     return null;
   }
 
@@ -48,8 +49,8 @@ export function MarriageIntentionsSection({
   // meet_time comes from the page-20 first pick (client-local during
   // onboarding). Fall back to a neutral label if the profile does not
   // carry it yet.
-  const meetLabel = profile.meet_time ?? "Let's chat";
-  const firstName = profile.first_name ?? 'Their';
+  const meetLabel = hasText(profile.meet_time) ? profile.meet_time : "Let's chat";
+  const firstName = hasText(profile.first_name) ? profile.first_name : 'Their';
   const intent =
     'Serious relationship that leads to marriage';
 

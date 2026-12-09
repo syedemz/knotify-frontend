@@ -22,11 +22,12 @@ import { StyleSheet, Text as RNText, View } from 'react-native';
 import { useTheme } from '@/theme';
 import { textStyles } from '@/theme/typography';
 import type { Theme } from '@/theme/theme';
-import type { UserProfile } from '@/types/api/UserProfile';
+import type { PublicProfile } from '@/types/api/UserProfile';
 import type { DummyOverlay } from '@/types/DummyOverlay';
+import { hasText } from '../hasValue';
 
 export interface ParentsSectionProps {
-  readonly profile: UserProfile & DummyOverlay;
+  readonly profile: PublicProfile & DummyOverlay;
 }
 
 export function ParentsSection({
@@ -35,8 +36,8 @@ export function ParentsSection({
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const hasFather = profile.fathers_name !== null;
-  const hasMother = profile.mothers_name !== null;
+  const hasFather = hasText(profile.fathers_name);
+  const hasMother = hasText(profile.mothers_name);
 
   if (!hasFather && !hasMother) {
     return null;
@@ -73,27 +74,27 @@ export function ParentsSection({
 
 interface ParentCardProps {
   readonly testIDPrefix: string;
-  readonly name: string | null;
-  readonly job: string | null;
-  readonly retired: string | null;
+  readonly name: string | null | undefined;
+  readonly job: string | null | undefined;
+  readonly retired: string | null | undefined;
   readonly styles: ReturnType<typeof createStyles>;
 }
 
 function ParentCard({ testIDPrefix, name, job, retired, styles }: ParentCardProps) {
   return (
     <View style={styles.card} testID={`${testIDPrefix}-block`}>
-      {name !== null && (
+      {hasText(name) && (
         <RNText style={styles.parentName} testID={`${testIDPrefix}-name`}>
           {name}
         </RNText>
       )}
       <View style={styles.chipRow}>
-        {job !== null && (
+        {hasText(job) && (
           <View style={styles.chip} testID={`${testIDPrefix}-job-chip`}>
             <RNText style={styles.chipLabel}>{job}</RNText>
           </View>
         )}
-        {retired !== null && (
+        {hasText(retired) && (
           <View style={styles.chip} testID={`${testIDPrefix}-retired-chip`}>
             <RNText style={styles.chipLabel}>
               {retired === 'YES' ? 'Retired' : 'Not retired'}

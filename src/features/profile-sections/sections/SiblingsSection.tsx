@@ -16,14 +16,15 @@ import { StyleSheet, Text as RNText, View } from 'react-native';
 import { useTheme } from '@/theme';
 import { textStyles } from '@/theme/typography';
 import type { Theme } from '@/theme/theme';
-import type { ProfileSibling, UserProfile } from '@/types/api/UserProfile';
+import type { ProfileSibling, PublicProfile } from '@/types/api/UserProfile';
 import type { DummyOverlay } from '@/types/DummyOverlay';
+import { hasText } from '../hasValue';
 import { siblingAge } from '@/features/profile-sections/siblings';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 export interface SiblingsSectionProps {
-  readonly profile: UserProfile & DummyOverlay;
+  readonly profile: PublicProfile & DummyOverlay;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -66,12 +67,12 @@ interface SiblingCardProps {
 }
 
 function SiblingCard({ sibling, index, styles }: SiblingCardProps) {
-  const hasName = sibling.name !== null;
+  const hasName = hasText(sibling.name);
   const age = siblingAge(sibling);
   const hasAge = age !== null;
-  const hasMaritalStatus = sibling.marital_status !== null;
-  const hasGender = sibling.gender !== null;
-  const hasProfession = sibling.profession !== null;
+  const hasMaritalStatus = hasText(sibling.marital_status);
+  const hasGender = hasText(sibling.gender);
+  const hasProfession = hasText(sibling.profession);
 
   return (
     <View style={styles.card} testID={`sibling-card-${index}`}>

@@ -22,7 +22,7 @@ import { Share2 } from 'lucide-react-native';
 import { useTheme } from '@/theme';
 import { textStyles } from '@/theme/typography';
 import type { Theme } from '@/theme/theme';
-import type { UserProfile } from '@/types/api/UserProfile';
+import type { PublicProfile } from '@/types/api/UserProfile';
 import { buildShareMessage } from '../buildShareMessage';
 import { t } from '@/labels';
 
@@ -46,7 +46,7 @@ export interface ShareProfileButtonProps {
    * A minimal profile slice used by {@link buildShareMessage} to build the
    * share text and deep-link URL.
    */
-  readonly profile: Pick<UserProfile, 'user_id' | 'first_name'>;
+  readonly profile: Pick<PublicProfile, 'user_id' | 'first_name'>;
   /**
    * Visual presentation variant.
    *

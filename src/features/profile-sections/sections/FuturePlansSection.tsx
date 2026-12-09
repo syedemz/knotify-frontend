@@ -22,13 +22,14 @@ import { StyleSheet, Text as RNText, View } from 'react-native';
 import { useTheme } from '@/theme';
 import { textStyles } from '@/theme/typography';
 import type { Theme } from '@/theme/theme';
-import type { UserProfile } from '@/types/api/UserProfile';
+import type { PublicProfile } from '@/types/api/UserProfile';
 import type { DummyOverlay } from '@/types/DummyOverlay';
+import { hasBoolean } from '../hasValue';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 export interface FuturePlansSectionProps {
-  readonly profile: UserProfile & DummyOverlay;
+  readonly profile: PublicProfile & DummyOverlay;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -39,8 +40,8 @@ export function FuturePlansSection({
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const hasMoveAbroad = profile.move_abroad !== null;
-  const hasChildren = profile.has_children !== null;
+  const hasMoveAbroad = hasBoolean(profile.move_abroad);
+  const hasChildren = hasBoolean(profile.has_children);
 
   if (!hasMoveAbroad && !hasChildren) {
     return null;

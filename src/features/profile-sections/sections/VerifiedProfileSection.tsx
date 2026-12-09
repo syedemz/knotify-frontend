@@ -15,13 +15,13 @@ import { CheckCircle } from 'lucide-react-native';
 import { useTheme } from '@/theme';
 import { textStyles } from '@/theme/typography';
 import type { Theme } from '@/theme/theme';
-import type { UserProfile } from '@/types/api/UserProfile';
+import type { PublicProfile } from '@/types/api/UserProfile';
 import type { DummyOverlay } from '@/types/DummyOverlay';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 export interface VerifiedProfileSectionProps {
-  readonly profile: UserProfile & DummyOverlay;
+  readonly profile: PublicProfile & DummyOverlay;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────

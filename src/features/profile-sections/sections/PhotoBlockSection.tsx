@@ -11,14 +11,14 @@ import React from 'react';
 import { Dimensions, StyleSheet, View } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 
-import type { UserProfile } from '@/types/api/UserProfile';
+import type { PublicProfile } from '@/types/api/UserProfile';
 import type { DummyOverlay } from '@/types/DummyOverlay';
 import { resolveDummyPhoto } from '@/assets/dummyPhotoRegistry';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 export interface PhotoBlockSectionProps {
-  readonly profile: UserProfile & DummyOverlay;
+  readonly profile: PublicProfile & DummyOverlay;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────

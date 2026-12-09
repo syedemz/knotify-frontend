@@ -20,7 +20,7 @@ import { useOwnProfile } from '@/state/ownProfile/OwnProfileProvider';
 import { FRIENDS_QUERY_KEY } from '@/features/friends/api';
 import { ROOMS_QUERY_KEY } from '@/features/chat/api';
 import type { SerializedSibling } from '@/features/onboarding/buildPatchBody';
-import type { UserProfile, UserProfileWritable } from '@/types/api/UserProfile';
+import type { PublicProfile, UserProfile, UserProfileWritable } from '@/types/api/UserProfile';
 
 // ── Query key factory ─────────────────────────────────────────────────────────
 
@@ -63,7 +63,7 @@ export const profileQueryKey = (userId: string) => ['profile', userId] as const;
  * ```
  */
 export function useProfileQuery(userId: string) {
-  return useQuery<UserProfile, Error>({
+  return useQuery<PublicProfile, Error>({
     queryKey: profileQueryKey(userId),
     queryFn: () => profileApi.getProfileById(userId),
     // Disable the query when userId is empty — prevents spurious network

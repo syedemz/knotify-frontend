@@ -19,7 +19,7 @@
 import React from 'react';
 import { View } from 'react-native';
 
-import type { UserProfile } from '@/types/api/UserProfile';
+import type { PublicProfile } from '@/types/api/UserProfile';
 import type { DummyOverlay, ProfileViewer } from '@/types/DummyOverlay';
 
 import { HeroBlock } from './sections/HeroBlock';
@@ -43,7 +43,7 @@ import type { ContactActionSource } from './sections/ContactActionsSection';
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 export interface ProfileScrollViewProps {
-  readonly profile: UserProfile & DummyOverlay;
+  readonly profile: PublicProfile & DummyOverlay;
   readonly viewer: ProfileViewer;
   /**
    * When `false`, `ContactActionsSection` is skipped entirely — no phone row,

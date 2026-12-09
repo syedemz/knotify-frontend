@@ -14,6 +14,7 @@
 
 import { request } from './httpClient';
 import type {
+  PublicProfile,
   UserProfile,
   UserProfileWritable,
 } from '@/types/api/UserProfile';
@@ -53,14 +54,17 @@ export const profileApi = {
    * `user_id → UserProfile` without the full friendship context — e.g. modal
    * listener hosts, ChatListScreen row headers, ChatRoomScreen header.
    *
-   * Returns the full {@link UserProfile} row. Throws {@link ApiError} with
-   * `status === 404` when no matching user exists.
+   * The amount returned depends on the relationship (see `PublicProfile.view`):
+   * `full` for friends, `request` for pending requests (no phone number),
+   * `deck` (13 card fields) for anyone else. Fields outside the returned view
+   * are absent. Throws {@link ApiError} with `status === 404` when the user is
+   * unknown or blocked in either direction.
    *
    * @param userId - The `user_id` (Cognito sub) to look up.
-   * @returns The public {@link UserProfile} for that user.
+   * @returns The {@link PublicProfile} for that user.
    */
-  getProfileById: (userId: string): Promise<UserProfile> =>
-    request<UserProfile>({ method: 'GET', path: `/profiles/${userId}` }),
+  getProfileById: (userId: string): Promise<PublicProfile> =>
+    request<PublicProfile>({ method: 'GET', path: `/profiles/${userId}` }),
 } as const;
 
 // ── Match ────────────────────────────────────────────────────────────────────
