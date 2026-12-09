@@ -54,14 +54,18 @@ jest.mock('react-native-safe-area-context', () => {
 // Filter API mocks — capture mutation fn for assertions.
 const mockMutate = jest.fn();
 let mockFiltersData: any = undefined;
+let mockMutationError: string | null = null;
 
 jest.mock('@/features/filter/api', () => ({
   useDeckFiltersQuery: () => ({ data: mockFiltersData }),
   useUpdateDeckFiltersMutation: (opts: any) => ({
     mutate: (payload: any) => {
       mockMutate(payload);
-      // Simulate success to trigger goBack via onSuccess.
-      opts?.onSuccess?.();
+      if (mockMutationError) {
+        opts?.onError?.(mockMutationError);
+      } else {
+        opts?.onSuccess?.();
+      }
     },
     isPending: false,
   }),
@@ -93,6 +97,7 @@ function renderScreen() {
 beforeEach(() => {
   jest.clearAllMocks();
   mockFiltersData = undefined;
+  mockMutationError = null;
 });
 
 // ── (a) Default state renders all sections ────────────────────────────────────
@@ -474,6 +479,128 @@ describe('FilterScreen — cache seeding', () => {
           inbound_profession_filter_values: ['Engineering'],
         }),
       );
+    });
+  });
+
+  it('seeds the form when the query resolves AFTER first render', async () => {
+    // First render: cache is undefined → form boots to defaults.
+    mockFiltersData = undefined;
+    const { rerender } = renderScreen();
+    expect(screen.queryByTestId('filter-sect-sublist')).toBeNull();
+
+    // Query resolves with saved filters → the useEffect re-seeds the reducer.
+    mockFiltersData = {
+      deck_filter_preferences: {
+        age_min: 23,
+        age_max: 65,
+        religions: ['Islam'],
+        sects: [],
+        countries: [],
+        districts: [],
+        min_education_level: null,
+        marital_statuses: [],
+        professional_categories: [],
+      },
+      inbound_profession_filter_enabled: false,
+      inbound_profession_filter_values: [],
+    };
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: 0 }, mutations: { retry: 0 } },
+    });
+    rerender(
+      <QueryClientProvider client={client}>
+        <ThemeProvider>
+          <FilterScreen />
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('filter-sect-sublist')).toBeTruthy();
+    });
+  });
+
+  it('does NOT overwrite in-flight user edits when the cache refetches', async () => {
+    // Start with cached filters: Christianity selected.
+    mockFiltersData = {
+      deck_filter_preferences: {
+        age_min: 23,
+        age_max: 65,
+        religions: ['Christianity'],
+        sects: [],
+        countries: [],
+        districts: [],
+        min_education_level: null,
+        marital_statuses: [],
+        professional_categories: [],
+      },
+      inbound_profession_filter_enabled: false,
+      inbound_profession_filter_values: [],
+    };
+    const { rerender } = renderScreen();
+
+    // User edits: toggle Christianity off, toggle Islam on.
+    fireEvent.press(screen.getByText('Christianity'));
+    fireEvent.press(screen.getByText('Islam'));
+    expect(screen.getByTestId('filter-sect-sublist')).toBeTruthy();
+
+    // Simulate a background refetch that returns a DIFFERENT payload. The
+    // hasSeededRef guard must prevent the useEffect from overwriting the
+    // user's in-flight state.
+    mockFiltersData = {
+      deck_filter_preferences: {
+        age_min: 23,
+        age_max: 65,
+        religions: ['Hinduism'],
+        sects: [],
+        countries: [],
+        districts: [],
+        min_education_level: null,
+        marital_statuses: [],
+        professional_categories: [],
+      },
+      inbound_profession_filter_enabled: false,
+      inbound_profession_filter_values: [],
+    };
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: 0 }, mutations: { retry: 0 } },
+    });
+    rerender(
+      <QueryClientProvider client={client}>
+        <ThemeProvider>
+          <FilterScreen />
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+
+    // Islam must still be selected (user's edit survived the refetch).
+    expect(screen.getByTestId('filter-sect-sublist')).toBeTruthy();
+  });
+});
+
+// ── (k) Error toast localisation ──────────────────────────────────────────────
+
+describe('FilterScreen — save error toast', () => {
+  it('shows a localised toast on invalid_filter_value (not the raw backend code)', async () => {
+    mockMutationError = 'invalid_filter_value';
+    renderScreen();
+
+    fireEvent.press(screen.getByTestId('filter-apply-button'));
+    await waitFor(() => {
+      expect(screen.getByText(t('filter.saveErrorInvalidValue'))).toBeTruthy();
+    });
+    // Raw code must NOT be shown.
+    expect(screen.queryByText('invalid_filter_value')).toBeNull();
+    // Navigation.goBack must NOT have fired on error.
+    expect(mockGoBack).not.toHaveBeenCalled();
+  });
+
+  it('shows the generic toast on any other backend error code', async () => {
+    mockMutationError = 'UNKNOWN';
+    renderScreen();
+
+    fireEvent.press(screen.getByTestId('filter-apply-button'));
+    await waitFor(() => {
+      expect(screen.getByText(t('filter.saveErrorGeneric'))).toBeTruthy();
     });
   });
 });

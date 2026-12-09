@@ -33,8 +33,10 @@
 
 import React, {
   useCallback,
+  useEffect,
   useMemo,
   useReducer,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -284,19 +286,30 @@ export function FilterScreen(): React.JSX.Element {
   const { data: cachedFilters } = useDeckFiltersQuery();
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const mutation = useUpdateDeckFiltersMutation({
-    onError: (code) => setToastMessage(code),
+    onError: (code) =>
+      setToastMessage(
+        code === 'invalid_filter_value' || code === 'invalid_filter'
+          ? t('filter.saveErrorInvalidValue')
+          : t('filter.saveErrorGeneric'),
+      ),
     onSuccess: () => navigation.goBack(),
   });
 
-  // Seed reducer from cache on first render (memoised so it only runs once).
-  const initialState = useMemo<FilterFormState>(
-    () =>
-      cachedFilters !== undefined ? payloadToState(cachedFilters) : defaultState(),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+  // Seed reducer from cache. If the query was already resolved on first mount,
+  // useReducer takes the cache-derived state immediately. If it was still
+  // loading, the effect below dispatches INIT once — guarded by a ref so a
+  // later refetch during editing can never overwrite in-flight user changes.
+  const [formState, dispatch] = useReducer(
+    filterReducer,
+    cachedFilters !== undefined ? payloadToState(cachedFilters) : defaultState(),
   );
-
-  const [formState, dispatch] = useReducer(filterReducer, initialState);
+  const hasSeededRef = useRef(cachedFilters !== undefined);
+  useEffect(() => {
+    if (!hasSeededRef.current && cachedFilters !== undefined) {
+      hasSeededRef.current = true;
+      dispatch({ type: 'INIT', payload: payloadToState(cachedFilters) });
+    }
+  }, [cachedFilters]);
 
   // ── Derived values ────────────────────────────────────────────────────────
   const ageLabel = useMemo<string>(() => {
