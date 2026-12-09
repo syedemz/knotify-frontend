@@ -9,10 +9,10 @@
  *   - `useProfileQuery`          — resolves the viewed UserProfile
  *   - `useAcceptFriendRequestMutation` / `useDeclineFriendRequestMutation`
  *
- * Story 17.F4.4 adds a `BlockActionButton` row to `ContactActionsSection`:
- *   - Visible for source='friend' and source='request'.
- *   - Hidden for source='deck'.
- *   - Two-step Alert.alert confirm → mutation.mutate + navigation.goBack().
+ * Block action (post-F4.4 cleanup): the existing triad Block icon in
+ * `ContactActionsSection` (testID `contact-block-btn`) is activated for
+ * source='friend' / source='request' and stays disabled for source='deck'.
+ * Tap fires a two-step Alert.alert confirm → mutation.mutate + navigation.goBack().
  *
  * Access-guard behaviour (unchanged from 15.x):
  *   source='friend'  → authorized iff userId in friends list
@@ -589,7 +589,7 @@ describe('OtherProfileScreen — block action (story 16.10)', () => {
 
 // ── AC (m): Block button — 17.F4.4 visibility by source ───────────────────────
 //
-// Block button (testID='contact-block-action-button') is in ContactActionsSection.
+// Block button (testID='contact-block-btn') is in ContactActionsSection.
 // Visible for source='friend' and source='request'. Hidden for source='deck'
 // (but OtherProfileScreen does not support source='deck'; tests cover the
 // ContactActionsSection source logic via OtherProfileScreen with friend/request).
@@ -599,14 +599,14 @@ describe('OtherProfileScreen — block button visibility (story 17.F4.4)', () =>
     mockRoute = { params: { userId: dummyMehvish.user_id, source: 'friend' } };
     mockProfileData = dummyMehvish;
     renderScreen();
-    expect(screen.getByTestId('contact-block-action-button')).toBeTruthy();
+    expect(screen.getByTestId('contact-block-btn')).toBeTruthy();
   });
 
   it('block button IS visible when source=request', () => {
     mockRoute = { params: { userId: dummyQurat.user_id, source: 'request' } };
     mockProfileData = dummyQurat;
     renderScreen();
-    expect(screen.getByTestId('contact-block-action-button')).toBeTruthy();
+    expect(screen.getByTestId('contact-block-btn')).toBeTruthy();
   });
 });
 
@@ -624,7 +624,7 @@ describe('OtherProfileScreen — block button two-step confirm (story 17.F4.4)',
   it('tapping the block row opens Alert.alert (action sheet)', () => {
     const alertSpy = jest.spyOn(Alert, 'alert');
     renderScreen();
-    fireEvent.press(screen.getByTestId('contact-block-action-button'));
+    fireEvent.press(screen.getByTestId('contact-block-btn'));
     expect(alertSpy).toHaveBeenCalledTimes(1);
   });
 
@@ -638,7 +638,7 @@ describe('OtherProfileScreen — block button two-step confirm (story 17.F4.4)',
       },
     );
     renderScreen();
-    fireEvent.press(screen.getByTestId('contact-block-action-button'));
+    fireEvent.press(screen.getByTestId('contact-block-btn'));
     // Alert called twice: action sheet + confirm dialog.
     expect(Alert.alert).toHaveBeenCalledTimes(2);
   });
@@ -658,7 +658,7 @@ describe('OtherProfileScreen — block button two-step confirm (story 17.F4.4)',
       },
     );
     renderScreen();
-    fireEvent.press(screen.getByTestId('contact-block-action-button'));
+    fireEvent.press(screen.getByTestId('contact-block-btn'));
     expect(mockBlockMutate).toHaveBeenCalledTimes(1);
     expect(mockBlockMutate).toHaveBeenCalledWith({ userId: dummyMehvish.user_id });
   });
@@ -677,7 +677,7 @@ describe('OtherProfileScreen — block button two-step confirm (story 17.F4.4)',
       },
     );
     renderScreen();
-    fireEvent.press(screen.getByTestId('contact-block-action-button'));
+    fireEvent.press(screen.getByTestId('contact-block-btn'));
     expect(mockGoBack).toHaveBeenCalled();
   });
 });
@@ -703,7 +703,7 @@ describe('OtherProfileScreen — block button cancel path (story 17.F4.4)', () =
       },
     );
     renderScreen();
-    fireEvent.press(screen.getByTestId('contact-block-action-button'));
+    fireEvent.press(screen.getByTestId('contact-block-btn'));
     // Only the action sheet fired (1 Alert), not the confirm dialog.
     expect(alertSpy).toHaveBeenCalledTimes(1);
     expect(mockBlockMutate).not.toHaveBeenCalled();
@@ -727,7 +727,7 @@ describe('OtherProfileScreen — block button cancel path (story 17.F4.4)', () =
       },
     );
     renderScreen();
-    fireEvent.press(screen.getByTestId('contact-block-action-button'));
+    fireEvent.press(screen.getByTestId('contact-block-btn'));
     expect(alertSpy).toHaveBeenCalledTimes(2);
     expect(mockBlockMutate).not.toHaveBeenCalled();
   });

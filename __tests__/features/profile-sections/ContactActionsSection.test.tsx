@@ -73,19 +73,16 @@ describe('ContactActionsSection', () => {
       expect(screen.getByTestId('contact-favourite-btn')).toBeTruthy();
     });
 
-    it('renders disabled Block button (triad)', () => {
+    it('renders Block button in triad (disabled when source not friend|request)', () => {
       renderSection(<ContactActionsSection profile={fullProfile} viewer="other" />);
-      expect(screen.getByTestId('contact-block-btn')).toBeTruthy();
+      const btn = screen.getByTestId('contact-block-btn');
+      expect(btn).toBeTruthy();
+      expect(btn.props.accessibilityState?.disabled).toBe(true);
     });
 
     it('renders disabled Report button', () => {
       renderSection(<ContactActionsSection profile={fullProfile} viewer="other" />);
       expect(screen.getByTestId('contact-report-btn')).toBeTruthy();
-    });
-
-    it('does NOT render block action button when source is not friend|request', () => {
-      renderSection(<ContactActionsSection profile={fullProfile} viewer="other" />);
-      expect(screen.queryByTestId('contact-block-action-button')).toBeNull();
     });
   });
 
@@ -106,26 +103,29 @@ describe('ContactActionsSection', () => {
     });
   });
 
-  describe('(d) block button visibility — story 17.F4.4', () => {
-    it('renders block action button when source=friend', () => {
+  describe('(d) block button enabled state by source', () => {
+    it('enables the triad Block button when source=friend', () => {
       renderSection(
         <ContactActionsSection profile={fullProfile} viewer="other" source="friend" />,
       );
-      expect(screen.getByTestId('contact-block-action-button')).toBeTruthy();
+      const btn = screen.getByTestId('contact-block-btn');
+      expect(btn.props.accessibilityState?.disabled).toBe(false);
     });
 
-    it('renders block action button when source=request', () => {
+    it('enables the triad Block button when source=request', () => {
       renderSection(
         <ContactActionsSection profile={fullProfile} viewer="other" source="request" />,
       );
-      expect(screen.getByTestId('contact-block-action-button')).toBeTruthy();
+      const btn = screen.getByTestId('contact-block-btn');
+      expect(btn.props.accessibilityState?.disabled).toBe(false);
     });
 
-    it('does NOT render block action button when source=deck', () => {
+    it('keeps the triad Block button disabled when source=deck', () => {
       renderSection(
         <ContactActionsSection profile={fullProfile} viewer="other" source="deck" />,
       );
-      expect(screen.queryByTestId('contact-block-action-button')).toBeNull();
+      const btn = screen.getByTestId('contact-block-btn');
+      expect(btn.props.accessibilityState?.disabled).toBe(true);
     });
 
     it('hides phone row for source=request (privacy guard)', () => {
