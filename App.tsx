@@ -3,6 +3,7 @@ import { Platform, View, Text, StyleSheet } from "react-native";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import * as Notifications from "expo-notifications";
+import { setupNotificationChannels } from "@/services/push/notificationChannels";
 import { StatusBar } from "expo-status-bar";
 import { NavigationContainer } from "@react-navigation/native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -81,17 +82,13 @@ Notifications.setNotificationHandler({
   },
 });
 
-// ── Android notification channel ──────────────────────────────────────────
-// Android 8+ requires a channel before notifications can be displayed.
-// The brand colour (#E91E6B = brandPink) matches theme.colors.notification.dot
-// (lightColors.notification.dot = palette.brandPink).
-// TODO(asset): replace `null` with the app icon resource name once the
-// final logo asset is added to android/app/src/main/res/.
+// ── Android notification channels ─────────────────────────────────────────
+// Android 8+ requires a channel before notifications can be displayed, and
+// drops pushes that name a channel which does not exist. See
+// `services/push/notificationChannels.ts`.
 if (Platform.OS === "android") {
-  Notifications.setNotificationChannelAsync("default", {
-    name: "Default",
-    importance: Notifications.AndroidImportance.MAX,
-    lightColor: "#E91E6B",
+  setupNotificationChannels().catch((error: unknown) => {
+    console.warn("[push] failed to create notification channels", error);
   });
 }
 

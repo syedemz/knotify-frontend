@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "knotify-frontend",
+    "name": "Knotify",
     "slug": "knotify-frontend",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -31,6 +31,14 @@
       "expo-localization",
       "expo-splash-screen",
       "expo-location",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#E91E63",
+          "defaultChannel": "default"
+        }
+      ],
       [
         "expo-image-picker",
         {
