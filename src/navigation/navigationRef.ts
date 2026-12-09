@@ -18,7 +18,7 @@
  */
 
 import { createNavigationContainerRef } from '@react-navigation/native';
-import type { RootParamList } from './types';
+import type { AppTabsParamList } from './types';
 
 /**
  * Stable reference to the root `NavigationContainer`.
@@ -26,4 +26,4 @@ import type { RootParamList } from './types';
  * Pass to `<NavigationContainer ref={navigationRef} ...>` in `App.tsx`.
  * Guards against pre-mount calls via `.isReady()`.
  */
-export const navigationRef = createNavigationContainerRef<RootParamList>();
+export const navigationRef = createNavigationContainerRef<AppTabsParamList>();

@@ -887,6 +887,9 @@
     }
   },
   "notifications": {
+    "staleRequest": "یہ درخواست اب دستیاب نہیں ہے",
+    "staleConnection": "یہ کنیکشن اب دستیاب نہیں ہے",
+    "openFailed": "یہ اطلاع کھولی نہیں جا سکی۔ دوبارہ کوشش کریں۔",
     "empty": "ابھی تک کوئی اطلاع نہیں",
     "unknownActor": "کوئی شخص",
     "friend_request_received": {

@@ -85,6 +85,13 @@ jest.mock('@tanstack/react-query', () => {
     ...actual,
     useQueryClient: () => ({
       invalidateQueries: (...args: unknown[]) => mockInvalidateQueries(...args),
+      // Server-state validation: pending requests from these users, and these
+      // users are friends. (dispatchNotification itself is covered in
+      // dispatchNotification.test.ts.)
+      fetchQuery: async ({ queryKey }: { queryKey: readonly string[] }) =>
+        queryKey[0] === 'friend-requests'
+          ? ['user-123', 'user-456'].map((id) => ({ from_user_id: id, status: 'pending' }))
+          : ['user-acceptor', 'user-friend'].map((id) => ({ user_id: id })),
     }),
   };
 });
@@ -103,6 +110,11 @@ jest.mock('@/features/chat/api', () => ({
 
 jest.mock('@/features/friendRequests/api', () => ({
   INCOMING_REQUESTS_QUERY_KEY: ['friend-requests', 'incoming'],
+}));
+jest.mock('@/features/friends/api', () => ({ FRIENDS_QUERY_KEY: ['friends'] }));
+jest.mock('@/services/api/endpoints', () => ({
+  friendRequestsApi: { listIncoming: jest.fn() },
+  friendsApi: { list: jest.fn() },
 }));
 
 // ── Import under test (after mocks) ──────────────────────────────────────────

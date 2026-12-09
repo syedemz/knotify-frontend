@@ -8,7 +8,7 @@
  */
 
 import type { LinkingOptions } from "@react-navigation/native";
-import type { RootParamList } from "./types";
+import type { AppTabsParamList } from "./types";
 
 /**
  * Empty but structurally-valid linking configuration.
@@ -19,7 +19,7 @@ import type { RootParamList } from "./types";
  *
  * @see {@link https://reactnavigation.org/docs/deep-linking/}
  */
-export const linking: LinkingOptions<RootParamList> = {
+export const linking: LinkingOptions<AppTabsParamList> = {
   prefixes: [],
   config: {
     screens: {},
