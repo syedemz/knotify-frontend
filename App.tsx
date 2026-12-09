@@ -16,6 +16,7 @@ import { OwnProfileProvider } from "@/state/ownProfile/OwnProfileProvider";
 import { OnboardingCompletionProvider } from "@/state/onboardingCompletion/OnboardingCompletionProvider";
 // TODO(mock-only): remove BookmarksProvider when real bookmark backend ships
 import { BookmarksProvider } from "@/state/bookmarks/BookmarksProvider";
+import { GlobalToastHost } from "@/state/toast/GlobalToastHost";
 import { RootNavigator } from "@/navigation/RootNavigator";
 import { linking } from "@/navigation/linking";
 import { navigationRef } from "@/navigation/navigationRef";
@@ -198,6 +199,7 @@ export default function App() {
                     <NavigationContainer ref={navigationRef} linking={linking}>
                       <RootNavigator />
                     </NavigationContainer>
+                    <GlobalToastHost />
                   </BookmarksProvider>
                 </OnboardingCompletionProvider>
                 </OwnProfileProvider>

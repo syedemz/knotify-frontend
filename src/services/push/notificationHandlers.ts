@@ -45,8 +45,15 @@ import { useAuth } from '@/state/auth/AuthProvider';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCreateOrGetRoomMutation, ROOMS_QUERY_KEY, messagesQueryKey } from '@/features/chat/api';
 import { INCOMING_REQUESTS_QUERY_KEY } from '@/features/friendRequests/api';
+import { FRIENDS_QUERY_KEY } from '@/features/friends/api';
+import { friendRequestsApi, friendsApi } from '@/services/api/endpoints';
 import { navigationRef } from '@/navigation/navigationRef';
-import type { RootParamList } from '@/navigation/types';
+import type { AppTabsParamList } from '@/navigation/types';
+import { showToast } from '@/state/toast/toastBus';
+import { t } from '@/labels';
+import type { FriendRequest } from '@/types/api/FriendRequest';
+import type { Friend } from '@/types/api/Friend';
+import type { ToastTone } from '@/components/Toast';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -85,7 +92,7 @@ export interface DispatchDependencies {
    * The global navigation container ref used to perform cross-stack navigation
    * from outside the React component tree.
    */
-  navigation: NavigationContainerRefWithCurrent<RootParamList>;
+  navigation: NavigationContainerRefWithCurrent<AppTabsParamList>;
   /** TanStack React Query client for cache invalidation. */
   queryClient: QueryClient;
   /**
@@ -97,30 +104,38 @@ export interface DispatchDependencies {
    * @returns A promise resolving to `{ roomId: string }`.
    */
   createRoom: (args: { otherUserId: string }) => Promise<{ roomId: string }>;
+  /**
+   * Fetches FRESH incoming friend requests. Defaults to
+   * `queryClient.fetchQuery` with the shared key/fn and `staleTime: 0`.
+   */
+  fetchIncomingRequests?: () => Promise<readonly FriendRequest[]>;
+  /** Fetches the FRESH friends list. Same defaults as above. */
+  fetchFriends?: () => Promise<readonly Friend[]>;
+  /** Toast sink. Defaults to the global toast bus. */
+  showToast?: (message: string, tone?: ToastTone) => void;
 }
 
 // ── Navigation helpers ────────────────────────────────────────────────────────
 
 /**
- * Type alias for the navigation ref used to dispatch cross-stack navigation
- * from outside the React component tree.
+ * Navigation ref used to dispatch navigation from outside the React tree.
+ *
+ * The app's top-level navigator while authenticated IS the bottom-tab
+ * navigator (`RootNavigator` renders `<AppTabs />` directly — there is no
+ * stack screen named `AppTabs`), so the ref is typed against
+ * `AppTabsParamList` and tab-level `navigate('Chat' | 'Explore', …)` is
+ * handled directly.
  */
-type AppNavigationRef = NavigationContainerRefWithCurrent<RootParamList>;
+type AppNavigationRef = NavigationContainerRefWithCurrent<AppTabsParamList>;
 
 /**
  * Navigates to `Chat → ChatRoomScreen` for the given `roomId`.
- *
- * Uses the global `navigationRef` so it works both from within the component
- * tree and from notification listeners that fire on cold-launch.
  *
  * @param ref - The global navigation container ref.
  * @param roomId - Opaque room identifier.
  */
 function navigateToChatRoom(ref: AppNavigationRef, roomId: string): void {
   if (!ref.isReady()) return;
-  ref.navigate('AppTabs', undefined);
-  // @ts-expect-error — nested navigator navigate overload; RootParamList does
-  // not describe AppTabs' internal stacks, so we use the runtime navigate API.
   ref.navigate('Chat', {
     screen: 'ChatRoomScreen',
     params: { roomId },
@@ -133,14 +148,18 @@ function navigateToChatRoom(ref: AppNavigationRef, roomId: string): void {
  *
  * @param ref - The global navigation container ref.
  * @param userId - The id of the user whose profile to show.
+ * @param source - How the profile is being reached (`'request'` for a pending
+ *   incoming request, `'friend'` for an existing friend).
  */
-function navigateToOtherProfile(ref: AppNavigationRef, userId: string): void {
+function navigateToOtherProfile(
+  ref: AppNavigationRef,
+  userId: string,
+  source: 'request' | 'friend',
+): void {
   if (!ref.isReady()) return;
-  ref.navigate('AppTabs', undefined);
-  // @ts-expect-error — nested navigator navigate overload.
   ref.navigate('Explore', {
     screen: 'OtherProfileScreen',
-    params: { userId, source: 'request' },
+    params: { userId, source },
     initial: false,
   });
 }
@@ -148,114 +167,172 @@ function navigateToOtherProfile(ref: AppNavigationRef, userId: string): void {
 // ── Shared dispatch function ──────────────────────────────────────────────────
 
 /**
- * Dispatches navigation + cache invalidation for a single notification
- * payload.
+ * Outcome of a `dispatchNotification` call.
+ *
+ * - `navigated` — validated and navigated (or, for `navigate: false`, just
+ *   refreshed caches).
+ * - `stale` — the notification no longer reflects server state; nothing was
+ *   opened and a toast was shown.
+ * - `error` — something failed (network, room resolution); a toast was shown.
+ * - `ignored` — malformed / unknown payload.
+ */
+export type DispatchResult = 'navigated' | 'stale' | 'error' | 'ignored';
+
+/**
+ * Builds the default (React Query backed) server-state fetchers. Both force a
+ * fresh network read (`staleTime: 0`) so a stale cache can never validate a
+ * stale notification.
+ *
+ * @param queryClient - The app query client.
+ */
+export function createDefaultFetchers(
+  queryClient: QueryClient,
+): Required<Pick<DispatchDependencies, 'fetchIncomingRequests' | 'fetchFriends'>> {
+  return {
+    fetchIncomingRequests: () =>
+      queryClient.fetchQuery({
+        queryKey: INCOMING_REQUESTS_QUERY_KEY,
+        queryFn: () => friendRequestsApi.listIncoming(),
+        staleTime: 0,
+      }),
+    fetchFriends: () =>
+      queryClient.fetchQuery({
+        queryKey: FRIENDS_QUERY_KEY,
+        queryFn: () => friendsApi.list(),
+        staleTime: 0,
+      }),
+  };
+}
+
+/**
+ * Validates a notification against current server state and dispatches
+ * navigation + cache invalidation for it.
  *
  * This is the **single source of truth** for notification routing. Both
  * `useNotificationTapListener` and `NotificationsDropdown`'s item-tap handler
- * delegate to this function so the type→destination mapping is never
- * duplicated.
+ * delegate to this function.
  *
- * The function is `async` because `friend_request_accepted` without a
- * `room_id` requires an async room-resolution call.
+ * Never throws and never rejects: every failure is converted into a toast and
+ * a `DispatchResult`.
  *
  * @param data - Notification payload (from push data or REST notification row).
- * @param deps - Navigation ref, query client, and room-resolver.
- * @returns A promise that resolves when navigation has been dispatched (or
- *   the notification has been safely ignored for unknown types).
+ * @param deps - Navigation ref, query client, fetchers, room-resolver, toast.
+ * @param options - `navigate: false` (foreground arrival) only refreshes
+ *   caches: no validation fetch, no navigation, no toast.
+ * @returns The outcome (see {@link DispatchResult}).
  */
 export async function dispatchNotification(
   data: NotificationData,
   deps: DispatchDependencies,
   options: { navigate?: boolean } = {},
-): Promise<void> {
+): Promise<DispatchResult> {
   const { navigation, queryClient, createRoom } = deps;
+  const toast = deps.showToast ?? showToast;
+  const defaults = createDefaultFetchers(queryClient);
+  const fetchIncomingRequests = deps.fetchIncomingRequests ?? defaults.fetchIncomingRequests;
+  const fetchFriends = deps.fetchFriends ?? defaults.fetchFriends;
   const { type } = data;
-  // Default true so existing callsites (tap-handler, in-app dropdown item
-  // tap) keep their navigation behaviour. The foreground-arrival listener
-  // passes { navigate: false } so an incoming push does NOT yank the user
-  // out of whatever screen they are currently on — it just refreshes the
-  // relevant caches (chat-tab badge etc.) in the background.
+  // Default true so the tap-handler and the in-app dropdown tap navigate. The
+  // foreground-arrival listener passes { navigate: false } so an incoming
+  // push does NOT yank the user out of the current screen.
   const navigate = options.navigate ?? true;
 
-  if (type === 'chat_message') {
-    const roomId = data.room_id;
-    if (typeof roomId !== 'string' || roomId === '') {
-      console.warn(
-        '[dispatchNotification] chat_message notification missing room_id',
-        data,
-      );
-      return;
-    }
-    void queryClient.invalidateQueries({ queryKey: messagesQueryKey(roomId) });
-    void queryClient.invalidateQueries({ queryKey: ROOMS_QUERY_KEY });
-    if (navigate) {
-      navigateToChatRoom(navigation, roomId);
-    }
-    return;
-  }
-
-  // `friend_request_received` is what the backend emits today; `friend_request`
-  // is the legacy alias kept so older rows / payloads still route.
-  if (type === 'friend_request' || type === 'friend_request_received') {
-    const userId = data.user_id;
-    if (typeof userId !== 'string' || userId === '') {
-      console.warn(
-        '[dispatchNotification] friend_request notification missing user_id',
-        data,
-      );
-      return;
-    }
-    void queryClient.invalidateQueries({ queryKey: INCOMING_REQUESTS_QUERY_KEY });
-    if (navigate) {
-      navigateToOtherProfile(navigation, userId);
-    }
-    return;
-  }
-
-  if (type === 'friend_request_accepted') {
-    const payloadRoomId = data.room_id;
-    if (typeof payloadRoomId === 'string' && payloadRoomId !== '') {
-      if (navigate) {
-        navigateToChatRoom(navigation, payloadRoomId);
+  try {
+    if (type === 'chat_message') {
+      const roomId = data.room_id;
+      if (typeof roomId !== 'string' || roomId === '') {
+        console.warn('[dispatchNotification] chat_message notification missing room_id', data);
+        return 'ignored';
       }
-      return;
+      void queryClient.invalidateQueries({ queryKey: messagesQueryKey(roomId) });
+      void queryClient.invalidateQueries({ queryKey: ROOMS_QUERY_KEY });
+      if (navigate) navigateToChatRoom(navigation, roomId);
+      return 'navigated';
     }
 
-    const userId = data.user_id;
-    if (typeof userId !== 'string' || userId === '') {
-      console.warn(
-        '[dispatchNotification] friend_request_accepted notification missing both room_id and user_id',
-        data,
+    // `friend_request_received` is what the backend emits today;
+    // `friend_request` is the legacy alias.
+    if (type === 'friend_request' || type === 'friend_request_received') {
+      const userId = data.user_id;
+      if (typeof userId !== 'string' || userId === '') {
+        console.warn('[dispatchNotification] friend_request notification missing user_id', data);
+        return 'ignored';
+      }
+      void queryClient.invalidateQueries({ queryKey: INCOMING_REQUESTS_QUERY_KEY });
+      if (!navigate) return 'navigated';
+
+      const incoming = await fetchIncomingRequests();
+      const hasPending = incoming.some(
+        (r) => r.from_user_id === userId && r.status === 'pending',
       );
-      return;
+      if (hasPending) {
+        navigateToOtherProfile(navigation, userId, 'request');
+        return 'navigated';
+      }
+      // Accepted in the meantime (e.g. from another screen/device): open the
+      // profile exactly as the Friends list does (`source: 'friend'`).
+      const friends = await fetchFriends();
+      if (friends.some((f) => f.user_id === userId)) {
+        navigateToOtherProfile(navigation, userId, 'friend');
+        return 'navigated';
+      }
+      toast(t('notifications.staleRequest'), 'info');
+      return 'stale';
     }
 
-    if (!navigate) {
-      // Foreground arrival with no pre-resolved room — nothing to invalidate
-      // without first creating the room, and we don't want to trigger a
-      // side-effecting createRoom call just from receiving a push. Caller
-      // (tap handler) will do that path when the user actually taps.
-      return;
+    if (type === 'friend_request_accepted') {
+      const payloadRoomId = data.room_id;
+      const userId = data.user_id;
+      const hasRoomId = typeof payloadRoomId === 'string' && payloadRoomId !== '';
+      const hasUserId = typeof userId === 'string' && userId !== '';
+      if (!hasRoomId && !hasUserId) {
+        console.warn(
+          '[dispatchNotification] friend_request_accepted notification missing both room_id and user_id',
+          data,
+        );
+        return 'ignored';
+      }
+      // Foreground arrival: nothing to open, and we must not trigger a
+      // side-effecting createRoom call just from receiving a push.
+      if (!navigate) return 'navigated';
+
+      // The actor must still be a friend. A payload carrying only `room_id`
+      // (no actor id) cannot be verified; the room itself renders read-only if
+      // the friendship has ended, so it is opened as-is.
+      if (hasUserId) {
+        const friends = await fetchFriends();
+        if (!friends.some((f) => f.user_id === userId)) {
+          toast(t('notifications.staleConnection'), 'info');
+          return 'stale';
+        }
+      }
+
+      let roomId: string;
+      if (hasRoomId) {
+        roomId = payloadRoomId;
+      } else {
+        try {
+          roomId = (await createRoom({ otherUserId: userId as string })).roomId;
+        } catch (err) {
+          console.warn(
+            '[dispatchNotification] friend_request_accepted room resolution failed',
+            err,
+          );
+          toast(t('notifications.staleConnection'), 'info');
+          return 'error';
+        }
+      }
+      navigateToChatRoom(navigation, roomId);
+      return 'navigated';
     }
 
-    try {
-      const room = await createRoom({ otherUserId: userId });
-      navigateToChatRoom(navigation, room.roomId);
-    } catch (err) {
-      console.warn(
-        '[dispatchNotification] friend_request_accepted room resolution failed',
-        err,
-      );
-    }
-    return;
+    console.warn('[dispatchNotification] unknown notification type, ignoring', type);
+    return 'ignored';
+  } catch (err) {
+    console.warn('[dispatchNotification] failed to open notification', err);
+    toast(t('notifications.openFailed'), 'error');
+    return 'error';
   }
-
-  // Unknown type — log and ignore.
-  console.warn(
-    '[dispatchNotification] unknown notification type, ignoring',
-    type,
-  );
 }
 
 // ── Hook ─────────────────────────────────────────────────────────────────────
