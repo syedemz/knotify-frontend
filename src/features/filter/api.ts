@@ -30,7 +30,46 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { filtersApi } from '@/services/api/endpoints';
 import { ApiError } from '@/services/api/errors';
-import type { FiltersPayload } from '@/types/api/DeckFilterPreferences';
+import type {
+  DeckFilterPreferences,
+  FiltersPayload,
+} from '@/types/api/DeckFilterPreferences';
+
+// ── Normalisation ─────────────────────────────────────────────────────────────
+
+/**
+ * Fills missing fields in a backend `FiltersPayload` so every consumer sees a
+ * fully-populated shape.
+ *
+ * The backend stores `deck_filter_preferences` as JSONB with default `{}`, so
+ * a user who has never saved filters gets a payload whose nested arrays
+ * (`religions`, `countries`, …) are `undefined`. Spreading those undefined
+ * values (`[...prefs.countries]` in `buildFilterSignature`, or calling
+ * `.includes()` inside the FilterScreen reducer) throws
+ * "Cannot convert undefined value to object" at render time.
+ *
+ * Centralising the defaults in one helper — applied inside
+ * `useDeckFiltersQuery`'s `queryFn` — means every downstream consumer
+ * (`useDeckQuery`, `FilterScreen`) receives a stable, fully-populated shape.
+ */
+function normalizeFiltersPayload(raw: Partial<FiltersPayload>): FiltersPayload {
+  const prefs = (raw.deck_filter_preferences ?? {}) as Partial<DeckFilterPreferences>;
+  return {
+    deck_filter_preferences: {
+      age_min: prefs.age_min ?? 23,
+      age_max: prefs.age_max ?? 65,
+      religions: prefs.religions ?? [],
+      sects: prefs.sects ?? [],
+      countries: prefs.countries ?? [],
+      districts: prefs.districts ?? [],
+      min_education_level: prefs.min_education_level ?? null,
+      marital_statuses: prefs.marital_statuses ?? [],
+      professional_categories: prefs.professional_categories ?? [],
+    },
+    inbound_profession_filter_enabled: raw.inbound_profession_filter_enabled ?? false,
+    inbound_profession_filter_values: raw.inbound_profession_filter_values ?? [],
+  };
+}
 
 // ── Query key ─────────────────────────────────────────────────────────────────
 
@@ -60,7 +99,8 @@ export const DECK_FILTERS_QUERY_KEY = ['deck-filters'] as const;
 export function useDeckFiltersQuery() {
   return useQuery<FiltersPayload, Error>({
     queryKey: DECK_FILTERS_QUERY_KEY,
-    queryFn: () => filtersApi.get(),
+    queryFn: async () =>
+      normalizeFiltersPayload(await filtersApi.get() as Partial<FiltersPayload>),
   });
 }
 
