@@ -106,6 +106,18 @@ jest.mock('@/services/uploads/photoUpload', () => ({
   uploadPhoto: (...args: any[]) => mockUploadPhoto(...args),
 }));
 
+// ── useEnsureSexSaved mock ────────────────────────────────────────────────────
+
+const mockSexSave = {
+  status: 'saved' as 'saving' | 'saved' | 'error',
+  errorMessage: null as string | null,
+  retry: jest.fn(),
+};
+
+jest.mock('@/features/onboarding/hooks/useEnsureSexSaved', () => ({
+  useEnsureSexSaved: () => mockSexSave,
+}));
+
 // ── useOnboardingDraft mock ───────────────────────────────────────────────────
 
 const mockSetFaceSelfieUri = jest.fn();
@@ -189,6 +201,8 @@ function renderScreen(nav = mockNavigation()) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockSexSave.status = 'saved';
+  mockSexSave.errorMessage = null;
   // The __mocks__/react-native-vision-camera.ts auto-mock returns `undefined`
   // from useCameraDevice by default; override so <Camera> mounts.
   (useCameraDevice as unknown as jest.Mock).mockReturnValue({
@@ -469,6 +483,50 @@ describe('Page31FaceCaptureScreen — AC (k): retry success navigates and writes
       expect(nav.navigate).toHaveBeenCalledWith(
         'Page32ConfirmSelfieScreen',
         expect.objectContaining({ faceSelfieUri: expect.stringMatching(/^file:\/\//) }),
+      );
+    });
+  });
+});
+
+// ── Early sex save gate ───────────────────────────────────────────────────────
+
+describe('Page31FaceCaptureScreen — selfie upload gated on the early sex save', () => {
+  it('given the sex save is in flight, then the shutter is disabled and no upload starts', async () => {
+    mockSexSave.status = 'saving';
+    renderScreen();
+
+    expect(screen.getByTestId('sex-save-saving')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('shutter-button'));
+    });
+
+    expect(mockUploadPhoto).not.toHaveBeenCalled();
+  });
+
+  it('given the sex save failed, then Retry is offered and no upload starts', async () => {
+    mockSexSave.status = 'error';
+    mockSexSave.errorMessage = 'nope';
+    renderScreen();
+
+    fireEvent.press(screen.getByTestId('sex-save-retry'));
+    expect(mockSexSave.retry).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('shutter-button'));
+    });
+    expect(mockUploadPhoto).not.toHaveBeenCalled();
+  });
+
+  it('given a capture, then uploadPhoto receives only uri and a .jpg fileName', async () => {
+    renderScreen();
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('shutter-button'));
+    });
+
+    await waitFor(() => {
+      expect(mockUploadPhoto).toHaveBeenCalledWith(
+        { uri: expect.stringMatching(/^file:\/\//), fileName: expect.stringMatching(/^selfie_\d+\.jpg$/) },
+        'selfie',
       );
     });
   });

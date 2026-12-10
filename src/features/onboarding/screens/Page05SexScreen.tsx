@@ -6,9 +6,13 @@
  * navigates to `Page06NameScreen`. No explicit Continue button — the tile tap
  * is the action.
  *
- * Back-navigating to this screen after a prior selection leaves both tiles
- * tappable. Tapping the opposite tile overwrites the draft value and
- * re-navigates. No locked-tile UX, no confirmation dialog.
+ * Back-navigating to this screen before the sex has been saved to the backend
+ * leaves both tiles tappable; tapping the opposite tile overwrites the draft
+ * value and re-navigates.
+ *
+ * Once the sex has been saved to the backend (early PATCH before the photo
+ * uploads) it is write-once server-side, so the saved tile is shown selected,
+ * the other tile is disabled, and a short note explains why.
  *
  * @module features/onboarding/screens/Page05SexScreen
  */
@@ -16,7 +20,7 @@
 import React from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { Screen, WizardHeader, Column, Row, SelectionTile, Heading } from '@/components';
+import { Screen, WizardHeader, Column, Row, SelectionTile, Heading, Text } from '@/components';
 import { t } from '@/labels';
 import { images } from '@/config/images';
 import { options } from '@/config/options';
@@ -49,9 +53,10 @@ const GENDER_FEMALE: DraftSex = options.gender.find((g) => g === 'Female') as Dr
  * advances the draft, and navigates forward.
  */
 export function Page05SexScreen({ navigation }: Props): React.JSX.Element {
-  const { update, advance } = useOnboardingDraft();
+  const { update, advance, sexSavedToBackend } = useOnboardingDraft();
 
   function handleSelect(sex: DraftSex): void {
+    if (sexSavedToBackend !== null && sexSavedToBackend !== sex) return;
     update({ sex });
     advance(6);
     navigation.navigate('Page06NameScreen');
@@ -71,6 +76,8 @@ export function Page05SexScreen({ navigation }: Props): React.JSX.Element {
             imageHeight={120}
             label={t('onboarding.sex.male')}
             onPress={() => handleSelect(GENDER_MALE)}
+            selected={sexSavedToBackend === GENDER_MALE}
+            disabled={sexSavedToBackend !== null && sexSavedToBackend !== GENDER_MALE}
             accessibilityLabel={t('onboarding.sex.male')}
           />
           <SelectionTile
@@ -79,9 +86,16 @@ export function Page05SexScreen({ navigation }: Props): React.JSX.Element {
             imageHeight={120}
             label={t('onboarding.sex.female')}
             onPress={() => handleSelect(GENDER_FEMALE)}
+            selected={sexSavedToBackend === GENDER_FEMALE}
+            disabled={sexSavedToBackend !== null && sexSavedToBackend !== GENDER_FEMALE}
             accessibilityLabel={t('onboarding.sex.female')}
           />
         </Row>
+        {sexSavedToBackend !== null && (
+          <Text variant="body.sm" color="secondary" align="center">
+            {t('onboarding.sex.lockedNote')}
+          </Text>
+        )}
       </Column>
     </Screen>
   );

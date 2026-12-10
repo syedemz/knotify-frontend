@@ -150,6 +150,18 @@ jest.mock('@/services/uploads/photoUpload', () => ({
   uploadPhoto: (...args: any[]) => mockUploadPhoto(...args),
 }));
 
+// ── useEnsureSexSaved mock ────────────────────────────────────────────────────
+
+const mockSexSave = {
+  status: 'saved' as 'saving' | 'saved' | 'error',
+  errorMessage: null as string | null,
+  retry: jest.fn(),
+};
+
+jest.mock('@/features/onboarding/hooks/useEnsureSexSaved', () => ({
+  useEnsureSexSaved: () => mockSexSave,
+}));
+
 // ── useOnboardingDraft mock ───────────────────────────────────────────────────
 
 const mockAdvance = jest.fn();
@@ -248,6 +260,9 @@ const CONTINUE_LABEL = t('onboarding.photos.continueLabel');
 const RETRY_LABEL = t('onboarding.photos.retryLabel');
 
 beforeEach(() => {
+  mockSexSave.status = 'saved';
+  mockSexSave.errorMessage = null;
+  mockSexSave.retry.mockClear();
   mockAdvance.mockClear();
   mockGetDraft.mockClear();
   mockSetPhotoPreviewUris.mockClear();
@@ -863,5 +878,71 @@ describe('Page28PhotosScreen — retry button label', () => {
     await waitFor(() => {
       expect(screen.getByText(RETRY_LABEL)).toBeTruthy();
     });
+  });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Early sex save gate: uploads are blocked until the backend holds the sex
+// ═════════════════════════════════════════════════════════════════════════════
+
+describe('Page28PhotosScreen — uploads gated on the early sex save', () => {
+  it('given the sex save is in flight, then a saving indicator shows and tapping a tile does not open the picker', async () => {
+    mockSexSave.status = 'saving';
+    renderScreen();
+
+    expect(screen.getByTestId('sex-save-saving')).toBeTruthy();
+
+    const firstTile = screen.getAllByLabelText(TILE_EMPTY_LABEL)[0];
+    if (firstTile === undefined) throw new Error('No tiles found');
+    await act(async () => {
+      fireEvent.press(firstTile);
+    });
+
+    expect(mockRequestMediaLibraryPermission).not.toHaveBeenCalled();
+    expect(mockLaunchImageLibraryAsync).not.toHaveBeenCalled();
+    expect(mockUploadPhoto).not.toHaveBeenCalled();
+  });
+
+  it('given the sex save failed, then the error and a Retry button show, and Retry calls the hook retry', async () => {
+    mockSexSave.status = 'error';
+    mockSexSave.errorMessage = t('onboarding.sexSave.failed');
+    renderScreen();
+
+    expect(screen.getByText(t('onboarding.sexSave.failed'))).toBeTruthy();
+    fireEvent.press(screen.getByTestId('sex-save-retry'));
+    expect(mockSexSave.retry).toHaveBeenCalledTimes(1);
+
+    const firstTile = screen.getAllByLabelText(TILE_EMPTY_LABEL)[0];
+    if (firstTile === undefined) throw new Error('No tiles found');
+    await act(async () => {
+      fireEvent.press(firstTile);
+    });
+    expect(mockUploadPhoto).not.toHaveBeenCalled();
+  });
+
+  it('given the sex is saved, then no status block is shown', () => {
+    renderScreen();
+
+    expect(screen.queryByTestId('sex-save-saving')).toBeNull();
+    expect(screen.queryByTestId('sex-save-error')).toBeNull();
+  });
+
+  it('given upload fails with sex_not_configured, then the dedicated toast message is shown', async () => {
+    mockRequestMediaLibraryPermission.mockResolvedValueOnce('granted');
+    mockLaunchImageLibraryAsync.mockResolvedValueOnce({
+      canceled: false,
+      assets: [{ uri: 'content://photo/new', fileName: 'photo.png', width: 100, height: 100, type: 'image', base64: null, exif: null }],
+    });
+    mockUploadPhoto.mockRejectedValueOnce(new PhotoUploadError('sex_not_configured', 'x'));
+    renderScreen();
+
+    const firstTile = screen.getAllByLabelText(TILE_EMPTY_LABEL)[0];
+    if (firstTile === undefined) throw new Error('No tiles found');
+    await act(async () => {
+      fireEvent.press(firstTile);
+    });
+
+    expect(screen.getByText(t('onboarding.photos.uploadError_sex_not_configured'))).toBeTruthy();
+    expect(mockUploadPhoto).toHaveBeenCalledWith({ uri: 'content://photo/new', fileName: 'photo.png' }, 'profile_image');
   });
 });

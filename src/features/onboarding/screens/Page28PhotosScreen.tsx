@@ -38,6 +38,8 @@ import { useTheme } from '@/theme';
 import type { Theme } from '@/theme/theme';
 import { useOnboardingDraft } from '../hooks/useOnboardingDraft';
 import { PhotoTile } from '../components/PhotoTile';
+import { SexSaveStatus } from '../components/SexSaveStatus';
+import { useEnsureSexSaved } from '../hooks/useEnsureSexSaved';
 import type { OnboardingStackParamList } from '@/navigation/types';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -93,6 +95,10 @@ function uploadErrorLabel(code: PhotoUploadErrorCode): string {
       return t('onboarding.photos.uploadError_s3_put_failed');
     case 'file_too_large':
       return t('onboarding.photos.uploadError_file_too_large');
+    case 'sex_not_configured':
+      return t('onboarding.photos.uploadError_sex_not_configured');
+    case 'image_conversion_failed':
+      return t('onboarding.photos.uploadError_image_conversion_failed');
   }
 }
 
@@ -108,6 +114,11 @@ export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { getDraft, advance, setPhotoPreviewUris, setProfileImageKeys } = useOnboardingDraft();
+
+  // The presign picks the S3 bucket from the sex stored on the backend, so the
+  // pickers stay disabled until the early sex PATCH has succeeded.
+  const sexSave = useEnsureSexSaved();
+  const uploadsAllowed = sexSave.status === 'saved';
 
   // ── Local state ──────────────────────────────────────────────────────────────
 
@@ -222,7 +233,6 @@ export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
   const startUpload = useCallback(
     async (tileIndex: number, asset: ImagePicker.ImagePickerAsset): Promise<void> => {
       const localUri = asset.uri;
-      const contentType = asset.mimeType ?? 'image/jpeg';
       const fileName = asset.fileName ?? `photo_${Date.now()}.jpg`;
 
       // Transition tile to uploading.
@@ -233,7 +243,7 @@ export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
       });
 
       try {
-        const objectKey = await uploadPhoto({ uri: localUri, contentType, fileName }, 'profile_image');
+        const objectKey = await uploadPhoto({ uri: localUri, fileName }, 'profile_image');
 
         setTiles((prev) => {
           const next = [...prev];
@@ -274,6 +284,7 @@ export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
     async (index: number): Promise<void> => {
       const tile = tiles[index];
       if (tile === undefined) return;
+      if (!uploadsAllowed) return;
 
       // Prevent interaction while uploading.
       if (tile.kind === 'uploading') return;
@@ -298,7 +309,7 @@ export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
 
       await startUpload(index, asset);
     },
-    [tiles, openPicker, startUpload],
+    [tiles, uploadsAllowed, openPicker, startUpload],
   );
 
   /**
@@ -334,7 +345,7 @@ export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
   const handleRetry = useCallback(
     async (index: number): Promise<void> => {
       const tile = tiles[index];
-      if (tile === undefined || tile.kind !== 'failed') return;
+      if (tile === undefined || tile.kind !== 'failed' || !uploadsAllowed) return;
 
       const localUri = tile.localUri;
       await startUpload(index, {
@@ -349,7 +360,7 @@ export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
         exif: null,
       } as ImagePicker.ImagePickerAsset);
     },
-    [tiles, startUpload],
+    [tiles, uploadsAllowed, startUpload],
   );
 
   // ── Continue handler ─────────────────────────────────────────────────────────
@@ -412,6 +423,12 @@ export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
         <Text variant="body.md" color="secondary">
           {t('onboarding.photos.subtitle')}
         </Text>
+
+        <SexSaveStatus
+          status={sexSave.status}
+          errorMessage={sexSave.errorMessage}
+          onRetry={sexSave.retry}
+        />
 
         {permissionDenied && (
           <View style={styles.settingsButton}>

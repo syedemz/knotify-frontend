@@ -184,6 +184,18 @@ export interface OnboardingDraft {
    */
   profile_image_keys: string[];
 
+  /**
+   * The `sex` value already persisted to the backend by the early
+   * `PATCH /v1/profile/me` (see `useEnsureSexSaved`), or absent when it has
+   * not been saved yet.
+   *
+   * The backend picks the S3 bucket for photo/selfie presigns from the stored
+   * sex, so it must be saved before the first upload. Once set, sex is
+   * write-once server-side: Page 5 locks the selection to this value.
+   * Optional so drafts persisted before this field existed still load.
+   */
+  sexSavedToBackend?: DraftSex;
+
   /** Timestamps for when the draft was first created and last modified. */
   timestamps: {
     /** ISO-8601 string — when the draft was first created. */

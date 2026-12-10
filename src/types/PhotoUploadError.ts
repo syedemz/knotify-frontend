@@ -9,15 +9,23 @@
  */
 
 /**
- * Discriminator for the three failure modes in the upload pipeline.
+ * Discriminator for the failure modes in the upload pipeline.
  *
+ * - `sex_not_configured` — presign 400: the backend has no `sex` stored for the
+ *                      user, so it cannot pick a bucket.
+ * - `image_conversion_failed` — the local image could not be re-encoded as JPEG.
  * - `presign_failed` — the backend presign POST returned a non-2xx status.
  * - `s3_put_failed`  — the S3 PUT returned a non-2xx status (other than 413),
  *                      or a network error occurred during the PUT.
  * - `file_too_large` — S3 returned HTTP 413 (payload exceeds the bucket policy
  *                      or the presigned-URL content-length cap).
  */
-export type PhotoUploadErrorCode = 'presign_failed' | 's3_put_failed' | 'file_too_large';
+export type PhotoUploadErrorCode =
+  | 'presign_failed'
+  | 's3_put_failed'
+  | 'file_too_large'
+  | 'sex_not_configured'
+  | 'image_conversion_failed';
 
 /**
  * Error thrown by the photo-upload service when any step of the presign →
@@ -33,6 +41,7 @@ export type PhotoUploadErrorCode = 'presign_failed' | 's3_put_failed' | 'file_to
  *       case 'file_too_large': showFileSizeToast(); break;
  *       case 'presign_failed': showPresignErrorToast(); break;
  *       case 's3_put_failed':  showS3ErrorToast(); break;
+ *       // ...remaining codes
  *     }
  *   }
  * }
