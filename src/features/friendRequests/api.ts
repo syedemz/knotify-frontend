@@ -18,13 +18,15 @@
 
 import { useEffect, useRef } from 'react';
 import { Alert } from 'react-native';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { getAppsyncClient } from '@/services/graphql/appsyncClient';
 import type { Notification } from '@/services/graphql/types';
 import { request } from '@/services/api/httpClient';
 
 import { friendRequestsApi } from '@/services/api/endpoints';
-import { ApiError } from '@/services/api/errors';
+import { ApiError, isUserDeletedError } from '@/services/api/errors';
+import { NOTIFICATIONS_QUERY_KEY } from '@/features/notifications/api';
+import { showToast } from '@/state/toast/toastBus';
 import { FRIENDS_QUERY_KEY } from '@/features/friends/api';
 import { useOwnProfile } from '@/state/ownProfile/OwnProfileProvider';
 import { t } from '@/labels';
@@ -214,6 +216,18 @@ interface SendFriendRequestOptimisticContext {
 }
 
 /**
+ * Reacts to `410 user_deleted` from send/accept: tells the user, then
+ * refreshes every list that may still show the deleted account (incoming and
+ * outgoing requests, bell notifications). Deliberately does not navigate.
+ */
+function handleUserDeleted(queryClient: QueryClient): void {
+  showToast(t('friendRequests.userDeleted'), 'info');
+  void queryClient.invalidateQueries({ queryKey: INCOMING_REQUESTS_QUERY_KEY });
+  void queryClient.invalidateQueries({ queryKey: OUTGOING_REQUESTS_QUERY_KEY });
+  void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY });
+}
+
+/**
  * Sends a friend request to another user via `POST /friend-requests`.
  *
  * Uses an optimistic cache update so a subsequent preflight check — which
@@ -323,6 +337,11 @@ export function useSendFriendRequestMutation() {
         );
       }
 
+      if (isUserDeletedError(err)) {
+        handleUserDeleted(queryClient);
+        return;
+      }
+
       // Surface a friendly alert for the known dedupe conflicts so the user
       // learns why the send failed instead of just seeing the generic
       // "likeSent" snackbar from the caller. The backend returns a plain
@@ -402,7 +421,13 @@ export function useAcceptFriendRequestMutation() {
 
       return { previous };
     },
-    onError: (_err, _vars, context) => {
+    onError: (err, _vars, context) => {
+      // The sender is gone: keep the optimistic removal instead of restoring
+      // a card that can never be accepted.
+      if (isUserDeletedError(err)) {
+        handleUserDeleted(queryClient);
+        return;
+      }
       // Restore the pre-mutation cache snapshot on failure.
       if (context?.previous !== undefined) {
         queryClient.setQueryData<readonly FriendRequest[]>(

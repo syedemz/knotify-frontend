@@ -56,6 +56,16 @@ export class ApiError extends Error {
 }
 
 /**
+ * Whether an error is the backend's `410 {"error":"user_deleted"}` — the
+ * other party of a friend-request call has deleted their account.
+ *
+ * @param err - Value caught from a failed request.
+ */
+export function isUserDeletedError(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 410;
+}
+
+/**
  * Shape expected from the backend for error responses.
  * The backend may omit `code` for some status codes; we fall back to
  * synthesized codes in that case.

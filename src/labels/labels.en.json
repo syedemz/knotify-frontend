@@ -590,7 +590,14 @@
           "logoutConfirmTitle": "Log out?",
           "logoutConfirmMessage": "You will need to sign in again to continue.",
           "logoutConfirmCancel": "Cancel",
-          "logoutConfirmConfirm": "Log out"
+          "logoutConfirmConfirm": "Log out",
+          "deleteButton": "Delete account",
+          "deleteConfirmTitle": "Delete your account?",
+          "deleteConfirmMessage": "This permanently deletes your Knotify account. Your profile, connections and requests will be removed, and you will be signed out. This can't be undone.",
+          "deleteConfirmCancel": "Cancel",
+          "deleteConfirmConfirm": "Delete account",
+          "deleteSuccess": "Your account has been deleted.",
+          "deleteError": "Couldn't delete your account. Please try again."
         }
       }
     }
@@ -838,6 +845,7 @@
     "conversationStart": "That's the beginning of your conversation"
   },
   "friendRequests": {
+    "userDeleted": "This user is no longer available",
     "incoming": {
       "title": "Friend Request",
       "subtitle": "has sent you a connection request",

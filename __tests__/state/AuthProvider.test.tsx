@@ -310,6 +310,31 @@ describe("AuthProvider signOut", () => {
   });
 });
 
+describe("AuthProvider signOut when the remote sign-out fails", () => {
+  it("given cognito signOut rejects, when signOut is called, then local state is still cleared and the error propagates", async () => {
+    mockRefreshSession.mockResolvedValue(MOCK_TOKENS);
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper() });
+    await waitFor(() => {
+      expect(result.current.status).toBe("authenticated");
+    });
+    mockSignOut.mockRejectedValueOnce(new Error("NotAuthorizedException"));
+    mockQueryClientClear.mockClear();
+
+    let thrown: unknown;
+    await act(async () => {
+      try {
+        await result.current.signOut();
+      } catch (err) {
+        thrown = err;
+      }
+    });
+
+    expect(thrown).toBeInstanceOf(Error);
+    expect(mockQueryClientClear).toHaveBeenCalledTimes(1);
+    expect(result.current.status).toBe("unauthenticated");
+  });
+});
+
 // ── Push-token registration on authenticated transition (story 17.F2.3) ───
 
 describe("AuthProvider push-token registration", () => {

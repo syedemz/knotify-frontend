@@ -29,6 +29,12 @@ import type { FiltersPayload } from '@/types/api/DeckFilterPreferences';
 
 // ── Profile ──────────────────────────────────────────────────────────────────
 
+/** Body of the 202 response from `DELETE /profile/me`. */
+export interface DeleteAccountResponse {
+  /** ARN of the asynchronous account-deletion execution. */
+  executionArn: string;
+}
+
 /**
  * Typed helpers for `/profile/*` endpoints.
  */
@@ -45,6 +51,22 @@ export const profileApi = {
    */
   updateMe: (patch: Partial<UserProfileWritable>): Promise<UserProfile> =>
     request<UserProfile>({ method: 'PATCH', path: '/profile/me', body: patch }),
+
+  /**
+   * `DELETE /profile/me` — soft-delete the signed-in user's account.
+   *
+   * The backend disables the Cognito user immediately and finishes the
+   * cleanup asynchronously; it answers 202 with the step-function execution
+   * ARN. `purge_immediately: false` keeps the standard retention window.
+   *
+   * @returns The accepted deletion's `executionArn`.
+   */
+  deleteAccount: (): Promise<DeleteAccountResponse> =>
+    request<DeleteAccountResponse>({
+      method: 'DELETE',
+      path: '/profile/me',
+      body: { purge_immediately: false },
+    }),
 
   /**
    * `GET /profiles/:userId` — fetch another user's public profile by their

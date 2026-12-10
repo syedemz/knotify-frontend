@@ -202,8 +202,13 @@ async function signOut(): Promise<void> {
     return;
   }
   ensureAmplifyConfigured();
-  await amplifySignOut();
-  await secureStorage.clearAuthTokens();
+  try {
+    await amplifySignOut();
+  } finally {
+    // Stored tokens are wiped even when the remote sign-out fails, so a
+    // disabled/deleted account cannot leave credentials behind on the device.
+    await secureStorage.clearAuthTokens();
+  }
 }
 
 /**

@@ -2,7 +2,7 @@
  * Unit tests for `src/services/api/errors.ts`.
  */
 
-import { ApiError, isRetryable, normalizeErrorResponse, toError } from '@/services/api/errors';
+import { ApiError, isRetryable, isUserDeletedError, normalizeErrorResponse, toError } from '@/services/api/errors';
 
 // ── ApiError ──────────────────────────────────────────────────────────────
 
@@ -139,5 +139,20 @@ describe('toError', () => {
       const result = toError({ code: 42 }, 'ctx');
       expect(result).toBeInstanceOf(Error);
     });
+  });
+});
+
+describe('isUserDeletedError', () => {
+
+  it('given an ApiError with status 410, then returns true', () => {
+    expect(isUserDeletedError(new ApiError(410, 'UNKNOWN', 'user_deleted', false))).toBe(true);
+  });
+
+  it('given an ApiError with another status, then returns false', () => {
+    expect(isUserDeletedError(new ApiError(409, 'UNKNOWN', 'already_pending', false))).toBe(false);
+  });
+
+  it('given a non-ApiError, then returns false', () => {
+    expect(isUserDeletedError(new Error('boom'))).toBe(false);
   });
 });
