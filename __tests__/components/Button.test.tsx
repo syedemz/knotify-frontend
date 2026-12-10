@@ -68,6 +68,15 @@ describe("Button", () => {
     });
   });
 
+  describe("given variant='danger'", () => {
+    it("then uses the status.error color for the label and border", () => {
+      const { toJSON } = renderWithTheme(
+        <Button label="Delete" variant="danger" onPress={() => {}} />,
+      );
+      expect(JSON.stringify(toJSON())).toContain(lightTheme.colors.status.error);
+    });
+  });
+
   describe("given size='sm'", () => {
     it("then renders without crash at sm size", () => {
       renderWithTheme(

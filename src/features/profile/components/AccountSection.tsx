@@ -3,8 +3,9 @@
  *
  * Mirrors the shape of `AppearanceSection` (heading + description + action
  * row) and sits directly below it on `MyProfileScreen`'s Edit tab. For now
- * the only action is a Log-out button that calls `useAuth().signOut()`
- * after a two-step `Alert.alert` confirmation.
+ * actions are a Log-out button (`useAuth().signOut()`) and a destructive
+ * Delete-account button (`useDeleteAccount`), each behind an `Alert.alert`
+ * confirmation.
  *
  * Logout path (mock-mode aware): `signOut` → `cognitoClient.signOut()` (in
  * mock mode this is a no-op token wipe via `secureStorage.clearAuthTokens`)
@@ -22,6 +23,7 @@ import { useTheme } from '@/theme';
 import type { Theme } from '@/theme/theme';
 import { useAuth } from '@/state/auth/AuthProvider';
 import { t } from '@/labels';
+import { useDeleteAccount } from '@/features/profile/useDeleteAccount';
 
 /**
  * Account actions section with a destructive Log-out button.
@@ -31,6 +33,7 @@ export function AccountSection(): React.JSX.Element {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { signOut } = useAuth();
+  const { deleteAccount, isDeleting } = useDeleteAccount();
 
   // Local pending flag disables the button while signOut is in flight so a
   // double-tap can't fire two concurrent logout flows.
@@ -68,6 +71,24 @@ export function AccountSection(): React.JSX.Element {
     );
   }, [signOut]);
 
+  const handleDeletePress = useCallback(() => {
+    Alert.alert(
+      t('menu.myProfile.editTab.account.deleteConfirmTitle'),
+      t('menu.myProfile.editTab.account.deleteConfirmMessage'),
+      [
+        {
+          text: t('menu.myProfile.editTab.account.deleteConfirmCancel'),
+          style: 'cancel',
+        },
+        {
+          text: t('menu.myProfile.editTab.account.deleteConfirmConfirm'),
+          style: 'destructive',
+          onPress: deleteAccount,
+        },
+      ],
+    );
+  }, [deleteAccount]);
+
   return (
     <View style={styles.panel} testID="account-section">
       <Text variant="label.sm" color="secondary">
@@ -85,8 +106,18 @@ export function AccountSection(): React.JSX.Element {
           size="sm"
           fullWidth={false}
           onPress={handleLogoutPress}
-          disabled={isSigningOut}
+          disabled={isSigningOut || isDeleting}
           testID="account-logout-btn"
+        />
+        <Button
+          label={t('menu.myProfile.editTab.account.deleteButton')}
+          variant="danger"
+          size="sm"
+          fullWidth={false}
+          onPress={handleDeletePress}
+          loading={isDeleting}
+          disabled={isSigningOut}
+          testID="account-delete-btn"
         />
       </Row>
     </View>

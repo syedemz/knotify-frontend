@@ -16,8 +16,10 @@ import type { Theme } from "@/theme/theme";
  * - `'primary'`: filled pink background, white label (pill-shaped).
  * - `'secondary'`: filled mint background, dark label (pill-shaped).
  * - `'ghost'`: transparent background, pink label, optional border.
+ * - `'danger'`: ghost layout with the `status.error` label and border, for
+ *   destructive actions.
  */
-export type ButtonVariant = "primary" | "secondary" | "ghost";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
 /**
  * Button size.
@@ -146,6 +148,8 @@ export function Button({
           color={
             variant === "ghost"
               ? theme.colors.accent.primary
+              : variant === "danger"
+              ? theme.colors.status.error
               : theme.colors.text.inverse
           }
           size="small"
@@ -178,24 +182,28 @@ function createStyles(
     primary: theme.colors.accent.primary,
     secondary: theme.colors.accent.secondary,
     ghost: "transparent" as const,
+    danger: "transparent" as const,
   }[variant];
 
   const bgDisabled = {
     primary: theme.colors.accent.primaryDisabled,
     secondary: theme.colors.accent.secondaryDisabled,
     ghost: "transparent" as const,
+    danger: "transparent" as const,
   }[variant];
 
   const labelColor = {
     primary: theme.colors.text.inverse,
     secondary: theme.colors.text.primary,
     ghost: theme.colors.accent.primary,
+    danger: theme.colors.status.error,
   }[variant];
 
   const labelColorDisabled = {
     primary: theme.colors.text.inverse,
     secondary: theme.colors.text.primary,
     ghost: theme.colors.accent.primaryDisabled,
+    danger: theme.colors.status.error,
   }[variant];
 
   // Padding per size
@@ -231,12 +239,19 @@ function createStyles(
         borderWidth: 1,
         borderColor: theme.colors.border.strong,
       }),
+      ...(variant === "danger" && {
+        borderWidth: 1,
+        borderColor: theme.colors.status.error,
+      }),
       ...(fullWidth && { alignSelf: "stretch" }),
     },
     buttonDisabled: {
       backgroundColor: bgDisabled,
       ...(variant === "ghost" && {
         borderColor: theme.colors.accent.primaryDisabled,
+      }),
+      ...(variant === "danger" && {
+        borderColor: theme.colors.border.default,
       }),
     },
     buttonPressed: {

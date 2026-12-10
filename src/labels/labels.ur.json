@@ -583,7 +583,14 @@
           "logoutConfirmTitle": "لاگ آؤٹ کریں؟",
           "logoutConfirmMessage": "جاری رکھنے کے لیے آپ کو دوبارہ سائن ان کرنا ہوگا۔",
           "logoutConfirmCancel": "منسوخ کریں",
-          "logoutConfirmConfirm": "لاگ آؤٹ کریں"
+          "logoutConfirmConfirm": "لاگ آؤٹ کریں",
+          "deleteButton": "اکاؤنٹ حذف کریں",
+          "deleteConfirmTitle": "اپنا اکاؤنٹ حذف کریں؟",
+          "deleteConfirmMessage": "یہ آپ کا Knotify اکاؤنٹ مستقل طور پر حذف کر دے گا۔ آپ کی پروفائل، کنکشنز اور درخواستیں ہٹا دی جائیں گی اور آپ سائن آؤٹ ہو جائیں گے۔ اسے واپس نہیں کیا جا سکتا۔",
+          "deleteConfirmCancel": "منسوخ کریں",
+          "deleteConfirmConfirm": "اکاؤنٹ حذف کریں",
+          "deleteSuccess": "آپ کا اکاؤنٹ حذف کر دیا گیا ہے۔",
+          "deleteError": "آپ کا اکاؤنٹ حذف نہیں ہو سکا۔ براہ کرم دوبارہ کوشش کریں۔"
         },
         "appearance": {
           "sectionHeading": "ظاہری شکل",
@@ -838,6 +845,7 @@
     "conversationStart": "یہ آپ کی گفتگو کا آغاز ہے"
   },
   "friendRequests": {
+    "userDeleted": "یہ صارف اب دستیاب نہیں ہے",
     "incoming": {
       "title": "دوستی کی درخواست",
       "subtitle": "نے آپ کو کنکشن کی درخواست بھیجی ہے",

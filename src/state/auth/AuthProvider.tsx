@@ -249,12 +249,17 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
   // ── Sign-out ──────────────────────────────────────────────────────────────
 
   const signOut = useCallback(async (): Promise<void> => {
-    // Sign out first — no re-fetch can happen with a stale token after this.
-    await cognitoClient.signOut();
-    // Clear cache — evicts all cached data for the signed-out user.
-    queryClient.clear();
-    setSession(null);
-    setStatus('unauthenticated');
+    try {
+      // Sign out first — no re-fetch can happen with a stale token after this.
+      await cognitoClient.signOut();
+    } finally {
+      // Local teardown runs even when the remote sign-out fails (e.g. the
+      // Cognito user was just disabled by account deletion): the device must
+      // never stay "signed in" to an account that can no longer be used.
+      queryClient.clear();
+      setSession(null);
+      setStatus('unauthenticated');
+    }
   }, [queryClient]);
 
   // ── Value ─────────────────────────────────────────────────────────────────

@@ -57,6 +57,15 @@ jest.mock('@/services/api/endpoints', () => ({
   matchApi: {},
 }));
 
+const mockShowToast = jest.fn();
+jest.mock('@/state/toast/toastBus', () => ({
+  showToast: (...args: unknown[]) => mockShowToast(...args),
+}));
+
+jest.mock('@/features/notifications/api', () => ({
+  NOTIFICATIONS_QUERY_KEY: ['notifications'] as const,
+}));
+
 // Mock friends/api so FRIENDS_QUERY_KEY import resolves without real deps.
 jest.mock('@/features/friends/api', () => ({
   FRIENDS_QUERY_KEY: ['friends'] as const,
@@ -918,5 +927,74 @@ describe('useCancelOutgoingRequestMutation — error', () => {
       return Array.isArray(key) && key[1] === 'outgoing';
     });
     expect(outgoingInvalidated).toBe(false);
+  });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// 410 user_deleted — the other account no longer exists
+// ═════════════════════════════════════════════════════════════════════════════
+
+describe('410 user_deleted handling', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { ApiError } = require('@/services/api/errors') as typeof import('@/services/api/errors');
+  const goneError = () => new ApiError(410, 'UNKNOWN', 'user_deleted', false);
+
+  it('given accept returns 410, then toasts "no longer available", keeps the row removed and refreshes requests + notifications', async () => {
+    mockAccept.mockRejectedValue(goneError());
+    const client = makeClient();
+    client.setQueryData(INCOMING_REQUESTS_QUERY_KEY, [makeRequest()]);
+    const invalidate = jest.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useAcceptFriendRequestMutation(), { wrapper: makeWrapper(client) });
+
+    act(() => {
+      result.current.mutate({ requestId: 'req-001' });
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    expect(mockShowToast).toHaveBeenCalledWith('This user is no longer available', 'info');
+    expect(client.getQueryData(INCOMING_REQUESTS_QUERY_KEY)).toEqual([]);
+    const keys = invalidate.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown }).queryKey));
+    expect(keys).toEqual(expect.arrayContaining([
+      JSON.stringify(INCOMING_REQUESTS_QUERY_KEY),
+      JSON.stringify(OUTGOING_REQUESTS_QUERY_KEY),
+      JSON.stringify(['notifications']),
+    ]));
+  });
+
+  it('given accept fails with a non-410 error, then the row is restored and no toast shows', async () => {
+    mockAccept.mockRejectedValue(new ApiError(500, 'UNKNOWN', 'boom', true));
+    const client = makeClient();
+    client.setQueryData(INCOMING_REQUESTS_QUERY_KEY, [makeRequest()]);
+    mockListIncoming.mockResolvedValue([makeRequest()]);
+    const { result } = renderHook(() => useAcceptFriendRequestMutation(), { wrapper: makeWrapper(client) });
+
+    act(() => {
+      result.current.mutate({ requestId: 'req-001' });
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(client.getQueryData(INCOMING_REQUESTS_QUERY_KEY)).toEqual([makeRequest()]);
+  });
+
+  it('given send returns 410, then toasts, rolls back the optimistic row and refreshes outgoing + notifications', async () => {
+    mockSend.mockRejectedValue(goneError());
+    const client = makeClient();
+    client.setQueryData(OUTGOING_REQUESTS_QUERY_KEY, []);
+    const invalidate = jest.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useSendFriendRequestMutation(), { wrapper: makeWrapper(client) });
+
+    act(() => {
+      result.current.mutate({ toUserId: 'u-gone' });
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    expect(mockShowToast).toHaveBeenCalledWith('This user is no longer available', 'info');
+    expect(client.getQueryData(OUTGOING_REQUESTS_QUERY_KEY)).toEqual([]);
+    const keys = invalidate.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown }).queryKey));
+    expect(keys).toEqual(expect.arrayContaining([
+      JSON.stringify(OUTGOING_REQUESTS_QUERY_KEY),
+      JSON.stringify(['notifications']),
+    ]));
   });
 });

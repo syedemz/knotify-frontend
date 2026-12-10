@@ -486,6 +486,14 @@ These are the canonical implementations. The agent must match them.
 
 **Implemented as `<Button variant="ghost" />`.**
 
+### 9.3a Destructive Button
+
+- Background: transparent (same layout as ghost)
+- Text color and 1px border: `status.error`
+- Disabled: border `border.default`, label dimmed
+
+**Implemented as `<Button variant="danger" />`.**
+
 ### 9.4 Input Field
 
 - Background: `bg.input`
