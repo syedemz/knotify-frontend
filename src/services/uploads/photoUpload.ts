@@ -1,11 +1,11 @@
 /**
- * Photo-upload service — presign + blob-read + S3 PUT pipeline.
+ * Photo-upload service — presign + byte-read + S3 PUT pipeline.
  *
  * This module is the sole place in the codebase that knows how to upload a
  * user photo to S3. It orchestrates three steps:
  *  1. Backend presign POST — obtains a time-limited PUT URL and object key.
  *  2. Blob read — reads the local `file.uri` as a `Blob` using RN's `fetch`.
- *  3. S3 PUT — uploads the blob directly to S3 (NOT through the backend HTTP
+ *  3. S3 PUT — uploads the bytes directly to S3 (NOT through the backend HTTP
  *     client, because S3 does not accept knotify JWTs).
  *
  * Every image is first re-encoded to JPEG (see {@link convertToUploadJpeg}),
@@ -82,7 +82,7 @@ export type PhotoKind = 'selfie' | 'profile_image';
  * 1. POST to the backend presign endpoint for the given `kind` to obtain
  *    `{ uploadUrl, objectKey, expiresAt }`.
  * 2. Read `file.uri` as a `Blob` using RN's global `fetch`.
- * 3. PUT the blob to `uploadUrl` with the required S3 headers.
+ * 3. PUT the bytes to `uploadUrl` with the required S3 headers.
  * 4. Return `objectKey` on success.
  *
  * @param file       - The local file descriptor (uri, fileName).
@@ -142,17 +142,21 @@ export async function uploadPhoto(
     throw mapPresignError(err);
   }
 
-  // ── Step 2: Read local file as a Blob ────────────────────────────────────
-  // RN's `fetch` supports `file://` and `content://` URIs and returns the file
-  // as a Blob when `.blob()` is called on the response.
-  let blob: Blob;
+  // ── Step 2: Read local file as raw bytes ─────────────────────────────────
+  // Read the converted JPEG as an ArrayBuffer and send it as a Uint8Array.
+  // Do NOT send a Blob: Expo's WinterCG fetch (the global `fetch` in SDK 56)
+  // overrides the request Content-Type with `blob.type`, and a Blob read from
+  // a local file:// response has an empty type. That breaks the presigned
+  // URL's signed `Content-Type: image/jpeg` header and S3 replies 403
+  // SignatureDoesNotMatch. A typed-array body keeps our explicit header.
+  let bytes: Uint8Array<ArrayBuffer>;
   try {
     const localResponse = await fetch(jpegUri);
-    blob = await localResponse.blob();
+    bytes = new Uint8Array(await localResponse.arrayBuffer());
   } catch (err) {
     throw new PhotoUploadError(
       's3_put_failed',
-      'Failed to read the local file as a Blob before upload.',
+      'Failed to read the local file before upload.',
       err,
     );
   }
@@ -165,7 +169,7 @@ export async function uploadPhoto(
   try {
     s3Response = await fetch(uploadUrl, {
       method: 'PUT',
-      body: blob,
+      body: bytes,
       headers: {
         'Content-Type': UPLOAD_CONTENT_TYPE,
         // Server-side encryption required by the knotify S3 bucket policy.
@@ -183,9 +187,10 @@ export async function uploadPhoto(
   if (!s3Response.ok) {
     const errorCode: PhotoUploadError['code'] =
       s3Response.status === 413 ? 'file_too_large' : 's3_put_failed';
+    const detail = await s3Response.text().catch(() => '');
     throw new PhotoUploadError(
       errorCode,
-      `S3 PUT failed with HTTP ${s3Response.status}.`,
+      `S3 PUT failed with HTTP ${s3Response.status}.${detail ? ` ${detail.slice(0, 300)}` : ''}`,
     );
   }
 

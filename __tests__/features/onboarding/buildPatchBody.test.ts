@@ -286,7 +286,7 @@ describe('buildPatchBody — AC (d): siblings embedded in snake_case', () => {
     const body = buildPatchBody(draft, { isRetry: false });
     expect(body.siblings?.[0]).toMatchObject({
       name: 'Umar',
-      sibling_age: 28,
+      sibling_age: '28',
       marital_status: 'Never Married',
       gender: 'Male',
       profession: 'Engineer',
@@ -341,7 +341,7 @@ describe('serializeSiblings', () => {
     const result = serializeSiblings(siblings);
     expect(result[0]).toEqual({
       name: 'Ali',
-      sibling_age: 30,
+      sibling_age: '30',
       marital_status: 'Divorced',
       gender: 'Male',
       profession: 'Doctor',

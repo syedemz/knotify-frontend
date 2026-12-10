@@ -77,12 +77,15 @@ const FILE_PROFILE = {
 
 const CONVERTED_URI = 'file:///cache/converted.jpg';
 
-/** A minimal Response-like object for the blob-read step (local URI fetch). */
-function makeLocalUriResponse(blob: Blob): Response {
+/** A minimal Response-like object for the byte-read step (local URI fetch). */
+function makeLocalUriResponse(bytes: ArrayBuffer): Response {
   return {
     ok: true,
     status: 200,
-    blob: jest.fn().mockResolvedValue(blob),
+    arrayBuffer: jest.fn().mockResolvedValue(bytes),
+    // `.blob()` must not be used: Expo's fetch would override Content-Type
+    // with the (empty) blob type and break the presigned signature.
+    blob: jest.fn().mockRejectedValue(new Error('blob() must not be used')),
   } as unknown as Response;
 }
 
@@ -93,28 +96,28 @@ function makeS3Response(status: number, ok: boolean): Response {
     status,
     blob: jest.fn(),
     json: jest.fn(),
-    text: jest.fn(),
+    text: jest.fn().mockResolvedValue(''),
   } as unknown as Response;
 }
 
-/** Minimal Blob stand-in. */
-const FAKE_BLOB = new Blob(['data'], { type: 'image/jpeg' });
+/** Minimal JPEG byte stand-in. */
+const FAKE_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]).buffer;
 
 // ── Helper: configure fetch mock to distinguish local-URI vs S3 calls ────────
 //
 // The service calls `fetch` twice:
-//   1. `fetch(file.uri)` — to read the local file as a Blob.
+//   1. `fetch(file.uri)` — to read the local file as raw bytes.
 //   2. `fetch(uploadUrl, { method: 'PUT', ... })` — to upload to S3.
 //
 // We distinguish them by URL in a single `mockImplementation`.
 
 function setupFetchMock({
-  localBlob = FAKE_BLOB,
+  localBytes = FAKE_BYTES,
   s3Status = 200,
   s3Ok = true,
   s3NetworkError,
 }: {
-  localBlob?: Blob;
+  localBytes?: ArrayBuffer;
   s3Status?: number;
   s3Ok?: boolean;
   s3NetworkError?: Error;
@@ -123,7 +126,7 @@ function setupFetchMock({
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : (input as Request).url;
     // Local file URI fetch (step 2 in the service).
     if (url.startsWith('file://') || url.startsWith('content://')) {
-      return Promise.resolve(makeLocalUriResponse(localBlob));
+      return Promise.resolve(makeLocalUriResponse(localBytes));
     }
     // S3 PUT (step 3 in the service).
     if (s3NetworkError !== undefined) {
@@ -396,5 +399,33 @@ describe('uploadPhoto', () => {
         code: 'presign_failed',
       });
     });
+  });
+});
+
+describe('uploadPhoto — S3 PUT body (regression: Expo fetch Content-Type override)', () => {
+  it('sends a Uint8Array body (not a Blob) with Content-Type image/jpeg and the SSE header', async () => {
+    const mockedFetch = setupFetchMock();
+    mockPresignPhoto.mockResolvedValue({
+      uploadUrl: UPLOAD_URL,
+      objectKey: 'hash/ProfileImages/photo.jpg',
+      expiresAt: '2026-12-04T00:00:00Z',
+    });
+
+    await uploadPhoto(FILE_PROFILE, 'profile_image');
+
+    const putCall = mockedFetch.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'PUT',
+    );
+    expect(putCall).toBeDefined();
+    const init = putCall![1] as RequestInit;
+    expect(init.body).toBeInstanceOf(Uint8Array);
+    expect(init.body).not.toBeInstanceOf(Blob);
+    expect(Array.from(init.body as Uint8Array)).toEqual([0xff, 0xd8, 0xff, 0xd9]);
+    expect(init.headers).toEqual(
+      expect.objectContaining({
+        'Content-Type': 'image/jpeg',
+        'x-amz-server-side-encryption': 'AES256',
+      }),
+    );
   });
 });
