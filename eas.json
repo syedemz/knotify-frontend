@@ -20,13 +20,17 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_MODE": "live"
+        "EXPO_PUBLIC_API_MODE": "live",
+        "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a"
       }
     },
     "production": {
       "autoIncrement": true,
       "android": {
         "buildType": "app-bundle"
+      },
+      "env": {
+        "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a,armeabi-v7a"
       }
     }
   },

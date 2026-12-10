@@ -2,22 +2,22 @@
  * Central image registry for the Knotify app.
  *
  * All screens and components import images from this registry — never via a
- * raw `require('...png')` path. Swapping an asset is a one-line change here.
+ * raw `require('...')` path. Swapping an asset is a one-line change here.
  *
  * @see architecture.md §5.2
  */
 export const images = {
   onboarding: {
     /** Full-screen background used across most onboarding pages. */
-    background: require('@/assets/images/onboarding/backgr.png'),
+    background: require('@/assets/images/onboarding/backgr.webp'),
     /** Knotify banner displayed on welcome/checkpoint pages. */
-    banner: require('@/assets/images/onboarding/banner.png'),
+    banner: require('@/assets/images/onboarding/banner.webp'),
     /** Knotify logo shown on the welcome page. */
     logo: require('@/assets/images/onboarding/Logo.png'),
     /** Male gender tile image shown on the sex-selection page. */
-    genderMale: require('@/assets/images/onboarding/male.png'),
+    genderMale: require('@/assets/images/onboarding/male.webp'),
     /** Female gender tile image shown on the sex-selection page. */
-    genderFemale: require('@/assets/images/onboarding/female.png'),
+    genderFemale: require('@/assets/images/onboarding/female.webp'),
   },
 } as const;
 
