@@ -208,6 +208,20 @@ export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
     [setPhotoPreviewUris, setProfileImageKeys],
   );
 
+  /**
+   * Set inside `setTiles` updaters when the draft must be re-synced. Updaters
+   * run during render, so they must not update the OnboardingDraftProvider
+   * themselves (React: "Cannot update a component while rendering a different
+   * component"). The effect below performs the sync after the commit instead.
+   */
+  const draftSyncPendingRef = useRef(false);
+
+  useEffect(() => {
+    if (!draftSyncPendingRef.current) return;
+    draftSyncPendingRef.current = false;
+    syncDraft(tiles);
+  }, [tiles, syncDraft]);
+
   // ── Picker logic ─────────────────────────────────────────────────────────────
 
   /**
@@ -248,7 +262,7 @@ export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
         setTiles((prev) => {
           const next = [...prev];
           next[tileIndex] = { kind: 'uploaded', localUri, objectKey };
-          syncDraft(next);
+          draftSyncPendingRef.current = true;
           return next;
         });
       } catch (err) {
@@ -258,14 +272,14 @@ export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
         setTiles((prev) => {
           const next = [...prev];
           next[tileIndex] = { kind: 'failed', localUri, errorCode };
-          syncDraft(next);
+          draftSyncPendingRef.current = true;
           return next;
         });
 
         setToastMessage(uploadErrorLabel(errorCode));
       }
     },
-    [syncDraft],
+    [],
   );
 
   // ── Tile press handlers ───────────────────────────────────────────────────────
@@ -330,11 +344,11 @@ export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
         while (compacted.length < TILE_COUNT) {
           compacted.push(EMPTY_TILE);
         }
-        syncDraft(compacted);
+        draftSyncPendingRef.current = true;
         return compacted;
       });
     },
-    [syncDraft],
+    [],
   );
 
   /**

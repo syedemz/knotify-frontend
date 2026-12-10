@@ -43,7 +43,8 @@ export interface BuildPatchBodyOptions {
  */
 export interface SerializedSibling {
   readonly name: string;
-  readonly sibling_age: number | null;
+  /** DB column is TEXT and the backend accepts only strings or null. */
+  readonly sibling_age: string | null;
   readonly marital_status: string | null;
   readonly gender: 'Male' | 'Female' | null;
   readonly profession: string | null;
@@ -137,7 +138,7 @@ const WRITABLE_DRAFT_FIELDS: ReadonlyArray<keyof UserProfileWritable> = [
 export function serializeSiblings(siblings: readonly SiblingDraft[]): readonly SerializedSibling[] {
   return siblings.map((s) => ({
     name: s.name,
-    sibling_age: s.age,
+    sibling_age: s.age === null || s.age === undefined ? null : String(s.age),
     marital_status: s.maritalStatus,
     gender: s.gender,
     profession: s.profession,
