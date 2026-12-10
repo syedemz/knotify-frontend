@@ -21,14 +21,17 @@
 /**
  * Path → RN asset module handle. The values are the opaque numeric handles
  * returned by Metro's `require()` call for static image assets.
+ *
+ * The keys keep their original `.png` names although the files are WebP: they
+ * are lookup ids stored in the dummy JSON and in bookmarks saved on devices.
  */
 const REGISTRY: Record<string, number> = {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  'assets/male/Male1.png': require('../../assets/male/Male1.png'),
+  'assets/male/Male1.png': require('../../assets/male/Male1.webp'),
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  'assets/female/Female3.png': require('../../assets/female/Female3.png'),
+  'assets/female/Female3.png': require('../../assets/female/Female3.webp'),
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  'assets/female/Female4.png': require('../../assets/female/Female4.png'),
+  'assets/female/Female4.png': require('../../assets/female/Female4.webp'),
 };
 
 /**
