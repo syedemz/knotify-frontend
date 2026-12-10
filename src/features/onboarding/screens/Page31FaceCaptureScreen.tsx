@@ -45,6 +45,8 @@ import type { OnboardingStackParamList } from '@/navigation/types';
 import { useOnboardingDraft } from '@/features/onboarding/hooks/useOnboardingDraft';
 import { useAutoCaptureController } from '@/features/onboarding/hooks/useAutoCaptureController';
 import { FaceOvalOverlay } from '@/features/onboarding/components/FaceOvalOverlay';
+import { SexSaveStatus } from '@/features/onboarding/components/SexSaveStatus';
+import { useEnsureSexSaved } from '@/features/onboarding/hooks/useEnsureSexSaved';
 import { uploadPhoto } from '@/services/uploads/photoUpload';
 import { PhotoUploadError } from '@/types/PhotoUploadError';
 import type { PhotoUploadErrorCode } from '@/types/PhotoUploadError';
@@ -83,6 +85,10 @@ function selfieUploadErrorLabel(code: PhotoUploadErrorCode): string {
       return t('onboarding.faceCapture.uploadError_s3_put_failed');
     case 'file_too_large':
       return t('onboarding.faceCapture.uploadError_file_too_large');
+    case 'sex_not_configured':
+      return t('onboarding.faceCapture.uploadError_sex_not_configured');
+    case 'image_conversion_failed':
+      return t('onboarding.faceCapture.uploadError_image_conversion_failed');
   }
 }
 
@@ -101,6 +107,11 @@ export function Page31FaceCaptureScreen({ navigation }: Props): React.JSX.Elemen
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const { setFaceSelfieUri, setSelfieKey } = useOnboardingDraft();
+
+  // Normally already saved on Page 28; guards a draft resumed straight onto
+  // this page before the early sex PATCH ever succeeded.
+  const sexSave = useEnsureSexSaved();
+  const uploadsAllowed = sexSave.status === 'saved';
 
   const autoCapture = useAutoCaptureController();
 
@@ -145,7 +156,6 @@ export function Page31FaceCaptureScreen({ navigation }: Props): React.JSX.Elemen
         const objectKey = await uploadPhoto(
           {
             uri,
-            contentType: 'image/jpeg',
             fileName: `selfie_${Date.now()}.jpg`,
           },
           'selfie',
@@ -175,7 +185,7 @@ export function Page31FaceCaptureScreen({ navigation }: Props): React.JSX.Elemen
    * pipeline on Page 32 until teardown), then kicks off the S3 upload.
    */
   const handleCapture = useCallback(async (): Promise<void> => {
-    if (capturingRef.current) return;
+    if (capturingRef.current || !uploadsAllowed) return;
     // Prevent new captures while one is already uploading or uploaded.
     if (uploadState.kind === 'uploading' || uploadState.kind === 'uploaded') return;
 
@@ -202,7 +212,7 @@ export function Page31FaceCaptureScreen({ navigation }: Props): React.JSX.Elemen
       setIsCapturing(false);
       autoCapture.reset();
     }
-  }, [autoCapture, uploadState.kind, setFaceSelfieUri, startUpload]);
+  }, [autoCapture, uploadsAllowed, uploadState.kind, setFaceSelfieUri, startUpload]);
 
   // ── Retry handler ─────────────────────────────────────────────────────────────
 
@@ -284,7 +294,8 @@ export function Page31FaceCaptureScreen({ navigation }: Props): React.JSX.Elemen
   /**
    * Shutter button is disabled while capturing or uploading.
    */
-  const shutterDisabled = isCapturing || isUploading || uploadState.kind === 'uploaded';
+  const shutterDisabled =
+    !uploadsAllowed || isCapturing || isUploading || uploadState.kind === 'uploaded';
 
   // ── Render ───────────────────────────────────────────────────────────────────
 
@@ -319,6 +330,13 @@ export function Page31FaceCaptureScreen({ navigation }: Props): React.JSX.Elemen
         <View style={styles.spacer} />
 
         <View style={styles.footer}>
+          <SexSaveStatus
+            status={sexSave.status}
+            errorMessage={sexSave.errorMessage}
+            onRetry={sexSave.retry}
+            textColor="inverse"
+          />
+
           {/* Uploading indicator */}
           {isUploading && (
             <View style={styles.uploadingRow} testID="uploading-indicator">

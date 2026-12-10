@@ -27,6 +27,7 @@ import {
   type OnboardingDraft,
   type SiblingDraft,
   type DraftFields,
+  type DraftSex,
 } from '../draftSchema';
 
 /** Debounce delay for secure-store writes, in milliseconds. */
@@ -158,6 +159,20 @@ export interface UseOnboardingDraftReturn {
    * @param keys - The updated complete list of S3 object keys.
    */
   setProfileImageKeys: (keys: string[]) => void;
+
+  /**
+   * Records that `sex` has been persisted to the backend. Written by
+   * `useEnsureSexSaved` after the early PATCH succeeds.
+   *
+   * @param sex - The value the backend now holds.
+   */
+  markSexSavedToBackend: (sex: DraftSex) => void;
+
+  /**
+   * Reactive mirror of `OnboardingDraft.sexSavedToBackend` so screens
+   * re-render when the sex is locked in.
+   */
+  sexSavedToBackend: DraftSex | null;
 
   /**
    * Clears the draft from both memory and secure-store and resets to a fresh
@@ -495,6 +510,25 @@ function useOnboardingDraftState(): UseOnboardingDraftReturn {
     [scheduleWrite],
   );
 
+  const markSexSavedToBackend = useCallback(
+    (sex: DraftSex): void => {
+      setDraft((prev) => {
+        const next: OnboardingDraft = {
+          ...prev,
+          sexSavedToBackend: sex,
+          timestamps: {
+            ...prev.timestamps,
+            updatedAt: new Date().toISOString(),
+          },
+        };
+        draftRef.current = next;
+        scheduleWrite();
+        return next;
+      });
+    },
+    [scheduleWrite],
+  );
+
   return {
     update,
     advance,
@@ -511,6 +545,8 @@ function useOnboardingDraftState(): UseOnboardingDraftReturn {
     setFaceSelfieUri,
     setSelfieKey,
     setProfileImageKeys,
+    markSexSavedToBackend,
+    sexSavedToBackend: draft.sexSavedToBackend ?? null,
     isLoading,
   };
 }

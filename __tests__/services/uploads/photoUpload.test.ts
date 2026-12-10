@@ -32,6 +32,11 @@ jest.mock('@/services/api/endpoints', () => ({
   },
 }));
 
+const mockConvertToUploadJpeg = jest.fn();
+jest.mock('@/services/uploads/convertToJpeg', () => ({
+  convertToUploadJpeg: (...args: unknown[]) => mockConvertToUploadJpeg(...args),
+}));
+
 // Re-export ApiError so tests can throw it from the mocked helpers.
 jest.mock('@/services/api/errors', () => {
   class ApiError extends Error {
@@ -62,15 +67,15 @@ const OBJECT_KEY = 'male/Selfie/user-id/photo.jpg';
 
 const FILE_SELFIE = {
   uri: 'file:///tmp/selfie.jpg',
-  contentType: 'image/jpeg',
   fileName: 'selfie.jpg',
 };
 
 const FILE_PROFILE = {
   uri: 'file:///tmp/photo.jpg',
-  contentType: 'image/jpeg',
   fileName: 'photo.jpg',
 };
+
+const CONVERTED_URI = 'file:///cache/converted.jpg';
 
 /** A minimal Response-like object for the blob-read step (local URI fetch). */
 function makeLocalUriResponse(blob: Blob): Response {
@@ -133,6 +138,7 @@ function setupFetchMock({
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockConvertToUploadJpeg.mockResolvedValue(CONVERTED_URI);
 });
 
 afterEach(() => {
@@ -155,7 +161,7 @@ describe('uploadPhoto', () => {
 
       expect(mockPresignSelfie).toHaveBeenCalledTimes(1);
       expect(mockPresignSelfie).toHaveBeenCalledWith({
-        contentType: FILE_SELFIE.contentType,
+        contentType: 'image/jpeg',
         fileName: FILE_SELFIE.fileName,
       });
       expect(mockPresignPhoto).not.toHaveBeenCalled();
@@ -188,7 +194,7 @@ describe('uploadPhoto', () => {
 
       expect(mockPresignPhoto).toHaveBeenCalledTimes(1);
       expect(mockPresignPhoto).toHaveBeenCalledWith({
-        contentType: FILE_PROFILE.contentType,
+        contentType: 'image/jpeg',
         fileName: FILE_PROFILE.fileName,
       });
       expect(mockPresignSelfie).not.toHaveBeenCalled();
@@ -305,6 +311,89 @@ describe('uploadPhoto', () => {
 
       await expect(uploadPhoto(FILE_SELFIE, 'selfie')).rejects.toMatchObject({
         code: 's3_put_failed',
+      });
+    });
+  });
+
+  describe('JPEG conversion', () => {
+    const presignOk = {
+      uploadUrl: UPLOAD_URL,
+      objectKey: OBJECT_KEY,
+      expiresAt: '2026-12-04T00:00:00Z',
+    };
+
+    it('given a PNG pick, when uploaded, then it is converted first and the converted file is read and PUT', async () => {
+      mockPresignPhoto.mockResolvedValue(presignOk);
+      const mockedFetch = setupFetchMock();
+
+      await uploadPhoto({ uri: 'file:///picked/IMG_1.png', fileName: 'IMG_1.png' }, 'profile_image');
+
+      expect(mockConvertToUploadJpeg).toHaveBeenCalledWith('file:///picked/IMG_1.png');
+      const fetchedUrls = mockedFetch.mock.calls.map(([url]) => url);
+      expect(fetchedUrls).toContain(CONVERTED_URI);
+      expect(fetchedUrls).not.toContain('file:///picked/IMG_1.png');
+    });
+
+    it.each([
+      ['IMG_1.png', 'IMG_1.jpg'],
+      ['photo.HEIC', 'photo.jpg'],
+      ['pic.webp', 'pic.jpg'],
+      ['already.jpg', 'already.jpg'],
+      ['noextension', 'noextension.jpg'],
+      ['my.holiday.photo.png', 'my.holiday.photo.jpg'],
+    ])('given fileName %s, when presigning, then fileName is %s and contentType is image/jpeg', async (given, expected) => {
+      mockPresignPhoto.mockResolvedValue(presignOk);
+      setupFetchMock();
+
+      await uploadPhoto({ uri: 'file:///picked/x', fileName: given }, 'profile_image');
+
+      expect(mockPresignPhoto).toHaveBeenCalledWith({ contentType: 'image/jpeg', fileName: expected });
+    });
+
+    it('when uploaded, then the PUT always carries Content-Type image/jpeg', async () => {
+      mockPresignPhoto.mockResolvedValue(presignOk);
+      const mockedFetch = setupFetchMock();
+
+      await uploadPhoto({ uri: 'file:///picked/x.png', fileName: 'x.png' }, 'profile_image');
+
+      const s3Call = mockedFetch.mock.calls.find(([url]) => url === UPLOAD_URL) as [string, RequestInit];
+      expect((s3Call[1].headers as Record<string, string>)['Content-Type']).toBe('image/jpeg');
+    });
+
+    it('given conversion fails, when uploaded, then image_conversion_failed is thrown and no presign is requested', async () => {
+      const failure = new Error('decode error');
+      mockConvertToUploadJpeg.mockRejectedValue(failure);
+
+      await expect(uploadPhoto(FILE_PROFILE, 'profile_image')).rejects.toMatchObject({
+        code: 'image_conversion_failed',
+        cause: failure,
+      });
+      expect(mockPresignPhoto).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('presign error mapping', () => {
+    it('given 400 {"error":"sex_not_configured"}, then code is sex_not_configured', async () => {
+      mockPresignPhoto.mockRejectedValue(new ApiError(400, 'UNKNOWN', 'sex_not_configured', false));
+
+      await expect(uploadPhoto(FILE_PROFILE, 'profile_image')).rejects.toMatchObject({
+        code: 'sex_not_configured',
+      });
+    });
+
+    it('given 400 code sex_not_configured, then code is sex_not_configured', async () => {
+      mockPresignSelfie.mockRejectedValue(new ApiError(400, 'sex_not_configured', 'x', false));
+
+      await expect(uploadPhoto(FILE_SELFIE, 'selfie')).rejects.toMatchObject({
+        code: 'sex_not_configured',
+      });
+    });
+
+    it('given 400 unsupported_content_type, then code is presign_failed', async () => {
+      mockPresignPhoto.mockRejectedValue(new ApiError(400, 'UNKNOWN', 'unsupported_content_type', false));
+
+      await expect(uploadPhoto(FILE_PROFILE, 'profile_image')).rejects.toMatchObject({
+        code: 'presign_failed',
       });
     });
   });

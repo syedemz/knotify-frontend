@@ -107,10 +107,17 @@
     "getStarted": {
       "button": "Get started"
     },
+    "sexSave": {
+      "saving": "Saving your profile…",
+      "failed": "We couldn't save your details. Check your connection and try again.",
+      "conflict": "Your account already has a different value saved for this field, and it can't be changed. Please contact support.",
+      "retry": "Retry"
+    },
     "sex": {
       "prompt": "Are you a",
       "male": "Male",
-      "female": "Female"
+      "female": "Female",
+      "lockedNote": "Your selection was saved to your account and can't be changed."
     },
     "name": {
       "title": "What's your name?",
@@ -425,6 +432,8 @@
       "uploadError_presign_failed": "Upload failed: could not get upload URL. Tap to retry.",
       "uploadError_s3_put_failed": "Upload failed: could not reach storage. Tap to retry.",
       "uploadError_file_too_large": "Photo is too large to upload. Please choose a smaller image.",
+      "uploadError_sex_not_configured": "Upload failed: your profile isn't ready yet. Please go back and try again.",
+      "uploadError_image_conversion_failed": "Upload failed: could not prepare the photo. Please choose another one.",
       "continueDisabledUploading": "Please wait for all photos to finish uploading.",
       "continueDisabledError": "Please retry or remove failed photos before continuing.",
       "retryLabel": "Retry"
@@ -461,6 +470,8 @@
       "uploadError_presign_failed": "Upload failed: could not get upload URL. Please retry.",
       "uploadError_s3_put_failed": "Upload failed: could not reach storage. Please retry.",
       "uploadError_file_too_large": "Selfie is too large to upload. Please retake.",
+      "uploadError_sex_not_configured": "Upload failed: your profile isn't ready yet. Please go back and try again.",
+      "uploadError_image_conversion_failed": "Upload failed: could not prepare the selfie. Please retake.",
       "continueLabel": "Continue"
     },
     "confirmSelfie": {

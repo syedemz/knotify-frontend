@@ -48,6 +48,12 @@ export interface SelectionTileProps {
    */
   selected?: boolean;
   /**
+   * When `true`, the tile is dimmed and ignores presses.
+   *
+   * @default false
+   */
+  disabled?: boolean;
+  /**
    * Optional testID applied to the pressable container. Useful in tests to
    * target the tile without relying on accessibility label ambiguity.
    */
@@ -91,6 +97,7 @@ export function SelectionTile({
   onPress,
   accessibilityLabel,
   selected = false,
+  disabled = false,
   radius = 'xl',
   shadow = 'sm',
   testID,
@@ -105,15 +112,17 @@ export function SelectionTile({
     <View style={styles.wrapper}>
       <Pressable
         onPress={onPress}
+        disabled={disabled}
         style={({ pressed }) => [
           styles.tile,
           { width: imageWidth, height: imageHeight },
           selected && styles.tileSelected,
+          disabled && styles.tileDisabled,
           pressed && styles.tilePressed,
         ]}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? label}
-        accessibilityState={{ selected }}
+        accessibilityState={{ selected, disabled }}
         testID={testID}
       >
         <ExpoImage
@@ -152,6 +161,9 @@ function createStyles(theme: Theme, radius: RadiusKey, shadow: ShadowKey) {
     tileSelected: {
       borderColor: theme.colors.accent.primary,
       backgroundColor: theme.colors.bg.primary,
+    },
+    tileDisabled: {
+      opacity: 0.4,
     },
     tilePressed: {
       opacity: 0.75,

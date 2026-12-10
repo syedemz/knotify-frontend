@@ -151,6 +151,7 @@ jest.mock('expo-image', () => {
 
 const mockUpdate = jest.fn();
 const mockAdvance = jest.fn();
+let mockSexSavedToBackend: 'Male' | 'Female' | null = null;
 
 jest.mock('@/features/onboarding/hooks/useOnboardingDraft', () => ({
   OnboardingDraftProvider: ({ children }: any) => children,
@@ -176,6 +177,7 @@ jest.mock('@/features/onboarding/hooks/useOnboardingDraft', () => ({
     setNotificationPermissionStatus: jest.fn(),
     setLocationPermissionStatus: jest.fn(),
     isLoading: false,
+    sexSavedToBackend: mockSexSavedToBackend,
   }),
 }));
 
@@ -211,6 +213,7 @@ function renderScreen(nav = mockNavigation()) {
 }
 
 beforeEach(() => {
+  mockSexSavedToBackend = null;
   mockUpdate.mockClear();
   mockAdvance.mockClear();
 });
@@ -334,5 +337,49 @@ describe('Page05SexScreen — WizardHeader', () => {
     const { nav } = renderScreen();
     fireEvent.press(screen.getByLabelText(t('wizard.header.back')));
     expect(nav.goBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ── Locked after the early backend save ───────────────────────────────────────
+
+describe('Page05SexScreen — sex locked once saved to the backend', () => {
+  it('given sex was saved as Male, when the other tile (Female) is tapped, then nothing is written or navigated', () => {
+    mockSexSavedToBackend = 'Male';
+    const { nav } = renderScreen();
+
+    fireEvent.press(screen.getByLabelText(t('onboarding.sex.female')));
+
+    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockAdvance).not.toHaveBeenCalled();
+    expect(nav.navigate).not.toHaveBeenCalled();
+  });
+
+  it('given sex was saved as Male, then the locked-note explanation is shown and the Female tile is disabled', () => {
+    mockSexSavedToBackend = 'Male';
+    renderScreen();
+
+    expect(screen.getByText(t('onboarding.sex.lockedNote'))).toBeTruthy();
+    expect(screen.getByLabelText(t('onboarding.sex.female')).props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
+    expect(screen.getByLabelText(t('onboarding.sex.male')).props.accessibilityState).toMatchObject({
+      selected: true,
+    });
+  });
+
+  it('given sex was saved as Male, when Male is tapped, then it continues forward with the same value', () => {
+    mockSexSavedToBackend = 'Male';
+    const { nav } = renderScreen();
+
+    fireEvent.press(screen.getByLabelText(t('onboarding.sex.male')));
+
+    expect(mockUpdate).toHaveBeenCalledWith({ sex: 'Male' });
+    expect(nav.navigate).toHaveBeenCalledWith('Page06NameScreen');
+  });
+
+  it('given sex was not saved yet, then no locked note is shown', () => {
+    renderScreen();
+
+    expect(screen.queryByText(t('onboarding.sex.lockedNote'))).toBeNull();
   });
 });

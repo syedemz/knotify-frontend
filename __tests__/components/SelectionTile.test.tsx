@@ -99,6 +99,16 @@ describe('SelectionTile — interaction', () => {
   });
 });
 
+describe('SelectionTile — disabled', () => {
+  it('given disabled=true, when pressed, then onPress is not called and accessibilityState.disabled is true', () => {
+    const onPress = jest.fn();
+    renderTile({ onPress, disabled: true });
+    fireEvent.press(screen.getByLabelText('Male'));
+    expect(onPress).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Male').props.accessibilityState).toMatchObject({ disabled: true });
+  });
+});
+
 describe('SelectionTile — theme', () => {
   it('given light theme (default), when rendered, then mounts without throwing', () => {
     expect(() =>
