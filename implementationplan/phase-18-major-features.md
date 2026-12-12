@@ -1,6 +1,6 @@
 phase: 18
 title: Major features — Google sign-in, real photos with blur/avatar privacy, ID document page, Social tab (news + reels)
-last_updated: 2026-12-11 (created from questions/Final-Large-Phase.txt; former phase 18 Settings is now phase 19; not started)
+last_updated: 2026-12-13 (created 2026-12-11; 2026-12-13 order follows backend deployment groups, async photo processing, Instagram hand-picked; not started)
 
 context_summary: |
   Phase 18 is the last large phase. Source of requirements:
@@ -18,8 +18,11 @@ context_summary: |
     F6. Social tab: Reels (YouTube Shorts + hand-picked Instagram reels)
     F7. Device verification
 
-  Order: F1 → F2 → F3 → F5 → F6 → F7, strictly serial. Each group starts after
-  its backend group is on dev (`depends_on: [backend:16.x]`).
+  Order: F2 → F3 → F5 → F6 → F1 → F7, strictly serial (2026-12-13: matches the
+  backend deployment groups — photos, ID documents, news and reels first, Google
+  sign-in last). Each group starts after its backend group is on dev
+  (`depends_on: [backend:16.x]`). Endpoint shapes come from
+  `knotify-backend/docs/architecture/api-phase-16.md`.
 
   **Golden rule for photos.** The app never decides whether a photo is blurred
   and never blurs one itself. It draws what the backend sends in `display_photo`.
@@ -65,10 +68,9 @@ context_summary: |
        lists it at registration, which would leave no way to change it later.
     3. Toggle 3 is hidden for users who never chose an avatar, as specified.
     4. Photos become optional at registration. Today Continue needs one photo.
-    5. Email sign-up is switched off by a config flag, not deleted. Email LOGIN
-       stays for existing accounts. Apple requires a second privacy-preserving
-       login beside Google, so the iOS release needs this flag or Sign in with
-       Apple.
+    5. Owner decision 2026-12-13: new users get BOTH options, "Continue with
+       Google" and the existing email + password sign-up. Nothing is hidden or
+       switched off. Login likewise offers both.
     6. News opens in an in-app browser. Headlines, short snippets and links only;
        no republished articles.
     7. Users are not asked to log in to YouTube or Instagram. Google blocks its
@@ -79,8 +81,8 @@ context_summary: |
 
   **Native changes** (a new dev build and APK are needed, not a JS reload):
   `@aws-amplify/rtn-web-browser`, `expo-web-browser`, `react-native-webview`,
-  `expo-document-picker`, and the `knotify` URL scheme. Install them all in 18.F1.1
-  so only one rebuild is needed.
+  `expo-document-picker`, and the `knotify` URL scheme. Install them all in 18.F2.1
+  (the first story) so only one rebuild is needed.
 
   **Non-goals.** Sign in with Apple, adverts, likes or comments on reels, screen
   capture blocking, the settings hub (phase 19).
@@ -97,9 +99,9 @@ stories:
     title: Google sign-in plumbing (native modules, URL scheme, Amplify OAuth)
     agent: frontenddeveloper
     done: false
-    depends_on: [backend:16.F1.3]
+    depends_on: [18.F6.3, backend:16.F1.3]
     acceptance_criteria:
-      - The four native modules above are installed with `npx expo install` where supported. `app.json` sets `"scheme": "knotify"`. Dev build runs on the emulator.
+      - Uses the native modules and the `knotify` scheme installed in 18.F2.1. No new native dependency, so no extra rebuild.
       - `backendConfig.*.json` and `env.ts` gain the Cognito domain. `amplifyConfig.ts` adds the OAuth block (code flow, `knotify://callback/`, `knotify://signout/`).
       - `cognitoClient.signInWithGoogle()` wraps `signInWithRedirect({ provider: 'Google' })` and stores tokens the same way `signIn` does. Mock-auth mode returns mock tokens.
       - `AuthProvider` gains `signInWithGoogle`. It does NOT set `status` to `loading`, because that unmounts the onboarding stack.
@@ -111,19 +113,20 @@ stories:
     notes: "Uses a system browser tab, so no Play signing fingerprint is needed and Google does not block it."
 
   - id: 18.F1.2
-    title: Replace the email registration pages with Google
+    title: Add Google to registration and login, next to email
     agent: frontenddeveloper
     done: false
     depends_on: [18.F1.1]
     acceptance_criteria:
-      - Page 1 — "Continue with Google" is the main button and works (today it is a no-op). New users go to Page 4, skipping Pages 2 and 3. Users whose profile is complete land in the app.
+      - Page 1 shows both options: "Continue with Google" (today a no-op, now working) and the existing email sign-up button, which keeps its current flow through Pages 2 and 3. Neither is hidden.
+      - Google path — new users go to Page 4, skipping Pages 2 and 3. Users whose profile is complete land in the app.
       - A user who signs in with Google but has not finished registering resumes at their checkpoint.
-      - The saved draft is tied to the signed-in account (`ownerSub`). A different account on the same phone starts with an empty draft. `schemaVersion` becomes 6.
-      - Pages 2 and 3 stay in the code behind `emailSignUpEnabled` (default false).
+      - The saved draft is tied to the signed-in account (`ownerSub`). A different account on the same phone starts with an empty draft. `schemaVersion` is bumped.
+      - Email sign-up error `EMAIL_USES_GOOGLE` (the email already belongs to a Google account) shows "This email is registered with Google. Continue with Google." on Page 2.
       - LoginScreen offers Google and keeps email + password. Error `EMAIL_USES_GOOGLE` shows "This email is registered with Google. Continue with Google."
       - Page 6 (name) starts empty. The Google display name is not prefilled, because names cannot be changed once saved.
       - The progress bar does not jump backwards for users who skip Pages 2 and 3.
-      - Tests — new user, returning complete user, returning incomplete user, account switch, flag on and off.
+      - Tests — new Google user, new email user (unchanged flow), returning complete user, returning incomplete user, account switch.
     notes: ""
 
   # ─── F2: REAL PHOTOS, BLUR AND AVATARS ────────────────────────────────────
@@ -132,8 +135,9 @@ stories:
     title: Avatar images and key map
     agent: frontenddeveloper
     done: false
-    depends_on: [18.F1.2]
+    depends_on: []
     acceptance_criteria:
+      - Installs the phase's native changes listed in the context summary (`npx expo install` where supported) and sets `"scheme": "knotify"` in `app.json`. Dev build runs on the emulator.
       - The 17 male and 12 female images from `KhandarDemo/app/assets/stockImages/` are converted to WebP, 768 px, quality 80, into `assets/Avatars/Male/` and `assets/Avatars/Female/`. No PNG is added. A trial conversion came to about 0.9 MB in total.
       - `src/config/avatars.ts` maps `male1`…`male17` and `female1`…`female12` to `require()` calls, with `AvatarKey` type, `avatarsForSex(sex)` and `avatarSource(key)`. Unknown key → `undefined`, and the caller falls back to the default image.
       - Numbering follows the source file names. Key `male1` is NOT today's `assets/male/Male1.webp` (that picture is source file Male17). The default images stay where they are. A comment in the file says this.
@@ -154,7 +158,7 @@ stories:
       - While loading it shows a neutral placeholder. It never shows an older picture of the same person.
       - On sign-out the image cache is cleared.
       - Before upload, every photo (registration and profile edit) is resized to at most 1600 px on the longest side and saved as JPEG quality 0.8 on the phone, as `convertToJpeg` does today, so uploads stay small on slow networks. The server then makes the compressed WebP files.
-      - `uploadPhoto` moves to the new presigned POST plus the `complete` call. Error codes `invalid_image` and `photo_limit_reached` are mapped to labels.
+      - `uploadPhoto` moves to `/v1/profile/gallery` — presigned POST, then `complete` (answers at once), then polls the photo's status about once a second until `ready` or `failed`, giving up after 60 s (the backend's processing budget is 50 s). The tile shows "processing" meanwhile. Error codes `invalid_image` and `photo_limit_reached` are mapped to labels.
       - Tests — each kind, blur/clear cache separation, expiry refetch, fallback.
     notes: "Client still sends JPEG (it already converts HEIC and PNG). The backend produces WebP."
 
@@ -185,7 +189,7 @@ stories:
       - Adding a photo while an avatar is selected clears the avatar.
       - The avatar section is hidden while photos exist, behind a small "Use an avatar instead" link.
       - Continue is allowed with photos, with an avatar, or with neither. It is blocked only while an upload is running or failed. With neither, a hint says a default picture will be used.
-      - State comes from the server, so leaving and reopening the app restores it. The draft no longer stores photo URIs or keys, and the final PATCH no longer sends them.
+      - State comes from the server, so leaving and reopening the app restores it. The draft no longer stores photo URIs or keys (bump `schemaVersion`), and the final PATCH no longer sends them.
       - The sex must be saved first (`useEnsureSexSaved`, as today) for photos and avatars alike.
       - Tests for every rule above, including a failed delete when switching to an avatar.
     notes: ""
@@ -330,7 +334,7 @@ stories:
     title: Full check on real devices and clean-up
     agent: frontenddeveloper
     done: false
-    depends_on: [18.F2.7, 18.F3.1, 18.F5.2, 18.F6.2, backend:16.F7.2]
+    depends_on: [18.F1.2, 18.F2.7, 18.F3.1, 18.F5.2, 18.F6.2, backend:16.F1.4]
     acceptance_criteria:
       - With a release APK on the phone and a second account on the emulator — register with Google, with photos, with an avatar, and with neither; then walk the visibility table in both directions.
       - Each toggle is switched while the other device is open. The other device shows the change after a refresh.
