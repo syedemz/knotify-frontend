@@ -1,5 +1,5 @@
 project: knotify-frontend
-last_updated: 2026-12-04 (phase 17 "Core feature round-up" complete — all 24 stories shipped on `feat/phase-17-core-features` branch via PR #195)
+last_updated: 2026-12-11 (phase 18 "Major features" PRD created; Settings renumbered 18 -> 19)
 
 phases:
 
@@ -106,7 +106,13 @@ phases:
   done: true
 
 - phase: 18
+  title: Major features - Google sign-in, real photos with blur/avatar privacy, ID document page, Social tab (news + reels)
+  file: implementationplan/phase-18-major-features.md
+  ready: false
+  done: false
+
+- phase: 19
   title: Settings + deep-link scaffolding - notifications, theme, language, account deletion, all app deep-links
-  file: implementationplan/phase-18-settings.md
+  file: implementationplan/phase-19-settings.md
   ready: false
   done: false

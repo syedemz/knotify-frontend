@@ -1,13 +1,18 @@
-phase: 18
+phase: 19
 title: Settings + deep-link scaffolding - notifications, theme, language, account deletion, all app deep-links
 last_updated: 2026-11-27 (renumbered from phase 17 → phase 18 on creation of the new phase-17-core-features PRD; story contents unchanged — but see story-17.2 note below: the push-token registration bootstrap is now delivered by phase 17 F2.3, so this phase only owns the notification-preference toggle UI)
 
 context_summary: |
-  Phase 18 is the final **thin** post-onboarding phase per §11.2.8. Renumbered
+  **Renumbered 18 -> 19 on 2026-12-11**, when phase 18 became "Major features".
+  Story ids keep their historical `17.x` labels. Phase 18 registers the `knotify`
+  URL scheme and uses `knotify://callback/` and `knotify://signout/` for Google
+  sign-in; story 17.5 must leave those two paths alone.
+
+  Phase 19 is the final **thin** post-onboarding phase per §11.2.8. Renumbered
   from phase 17 → 18 on 2026-11-27 when the new phase 17 "Core feature round-up"
   PRD was created. Story content is unchanged from its previous phase-17
   incarnation; story IDs (17.1 → 17.5) are preserved verbatim to avoid churn in
-  existing cross-references. (This phase still exports `phase: 18` as its index
+  existing cross-references. (This phase exports `phase: 19` as its index
   entry; story IDs retain their historical `17.x` numbering purely as labels —
   do NOT read `17.1` as "story 1 of phase 17".) Owns the settings hub,
   notification preferences, theme toggle, language toggle (which triggers

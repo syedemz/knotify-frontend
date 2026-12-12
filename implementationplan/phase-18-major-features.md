@@ -1,0 +1,341 @@
+phase: 18
+title: Major features — Google sign-in, real photos with blur/avatar privacy, ID document page, Social tab (news + reels)
+last_updated: 2026-12-11 (created from questions/Final-Large-Phase.txt; former phase 18 Settings is now phase 19; not started)
+
+context_summary: |
+  Phase 18 is the last large phase. Source of requirements:
+  `C:\Users\syede\Claude-Master\questions\Final-Large-Phase.txt`. The backend
+  half is `knotify-backend/implementationplan/phase-16-major-features.md`. That
+  file holds the evidence, the costs and the full visibility rules. Where the two
+  disagree, the backend PRD wins on data and privacy, this one on screens.
+
+  Group numbers match across both PRDs:
+    F1. Google sign-up and login
+    F2. Real photos, blur, avatars, gallery
+    F3. Identity document page
+    F4. Own email sender — backend only, no frontend story
+    F5. Social tab: Kashmir News and International News
+    F6. Social tab: Reels (YouTube Shorts + hand-picked Instagram reels)
+    F7. Device verification
+
+  Order: F1 → F2 → F3 → F5 → F6 → F7, strictly serial. Each group starts after
+  its backend group is on dev (`depends_on: [backend:16.x]`).
+
+  **Golden rule for photos.** The app never decides whether a photo is blurred
+  and never blurs one itself. It draws what the backend sends in `display_photo`.
+  A clear image the viewer may not see never reaches the phone.
+
+    { kind: 'avatar',  avatar_key }
+    { kind: 'photo',   photo_id, blurred, urls: { thumb, card, full? }, expires_at }
+    { kind: 'default' }          → Male1.webp / Female3.webp, as today
+    gallery?: photo[]            → present only when the viewer may see it
+
+  **What each surface shows** (rules live in the backend PRD):
+
+    | Surface | Follows | Gallery |
+    |---|---|---|
+    | Deck, bookmarks, blocked list | owner's public setting, even for friends | no |
+    | Connection request and the profile opened from it | owner's public setting | never |
+    | Friends list, message list, chat header | owner's friend setting | no |
+    | Friend's profile | owner's friend setting | only if photos are clear |
+    | Own profile, Menu tab | always own clear photo, or the active avatar | yes |
+
+  **Names of the three toggles.** On screen they read as positive actions, so a
+  switch that is ON always means "more visible" (or "avatar in use"):
+
+    | Requirement | Label (EN) | Field | Default |
+    |---|---|---|---|
+    | toggle 1 | Show my photos to everyone | public_photos_visible | off (blurred) |
+    | toggle 2 | Show my photos to friends | friends_photos_visible | off (blurred) |
+    | toggle 3 | Use my avatar instead | avatar_active | off |
+    | chat menu | Show my photos to {firstName} | per-friend grant | off |
+
+    - Toggle 1 on: toggle 2 and the chat toggle show as on and are disabled, with
+      the caption "Everyone can already see your photos". Their stored values are
+      kept and return when toggle 1 is switched off.
+    - Toggle 2 on: the chat toggle shows as on and is disabled.
+    - Toggle 3 on: toggles 1 and 2 switch to off and are disabled, every per-friend
+      permission is removed, and a toast says so.
+
+  **Decisions taken where the requirements were open or conflicting.**
+    1. Photos and avatar are exclusive during registration only. Later, an avatar
+       user can add photos and switch with toggle 3. (The two passages in the
+       requirements otherwise contradict each other.)
+    2. Toggle 2 also appears in the profile gallery section. The requirement only
+       lists it at registration, which would leave no way to change it later.
+    3. Toggle 3 is hidden for users who never chose an avatar, as specified.
+    4. Photos become optional at registration. Today Continue needs one photo.
+    5. Email sign-up is switched off by a config flag, not deleted. Email LOGIN
+       stays for existing accounts. Apple requires a second privacy-preserving
+       login beside Google, so the iOS release needs this flag or Sign in with
+       Apple.
+    6. News opens in an in-app browser. Headlines, short snippets and links only;
+       no republished articles.
+    7. Users are not asked to log in to YouTube or Instagram. Google blocks its
+       login page inside embedded web views, and public Shorts play without it.
+       "Open in YouTube / Instagram" covers the exceptions.
+    8. The reels player is not full-bleed. YouTube forbids drawing anything over
+       it, so text and buttons sit below the video.
+
+  **Native changes** (a new dev build and APK are needed, not a JS reload):
+  `@aws-amplify/rtn-web-browser`, `expo-web-browser`, `react-native-webview`,
+  `expo-document-picker`, and the `knotify` URL scheme. Install them all in 18.F1.1
+  so only one rebuild is needed.
+
+  **Non-goals.** Sign in with Apple, adverts, likes or comments on reels, screen
+  capture blocking, the settings hub (phase 19).
+
+  **Every story also requires:** EN + UR labels in parity, both themes checked,
+  `tsc`, ESLint and Jest clean, and no raw colours or sizes outside the theme.
+  Detailed layout is settled in the `/implement-phase` brainstorm.
+
+stories:
+
+  # ─── F1: GOOGLE SIGN-UP AND LOGIN ─────────────────────────────────────────
+
+  - id: 18.F1.1
+    title: Google sign-in plumbing (native modules, URL scheme, Amplify OAuth)
+    agent: frontenddeveloper
+    done: false
+    depends_on: [backend:16.F1.3]
+    acceptance_criteria:
+      - The four native modules above are installed with `npx expo install` where supported. `app.json` sets `"scheme": "knotify"`. Dev build runs on the emulator.
+      - `backendConfig.*.json` and `env.ts` gain the Cognito domain. `amplifyConfig.ts` adds the OAuth block (code flow, `knotify://callback/`, `knotify://signout/`).
+      - `cognitoClient.signInWithGoogle()` wraps `signInWithRedirect({ provider: 'Google' })` and stores tokens the same way `signIn` does. Mock-auth mode returns mock tokens.
+      - `AuthProvider` gains `signInWithGoogle`. It does NOT set `status` to `loading`, because that unmounts the onboarding stack.
+      - The backend's account-linking step makes the very first login fail once with "Already found an entry for username". That one error is retried automatically, once. Any other error, or a second failure, is shown.
+      - Closing the browser is treated as cancel, with no error message.
+      - Sign-out works for Google accounts and allows choosing a different account next time.
+      - React Navigation does not react to `knotify://callback/`. `linking.ts` is otherwise untouched; phase 19 owns deep links.
+      - Tests — success, cancel, retry-once, second failure, mock mode.
+    notes: "Uses a system browser tab, so no Play signing fingerprint is needed and Google does not block it."
+
+  - id: 18.F1.2
+    title: Replace the email registration pages with Google
+    agent: frontenddeveloper
+    done: false
+    depends_on: [18.F1.1]
+    acceptance_criteria:
+      - Page 1 — "Continue with Google" is the main button and works (today it is a no-op). New users go to Page 4, skipping Pages 2 and 3. Users whose profile is complete land in the app.
+      - A user who signs in with Google but has not finished registering resumes at their checkpoint.
+      - The saved draft is tied to the signed-in account (`ownerSub`). A different account on the same phone starts with an empty draft. `schemaVersion` becomes 6.
+      - Pages 2 and 3 stay in the code behind `emailSignUpEnabled` (default false).
+      - LoginScreen offers Google and keeps email + password. Error `EMAIL_USES_GOOGLE` shows "This email is registered with Google. Continue with Google."
+      - Page 6 (name) starts empty. The Google display name is not prefilled, because names cannot be changed once saved.
+      - The progress bar does not jump backwards for users who skip Pages 2 and 3.
+      - Tests — new user, returning complete user, returning incomplete user, account switch, flag on and off.
+    notes: ""
+
+  # ─── F2: REAL PHOTOS, BLUR AND AVATARS ────────────────────────────────────
+
+  - id: 18.F2.1
+    title: Avatar images and key map
+    agent: frontenddeveloper
+    done: false
+    depends_on: [18.F1.2]
+    acceptance_criteria:
+      - The 17 male and 12 female images from `KhandarDemo/app/assets/stockImages/` are converted to WebP, 768 px, quality 80, into `assets/Avatars/Male/` and `assets/Avatars/Female/`. No PNG is added. A trial conversion came to about 0.9 MB in total.
+      - `src/config/avatars.ts` maps `male1`…`male17` and `female1`…`female12` to `require()` calls, with `AvatarKey` type, `avatarsForSex(sex)` and `avatarSource(key)`. Unknown key → `undefined`, and the caller falls back to the default image.
+      - Numbering follows the source file names. Key `male1` is NOT today's `assets/male/Male1.webp` (that picture is source file Male17). The default images stay where they are. A comment in the file says this.
+      - Tests — every key resolves, and the key list equals the backend's allowed list.
+    notes: "The source images are AI-generated. The owner confirms the right to ship them."
+
+  - id: 18.F2.2
+    title: Photo types, API client and one UserPhoto component
+    agent: frontenddeveloper
+    done: false
+    depends_on: [18.F2.1, backend:16.F2.8]
+    acceptance_criteria:
+      - Types `DisplayPhoto` and `PhotoSettings` under `src/types/api/`, matching the backend contract exactly.
+      - `src/features/photos/api.ts` — queries and mutations for photos, settings and per-friend access. Success invalidates own profile, friends and the affected profile.
+      - `UserPhoto` component takes `displayPhoto`, `sex`, `size: 'thumb'|'card'|'full'` and is the only component that turns `display_photo` into an image.
+      - The image cache key is `photo_id + clear|blur + size`, not the URL, so a renewed signed URL does not download again and a blurred picture never reuses a clear one.
+      - When a URL has expired, the owning query is refetched once. After that the default image is shown.
+      - While loading it shows a neutral placeholder. It never shows an older picture of the same person.
+      - On sign-out the image cache is cleared.
+      - Before upload, every photo (registration and profile edit) is resized to at most 1600 px on the longest side and saved as JPEG quality 0.8 on the phone, as `convertToJpeg` does today, so uploads stay small on slow networks. The server then makes the compressed WebP files.
+      - `uploadPhoto` moves to the new presigned POST plus the `complete` call. Error codes `invalid_image` and `photo_limit_reached` are mapped to labels.
+      - Tests — each kind, blur/clear cache separation, expiry refetch, fallback.
+    notes: "Client still sends JPEG (it already converts HEIC and PNG). The backend produces WebP."
+
+  - id: 18.F2.3
+    title: Use UserPhoto on every surface
+    agent: frontenddeveloper
+    done: false
+    depends_on: [18.F2.2]
+    acceptance_criteria:
+      - Replaced in — `Avatar`, `CandidateHero`, `HeroBlock`, `BookmarkCard`, `BlockedCard`, `ChatListRow`, `ChatRoomScreen` header, `FriendsListScreen`, `ExploreHomeScreen` (friends and requests), `IncomingRequestModal`, `RequestAcceptedModal`, `NotificationsDropdown`, `MenuHomeScreen`, the Menu tab icon, `MarriageLandingScreen` mapping.
+      - `grep` finds no use of `photo_url`, `photos?.[0]` or `resolvePhotoOrGenderPlaceholder` in `src/` outside the mock fixtures.
+      - Bookmarks — check whether the list is stored on the device. If so, only the user id is trusted and the picture always comes from the backend, so an old clear photo cannot survive in storage.
+      - The friend query used in the message list refetches when the screen gains focus, so a newly granted or removed permission shows up.
+      - Lists request `thumb`, deck and hero `card` (or `full` when clear).
+      - Existing screen tests updated. One test per surface for avatar, blurred, clear and default.
+    notes: ""
+
+  - id: 18.F2.4
+    title: Rebuild the registration photo page
+    agent: frontenddeveloper
+    done: false
+    depends_on: [18.F2.3]
+    acceptance_criteria:
+      - Grid of 6. Each uploaded photo has a checkbox "Main profile photo". The first upload is checked automatically. Exactly one is checked while any photo exists. Removing the main photo selects the next one.
+      - Toggles 1 and 2 appear under the grid, both off, with a one-line explanation and the dependency behaviour from the context summary.
+      - Below them a collapsed section "Prefer not to use photos? Choose an avatar", showing a scrolling 3-column grid for the user's sex. One avatar can be selected.
+      - Choosing an avatar while photos exist asks for confirmation, then deletes the photos on the server and hides the grid and toggles. Cancel changes nothing.
+      - Adding a photo while an avatar is selected clears the avatar.
+      - The avatar section is hidden while photos exist, behind a small "Use an avatar instead" link.
+      - Continue is allowed with photos, with an avatar, or with neither. It is blocked only while an upload is running or failed. With neither, a hint says a default picture will be used.
+      - State comes from the server, so leaving and reopening the app restores it. The draft no longer stores photo URIs or keys, and the final PATCH no longer sends them.
+      - The sex must be saved first (`useEnsureSexSaved`, as today) for photos and avatars alike.
+      - Tests for every rule above, including a failed delete when switching to an avatar.
+    notes: ""
+
+  - id: 18.F2.5
+    title: Gallery section in profile edit
+    agent: frontenddeveloper
+    done: false
+    depends_on: [18.F2.4]
+    acceptance_criteria:
+      - New `GallerySection` on the Edit tab of `MyProfileScreen`, directly above `AccountSection` (logout and delete).
+      - Add, remove and choose the main photo, maximum 6, sharing the grid component from 18.F2.4.
+      - Toggle 1 and toggle 2, with the note "You can also show your photos to one friend from your chat with them."
+      - Toggle 3 with the avatar's thumbnail beside it, shown only when an avatar was chosen.
+      - Switching toggle 3 on shows the toast "Avatar in use. Your photos are now hidden from everyone, including friends you had shared them with."
+      - Switching toggle 3 off returns to blurred photos, never straight to clear ones. If there are no photos, a hint says the default picture will be shown.
+      - Switching toggle 1 on asks for confirmation once. Text near the toggles says hiding photos does not remove pictures people have already seen.
+      - Toggles change on tap and go back with an error toast if the save fails.
+      - The Preview tab reflects changes immediately.
+      - Tests for each toggle combination, limit reached, and save failure.
+    notes: ""
+
+  - id: 18.F2.6
+    title: Show my photos to this friend (chat room menu)
+    agent: frontenddeveloper
+    done: false
+    depends_on: [18.F2.5]
+    acceptance_criteria:
+      - The three-dot menu in `ChatRoomScreen` becomes a bottom sheet (`BottomSheet` from the catalog), because the current system alert cannot hold a switch. Unfriend and Block keep their behaviour and confirmations.
+      - First row is the switch "Show my photos to {firstName}", with "Only {firstName} will see them."
+      - Disabled with an explanation when the avatar is active, when toggle 1 or toggle 2 is already on, and when the user has no photos.
+      - Hidden once the friendship has ended.
+      - Tests — on, off, each disabled reason, save failure, unfriended room.
+    notes: ""
+
+  - id: 18.F2.7
+    title: Friend and request profile views
+    agent: frontenddeveloper
+    done: false
+    depends_on: [18.F2.6]
+    acceptance_criteria:
+      - Friend profile — hero shows `display_photo`. A gallery section appears only if the response contains `gallery`. Tapping a picture opens it full screen with swipe between pictures.
+      - Profile opened from a connection request — hero only, never a gallery, even if the response contained one.
+      - `PhotoBlockSection` is replaced by the new gallery section.
+      - Own profile preview shows own photos with a small badge "Others see this blurred" when that is the case.
+      - Tests for the decision table at the end of the requirements document, row by row.
+    notes: ""
+
+  # ─── F3: IDENTITY DOCUMENT ────────────────────────────────────────────────
+
+  - id: 18.F3.1
+    title: Identity document page before the selfie
+    agent: frontenddeveloper
+    done: false
+    depends_on: [18.F2.7, backend:16.F3.2]
+    acceptance_criteria:
+      - New `PageIdDocumentScreen` between Page 29 (phone) and Page 30 (face intro). `PAGE_MAP` and `TOTAL_PAGES` become 32 steps. Every hard-coded page number from 30 up is moved, on Pages 29, 30, 31 and in `advance()` calls.
+      - Two choices — photo (camera or library) or PDF (`expo-document-picker`). Images are converted to JPEG, longest side 2400 px so text stays readable. Maximum 10 MB.
+      - Shows upload progress, then the file name or preview, with Replace.
+      - Continue stays disabled until the server confirms the upload. Reopening the app restores the state from the server.
+      - Short text says what the document is for, which types are accepted, and that other members never see it. The owner supplies the final legal wording.
+      - Temporary copies on the phone are deleted after upload.
+      - If the selfie step receives `document_required`, the user is taken back to this page.
+      - Tests — image, PDF, too large, wrong type, network failure and retry, resume.
+      - After release, the backend flag `require_identity_document` is switched on.
+    notes: "Play Store and App Store privacy forms must list identity documents before release."
+
+  # ─── F5: SOCIAL TAB — NEWS ────────────────────────────────────────────────
+
+  - id: 18.F5.1
+    title: Social tab with three subtabs
+    agent: frontenddeveloper
+    done: false
+    depends_on: [18.F3.1]
+    acceptance_criteria:
+      - Fifth bottom tab "Social" between Explore and Chat, with `SocialStack` and `SocialHomeScreen`.
+      - Subtabs "Kashmir News", "International News" and "Reels", built the same way as the Explore subtabs. Only the visible one is mounted.
+      - Five tabs fit on a 360 dp wide screen in English and Urdu.
+      - Badges and hiding behaviour on the other tabs are unchanged.
+    notes: ""
+
+  - id: 18.F5.2
+    title: News lists
+    agent: frontenddeveloper
+    done: false
+    depends_on: [18.F5.1, backend:16.F5.2]
+    acceptance_criteria:
+      - One list component for both news tabs, in a Google News style — a large lead card, then rows with source, headline, time ("3 h ago") and a thumbnail on the right.
+      - Endless scrolling. Pull to refresh brings a new order. Returning to the tab within 10 minutes keeps the list and position.
+      - Tapping opens the article in the in-app browser (`expo-web-browser`).
+      - Missing or broken image → the row uses its full width. No grey box.
+      - Headlines are shown in the publisher's language and stay left-to-right in the Urdu layout when they are in English.
+      - Loading, empty, error and offline states. If cached articles exist they stay visible.
+      - The list accepts an optional `renderInterstitial(index)` so adverts can be added later without rewriting it. It is unused now.
+      - Tests — paging, refresh, missing image, open article, error.
+    notes: "News is the safest place for future adverts. See the YouTube advert limits in the backend PRD."
+
+  # ─── F6: SOCIAL TAB — REELS ───────────────────────────────────────────────
+
+  - id: 18.F6.1
+    title: Prototype the reels player on a real phone
+    agent: frontenddeveloper
+    done: false
+    depends_on: [18.F5.2]
+    acceptance_criteria:
+      - A throwaway screen plays 10 fixed YouTube Shorts ids in a `react-native-webview` using YouTube's official player, with the app id as the page address (`https://com.knotify.app`); YouTube requires that identification.
+      - Answers, written into the phase brainstorm file — does a vertical swipe starting ON the video change the reel on Android; does sound start automatically; how long until playback; memory after 30 reels on the test phone.
+      - If swiping on the video does not work reliably, the fallback is chosen here — swiping on the strip below the video plus a "next" button. Nothing may be laid over the player, not even a transparent layer that blocks its controls.
+    notes: "The riskiest part of the phase on the frontend. One day at most, before building the real screen."
+
+  - id: 18.F6.2
+    title: Reels screen
+    agent: frontenddeveloper
+    done: false
+    depends_on: [18.F6.1, backend:16.F6.2]
+    acceptance_criteria:
+      - Full-height pages, one reel at a time. Swipe up for next, down for previous, with the deck's feel.
+      - The portrait player has title, channel name, "Open in YouTube" and mute BELOW it.
+      - Exactly one player plays. It starts only when its page is settled and more than half visible. At most the next one is prepared, paused.
+      - Playback stops when leaving the tab, opening another screen or sending the app to the background. No background audio.
+      - A reel that cannot be played (removed, blocked, asks for login) is skipped automatically. After 3 failures in a row an error state with Retry appears.
+      - Seen reels are remembered on the phone (last 500) and left out until everything has been seen, then the feed starts over in a new order.
+      - On a metered connection, playback still starts automatically. Data saver on → tap to play.
+      - Tests for paging, single active player, skipping, seen list and pausing.
+    notes: ""
+
+  - id: 18.F6.3
+    title: Hand-picked Instagram reels in the same feed
+    agent: frontenddeveloper
+    done: false
+    depends_on: [18.F6.2, backend:16.F6.3]
+    acceptance_criteria:
+      - `source: 'instagram'` items use Instagram's official embed in the same page layout, labelled "Instagram", with "Open in Instagram".
+      - Instagram embeds do not start by themselves, so the page shows Instagram's own play button. This difference is accepted.
+      - If the embed shows a login wall on the test phone, the item becomes a preview card that opens the Instagram app.
+      - The feed works unchanged when the backend switches Instagram off.
+    notes: "Uses the backend's hand-picked list (16.F6.3). Automatic Instagram discovery comes in a later phase."
+
+  # ─── F7: VERIFICATION ─────────────────────────────────────────────────────
+
+  - id: 18.F7.1
+    title: Full check on real devices and clean-up
+    agent: frontenddeveloper
+    done: false
+    depends_on: [18.F2.7, 18.F3.1, 18.F5.2, 18.F6.2, backend:16.F7.2]
+    acceptance_criteria:
+      - With a release APK on the phone and a second account on the emulator — register with Google, with photos, with an avatar, and with neither; then walk the visibility table in both directions.
+      - Each toggle is switched while the other device is open. The other device shows the change after a refresh.
+      - A proxy capture confirms that no clear image URL is delivered to a viewer who should see a blurred one.
+      - Account deletion works for a Google account, and the same Google account can register again.
+      - APK size is measured against the 63 MB baseline. More than 5 MB growth must be explained.
+      - `TODO(mock-only)` photo surfaces listed in `context.md` are removed. `context.md`, `architecture.md` and the index are updated.
+    notes: "Gate for calling the phase done."
