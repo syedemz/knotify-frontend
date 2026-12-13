@@ -164,3 +164,124 @@ Re-run of `/implement-phase 18` against the PRD revised at 13:20 (resolution abo
   pictures until the migration runs.
 
 No new blocking gaps.
+
+## 2026-12-13 18:30 18.F6.1 reels player prototype results
+
+Throwaway screen: `src/features/social/prototype/ReelsPrototypeScreen.tsx` + `reelsPlayerHtml.ts`
+(marked `PROTOTYPE(18.F6.1) — replaced by 18.F6.2`). Reached only when `__DEV__`: Social tab -> Reels
+subtab -> "Reels player prototype (dev only)". YouTube IFrame Player API in a `react-native-webview`,
+`source={{ html, baseUrl: 'https://com.knotify.app' }}` and `origin: 'https://com.knotify.app'` in the
+player vars. Nothing is drawn over the player; the strip with Next, "Prepare next" and a status line sits below it.
+
+### Owner targets (relayed 2026-12-13, 18.F6.2 builds to these)
+1. Swiping ON the video must change the reel. Fallback (strip + Next) only if technically impossible.
+2. Sound on by default, not muted autoplay.
+3. About 1 second from a reel settling to playback.
+4. The phone must never get laggy: a small fixed number of players, current + next prepared (paused),
+   optionally previous; every other WebView unmounted, not paused. Memory must stay flat, not hit a value.
+
+### Setup
+- Emulator `emulator-5554`: Pixel 6 Pro AVD, Android 14 (API 34), x86_64, software GPU, WebView
+  `com.google.android.webview` (Trichrome). Dev build rebuilt with `gradlew app:installDebug` because the
+  installed APK predated `expo-document-picker` / `react-native-webview` (red screen "Cannot find native module
+  ExpoDocumentPicker"). Metro was reused (not restarted).
+- 10 ids (public Shorts from the NASA, BBC News and National Geographic channels, all returned 200 from
+  YouTube oEmbed, none refused to play): `_hFKxXG_SrY`, `0uWzj4AiiZ8`, `1esKYOWFBPY`, `3uiK8dsXTv0`,
+  `43mvpb1Ujpo`, `_xPAlAs_4hA`, `0gH-KmNJ6iI`, `1EdaGD0gDUs`, `1KSRtRTtdfc`, `2Qg4LtMF1I0`.
+  Player errors during all runs: 0. Reels viewed on screen included NASA, BBC and one with a
+  "Includes paid promotion" banner (the banner is YouTube's, drawn inside the player).
+- Timings come from the IFrame events (`onReady`, `onStateChange` = 1) posted via `postMessage` and logged as
+  `[reels-proto]` JSON in `adb logcat -s ReactNativeJS`. "Settled" = the page became the current one.
+- Measurement caveat: the first runs (15-35 s to play) were taken while Jest and Gradle were running on the same
+  host and are discarded. The numbers below are from runs on an idle host.
+
+### The four answers (emulator)
+1. **Does a vertical swipe starting ON the video change the reel? NO.** Tested 3 times
+   (`adb shell input swipe 720 2200 720 900 250` starting in the middle of the video), including after setting
+   `scrollEnabled={false}`, `overScrollMode="never"` and `touch-action: pan-y` on the page. The pager never
+   moved; the player keeps the gesture (the YouTube player is a cross-origin frame whose page handles touches,
+   so Chromium tells the parent not to intercept). The same swipe starting on the strip below the video pages
+   immediately and reliably. A touch listener in our own page cannot see touches inside the YouTube frame, and a
+   page-level cover to catch them would sit over the player (forbidden). **Technically impossible with the stock
+   WebView and nothing laid over the player, so the fallback is chosen for the emulator: swipe on the strip
+   below the video plus a "Next" button.** If the owner wants swipe-on-video, the only route is native: patch
+   `RNCWebView.onTouchEvent` (patch-package) so a vertical drag past touch slop calls
+   `requestDisallowInterceptTouchEvent(false)` and lets the parent scroll. That needs a native rebuild and its own
+   test on the phone; treat it as an optional spike inside 18.F6.2, not a given. The phone result wins (see owner steps).
+2. **Does sound start automatically? YES.** `muted: false` in every PLAYING event, no `autoplayBlocked`
+   event in any run. Needed: `mediaPlaybackRequiresUserAction={false}` and `allowsInlineMediaPlayback` on the
+   WebView, `autoplay: 1` + `playsinline: 1` in the player vars, and calling `playVideo()` in `onReady`. No
+   user tap was needed on the emulator (note: the emulator media volume was on; the owner confirms audible sound on the phone).
+3. **Time until playback (idle host, current player only, "prepare next" off):** player ready 0.6 to 1.1 s
+   after settling, first PLAYING 2.1 to 3.1 s after settling (10 reels: 2227, 2498, 2916, 2162, 3148, 2547,
+   2492, 2164, 2467, 2127 ms; median about 2.4 s). **The 1 s target is NOT met on the emulator.** A prepared (paused,
+   already loaded) next player measured 2.2 to 2.3 s from settle to PLAYING as well, so paused-and-loaded does not
+   buy playback time on its own: YouTube only fetches the video bytes once `play` is called. Ideas for 18.F6.2 to
+   reach about 1 s: prepare the next player by letting it play muted off-screen for a moment then pause and seek
+   to 0 (buffers the first seconds) and unmute on activation; or `cueVideoById` + `playVideo` on a single
+   long-lived player (saves the 0.6 to 1.1 s page load, keeps one WebView per direction). Both need phone testing.
+4. **Memory after 30 reels** (`adb shell dumpsys meminfo com.knotify.app`, "prepare next" off, 29 Next taps, 6 s
+   apart, screen shows "viewed 30", 0 ANRs, 0 player errors):
+
+   | reel | app TOTAL PSS | Native heap | Java heap | WebView renderer process (PSS) |
+   |------|---------------|-------------|-----------|-------------------------------|
+   | 1    | 731 MB        | 519 MB      | 20 MB     | 258 MB                        |
+   | 10   | 749 MB        | 527 MB      | 25 MB     | 284 MB                        |
+   | 20   | 751 MB        | 525 MB      | 24 MB     | 308 MB                        |
+   | 30   | 757 MB        | 531 MB      | 24 MB     | 283 MB                        |
+
+   Flat: +26 MB over 30 reels, no climb across the 3 cycles, one renderer process throughout (renderer went
+   back down at reel 30). The high absolute number is the dev build plus the emulator's software GPU and is not a target.
+
+### Finding that changes the plan: two WebViews at once hang the UI thread on the emulator
+With "prepare next" ON (current + next paused, the owner's preferred design), the app threw an ANR ("Knotify isn't
+responding") in 3 of 4 runs, after 1 to 5 reels. The ANR trace shows the main thread parked in
+`WebView.onDraw -> WebViewChromium.onDraw -> pthread_cond_wait` (waiting for the draw thread). The emulator has a
+software GPU ("tile memory limits exceeded" warnings), so this may be emulator-only, but it is exactly the "phone
+gets laggy" outcome the owner wants to avoid. Result: with "prepare next" OFF, 30 reels ran with 0 ANRs.
+**Recommendation: 18.F6.2 ships with exactly one mounted player (the current reel) unless the phone check below shows
+the prepared mode is smooth.** The prototype has a "Prepare next: on/off" button so the owner can compare on the phone.
+Window used when on: current + next; everything else is unmounted (verified by a Jest test), previous is not kept.
+
+### Decision for 18.F6.2 (pending the phone result)
+- Pager: full-height pages; the player in the top area (width limited to a 9:16 box), title/channel/Open in YouTube/mute
+  strip below. **Paging by swiping the strip plus a Next button** (swipe on the video does not work, see 1).
+- One mounted player; unmount (not pause) on leaving the page; remount cost is about 0.6 to 1.1 s to ready.
+- Page address `https://com.knotify.app` via `baseUrl`; the page also passes `origin` to the player.
+- Dev-build note: the player pages are loaded from `youtube.com` at runtime; offline there is nothing to play, so
+  18.F6.2 needs the error/skip state already in its ACs.
+
+### Owner steps: repeat the four checks on the physical phone
+Prerequisites: Android phone on USB with developer options and USB debugging on; the app build must include
+`react-native-webview` and `expo-document-picker` (the dev build from 18.F2.1 or newer).
+1. Build and install the dev build on the phone (replace `<phone-serial>` from `adb devices`):
+   `cd C:\Users\syede\Claude-Master\knotify-frontend\android` then
+   `.\gradlew.bat app:installDebug -PreactNativeArchitectures=arm64-v8a` (for a physical phone, not x86_64) with
+   `$env:NODE_ENV="development"`. (Or EAS: `eas build --profile development --platform android`, install the APK.)
+   The `android/` folder predates the `knotify` URL scheme; if the Google/scheme stories are being tested too, run
+   `npx expo prebuild --platform android` first.
+2. Metro on the PC (already running on port 8081; otherwise `npx expo start --dev-client`). With the phone on USB run
+   `adb -s <phone-serial> reverse tcp:8081 tcp:8081` (this must be re-run after every `adb kill-server`, adb restart or
+   `adb root`; if the app shows "Unable to load script", that is the cause). Open the app; it loads from Metro.
+3. Log in as usual, tap the **Social** tab, then **Reels**, then **"Reels player prototype (dev only)"**.
+4. Check 1, swipe on the video: put a finger on the video itself and swipe up quickly, 5 times. Write down yes/no
+   per attempt. Then swipe up starting on the dark strip under the video (it should change the reel).
+5. Check 2, sound: with media volume up, confirm the first reel starts talking by itself without tapping anything.
+   The strip status line says `muted=false` once playing.
+6. Check 3, time to play: after each reel change, count how long until the picture moves (about 1 s is the target).
+   Precise numbers: `adb -s <phone-serial> logcat -s ReactNativeJS:I | findstr reels-proto` shows `sinceSettledMs` for
+   `ready` and for `state:1` (1 = playing). Send about 10 values.
+7. Check 4, memory and smoothness: tap **Next** 29 times (about 5 s apart) so the strip shows "viewed 30".
+   Run `adb -s <phone-serial> shell dumpsys meminfo com.knotify.app` at reel 1, 10, 20 and 30 and note
+   "TOTAL PSS" and the "Native Heap" row. The numbers should stay flat (a growth of tens of MB over the run is fine;
+   hundreds is not). Say whether the phone ever felt laggy or the screen froze.
+8. Repeat step 7 once with the button **Prepare next: on** (tap it before starting; it resets to on every time the
+   screen is reopened). Report whether it stayed smooth or showed "Knotify isn't responding".
+9. Append the results to this section under the heading `### Owner results (phone)` and in
+   `context.md`. If they disagree with the emulator, the phone result wins and 18.F6.2 follows it.
+
+### Environment notes (not part of the story, for whoever drives the emulator next)
+- Two different adb binaries (expo/Gradle vs the PATH one) restart each other's server ("adb server is out of
+  date, killing"); that dropped the Metro `adb reverse tcp:8081` and caused a white screen / "Unable to load
+  script". `adb root` also restarts adbd and clears reverses. Re-run `adb reverse tcp:8081 tcp:8081` after either.
+- Metro was never stopped or restarted by this story. The background bundle build took about 60 s on first load.
