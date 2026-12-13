@@ -871,6 +871,14 @@
       "sendAccessibility": "پیغام بھیجیں",
       "micAccessibility": "آواز کا پیغام ریکارڈ کریں",
       "menuAccessibility": "چیٹ کے اختیارات",
+      "photoAccess": {
+        "switchLabel": "میری تصاویر {firstName} کو دکھائیں",
+        "hint": "صرف {firstName} انہیں دیکھ سکیں گے۔",
+        "avatarInUse": "آپ کا ایواٹار استعمال میں ہے، اس لیے آپ کی تصاویر سب سے چھپی ہیں۔",
+        "everyoneSees": "سب پہلے ہی آپ کی تصاویر دیکھ سکتے ہیں۔",
+        "friendsSee": "آپ کے تمام دوست پہلے ہی آپ کی تصاویر دیکھ سکتے ہیں۔",
+        "noPhotos": "تصویر شیئر کرنے کے لیے پہلے اپنی گیلری میں تصویر شامل کریں۔"
+      },
       "backAccessibility": "واپس جائیں",
       "missingTitle": "گفتگو دستیاب نہیں",
       "missingDescription": "ہم آپ کے کنکشنز میں اس شخص کو نہیں ڈھونڈ سکے۔",

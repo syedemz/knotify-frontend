@@ -871,6 +871,14 @@
       "sendAccessibility": "Send message",
       "micAccessibility": "Record voice message",
       "menuAccessibility": "Chat options",
+      "photoAccess": {
+        "switchLabel": "Show my photos to {firstName}",
+        "hint": "Only {firstName} will see them.",
+        "avatarInUse": "Your avatar is in use, so your photos are hidden from everyone.",
+        "everyoneSees": "Everyone can already see your photos.",
+        "friendsSee": "All your friends can already see your photos.",
+        "noPhotos": "Add a photo to your gallery to share it."
+      },
       "backAccessibility": "Go back",
       "missingTitle": "Conversation unavailable",
       "missingDescription": "We could not find this person in your connections.",

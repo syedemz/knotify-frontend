@@ -290,6 +290,39 @@ jest.mock('@/features/profile/api', () => ({
 
 jest.mock('expo-image', () => require('../../../test-utils/photoCases').expoImageMock());
 
+// ── Options sheet collaborators (18.F2.6) ─────────────────────────────────────
+
+jest.mock('@gorhom/bottom-sheet', () => {
+  const Rct = require('react') as typeof import('react');
+  const RN = require('react-native') as typeof import('react-native');
+  const MockSheet = Rct.forwardRef((props: any, _ref: any) =>
+    Rct.createElement(RN.View, null, props.children),
+  );
+  MockSheet.displayName = 'MockSheet';
+  return {
+    __esModule: true,
+    default: MockSheet,
+    BottomSheetView: (props: any) => Rct.createElement(RN.View, null, props.children),
+  };
+});
+
+// Stands in for the real switch (covered by FriendPhotoAccessSwitch.test.tsx):
+// exposes the props the screen passes and fires `onError` when pressed.
+jest.mock('@/features/photos/components/FriendPhotoAccessSwitch', () => {
+  const Rct = require('react') as typeof import('react');
+  const RN = require('react-native') as typeof import('react-native');
+  return {
+    FriendPhotoAccessSwitch: (props: any) =>
+      Rct.createElement(RN.Pressable, {
+        testID: 'photo-access-switch-stub',
+        accessibilityLabel: props.userId,
+        accessibilityHint: props.firstName,
+        onPress: () => props.onError('Could not save this setting. Please try again.'),
+      }),
+  };
+});
+
+
 /* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
 
 import React from 'react';
@@ -1191,166 +1224,112 @@ describe('ChatRoomScreen — AC (w): unmount fires final setTyping(false)', () =
   );
 });
 
-// ── AC (story 16.10 + unfriend): action sheet via triple-dot menu ──────────────
+// ── AC (story 16.10 + unfriend + 18.F2.6): options sheet via triple-dot menu ───
 //
-// The triple-dot (chat-room-menu-btn) opens an Alert.alert action sheet with
-// two destructive options and a cancel:
-//   index 0: Unfriend (destructive)
-//   index 1: Block (destructive)
-//   index 2: Cancel
-// Each destructive option opens a two-step confirm Alert; confirming fires
+// The triple-dot (chat-room-menu-btn) opens a bottom sheet holding the
+// "Show my photos to {firstName}" switch, Unfriend and Block. Each destructive
+// row closes the sheet and opens a two-step confirm Alert; confirming fires
 // the matching mutation + navigation.goBack().
 
-describe('ChatRoomScreen — action-sheet via triple-dot menu', () => {
-  it('given ChatRoomScreen is rendered, then chat-room-menu-btn is present', () => {
-    const { getByTestId } = renderScreen();
-    expect(getByTestId('chat-room-menu-btn')).toBeTruthy();
+function confirmSecondAlertWith(buttonIndex: number): jest.SpyInstance {
+  return jest.spyOn(Alert, 'alert').mockImplementation((_title, _msg, buttons) => {
+    const btns = buttons as Array<{ onPress?: () => void }>;
+    btns[buttonIndex]?.onPress?.();
+  });
+}
+
+describe('ChatRoomScreen — options sheet via triple-dot menu', () => {
+  beforeEach(() => {
+    jest.spyOn(Alert, 'alert').mockClear();
   });
 
-  it('tapping the menu button opens Alert.alert with Options title', () => {
-    const alertSpy = jest.spyOn(Alert, 'alert');
+  it('given the screen is rendered, then the sheet is closed until the menu button is pressed', () => {
+    const { getByTestId, queryByTestId } = renderScreen();
+    expect(queryByTestId('chat-room-menu-unfriend')).toBeNull();
+    fireEvent.press(getByTestId('chat-room-menu-btn'));
+    expect(getByTestId('chat-room-menu-unfriend')).toBeTruthy();
+    expect(getByTestId('chat-room-menu-block')).toBeTruthy();
+  });
+
+  it('given an active friendship, when the sheet opens, then the photo-access switch is its first row', () => {
     const { getByTestId } = renderScreen();
     fireEvent.press(getByTestId('chat-room-menu-btn'));
-    expect(alertSpy).toHaveBeenCalledTimes(1);
-    const [title] = alertSpy.mock.calls[0] as [string, ...unknown[]];
-    expect(title).toBe('Options');
+    const photoSwitch = getByTestId('photo-access-switch-stub');
+    expect(photoSwitch.props.accessibilityLabel).toBe(COUNTERPART_USER_ID);
+    expect(photoSwitch.props.accessibilityHint).toBe('Mehvish');
+  });
+
+  it('given a failed photo-access save, then an error toast is shown', () => {
+    const { getByTestId, getByText } = renderScreen();
+    fireEvent.press(getByTestId('chat-room-menu-btn'));
+    fireEvent.press(getByTestId('photo-access-switch-stub'));
+    expect(getByText('Could not save this setting. Please try again.')).toBeTruthy();
+  });
+
+  it('given the friendship has ended, when the sheet opens, then the photo-access switch is hidden but Unfriend and Block remain', () => {
+    mockRoomsQueryResult = {
+      ...mockRoomsQueryResult,
+      data: [{ ...(mockRoomsQueryResult.data as any[])[0], friendshipActive: false }],
+    };
+    const { getByTestId, queryByTestId } = renderScreen();
+    fireEvent.press(getByTestId('chat-room-menu-btn'));
+    expect(queryByTestId('photo-access-switch-stub')).toBeNull();
+    expect(getByTestId('chat-room-menu-unfriend')).toBeTruthy();
+    expect(getByTestId('chat-room-menu-block')).toBeTruthy();
   });
 
   // ── Unfriend path ──────────────────────────────────────────────────────────
 
-  it('tapping Unfriend in the action sheet opens the unfriend confirm dialog', () => {
-    const capturedTitles: string[] = [];
-    jest.spyOn(Alert, 'alert').mockImplementation(
-      (title, _msg, buttons) => {
-        capturedTitles.push(title);
-        // Press action-sheet index 0 (Unfriend) to trigger the confirm dialog.
-        if (capturedTitles.length === 1) {
-          const btns = buttons as Array<{ onPress?: () => void }>;
-          btns[0]?.onPress?.();
-        }
-      },
-    );
-    const { getByTestId } = renderScreen();
+  it('tapping Unfriend closes the sheet and opens the unfriend confirm dialog', () => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const { getByTestId, queryByTestId } = renderScreen();
     fireEvent.press(getByTestId('chat-room-menu-btn'));
-    expect(capturedTitles).toContain('Options');
-    expect(capturedTitles).toContain('Unfriend this user?');
+    fireEvent.press(getByTestId('chat-room-menu-unfriend'));
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(alertSpy.mock.calls[0]?.[0]).toBe('Unfriend this user?');
+    expect(queryByTestId('chat-room-menu-unfriend')).toBeNull();
   });
 
-  it('confirming Unfriend calls unfriendMutation.mutate with counterpartUserId', () => {
-    // Action sheet index 0 = Unfriend. Confirm dialog: index 1 = confirm "Unfriend".
-    let alertCallCount = 0;
-    jest.spyOn(Alert, 'alert').mockImplementation(
-      (_title, _msg, buttons) => {
-        alertCallCount += 1;
-        const btns = buttons as Array<{ onPress?: () => void }>;
-        if (alertCallCount === 1) {
-          btns[0]?.onPress?.();
-        } else {
-          btns[1]?.onPress?.();
-        }
-      },
-    );
+  it('confirming Unfriend calls unfriendMutation.mutate with counterpartUserId and goes back', () => {
+    confirmSecondAlertWith(1);
     const { getByTestId } = renderScreen();
     fireEvent.press(getByTestId('chat-room-menu-btn'));
+    fireEvent.press(getByTestId('chat-room-menu-unfriend'));
     expect(mockUnfriendMutate).toHaveBeenCalledTimes(1);
     expect(mockUnfriendMutate).toHaveBeenCalledWith({ userId: COUNTERPART_USER_ID });
     expect(mockBlockMutate).not.toHaveBeenCalled();
-  });
-
-  it('confirming Unfriend calls navigation.goBack()', () => {
-    let alertCallCount = 0;
-    jest.spyOn(Alert, 'alert').mockImplementation(
-      (_title, _msg, buttons) => {
-        alertCallCount += 1;
-        const btns = buttons as Array<{ onPress?: () => void }>;
-        if (alertCallCount === 1) {
-          btns[0]?.onPress?.();
-        } else {
-          btns[1]?.onPress?.();
-        }
-      },
-    );
-    const { getByTestId } = renderScreen();
-    fireEvent.press(getByTestId('chat-room-menu-btn'));
     expect(mockGoBack).toHaveBeenCalled();
   });
 
   it('cancelling the Unfriend confirm does NOT call unfriendMutation', () => {
-    let alertCallCount = 0;
-    jest.spyOn(Alert, 'alert').mockImplementation(
-      (_title, _msg, buttons) => {
-        alertCallCount += 1;
-        const btns = buttons as Array<{ onPress?: () => void }>;
-        if (alertCallCount === 1) {
-          // Press Unfriend
-          btns[0]?.onPress?.();
-        } else {
-          // Press Cancel (index 0 on the confirm dialog)
-          btns[0]?.onPress?.();
-        }
-      },
-    );
+    confirmSecondAlertWith(0);
     const { getByTestId } = renderScreen();
     fireEvent.press(getByTestId('chat-room-menu-btn'));
+    fireEvent.press(getByTestId('chat-room-menu-unfriend'));
     expect(mockUnfriendMutate).not.toHaveBeenCalled();
+    expect(mockGoBack).not.toHaveBeenCalled();
   });
 
-  // ── Block path (now at action-sheet index 1) ───────────────────────────────
+  // ── Block path ─────────────────────────────────────────────────────────────
 
-  it('tapping Block (index 1) in the action sheet opens the block confirm dialog', () => {
-    const capturedTitles: string[] = [];
-    jest.spyOn(Alert, 'alert').mockImplementation(
-      (title, _msg, buttons) => {
-        capturedTitles.push(title);
-        if (capturedTitles.length === 1) {
-          const btns = buttons as Array<{ onPress?: () => void }>;
-          btns[1]?.onPress?.();
-        }
-      },
-    );
-    const { getByTestId } = renderScreen();
+  it('tapping Block closes the sheet and opens the block confirm dialog', () => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const { getByTestId, queryByTestId } = renderScreen();
     fireEvent.press(getByTestId('chat-room-menu-btn'));
-    expect(capturedTitles).toContain('Options');
-    expect(capturedTitles).toContain('Block this user?');
+    fireEvent.press(getByTestId('chat-room-menu-block'));
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(alertSpy.mock.calls[0]?.[0]).toBe('Block this user?');
+    expect(queryByTestId('chat-room-menu-block')).toBeNull();
   });
 
-  it('confirming Block calls blockMutation.mutate with counterpartUserId', () => {
-    let alertCallCount = 0;
-    jest.spyOn(Alert, 'alert').mockImplementation(
-      (_title, _msg, buttons) => {
-        alertCallCount += 1;
-        const btns = buttons as Array<{ onPress?: () => void }>;
-        if (alertCallCount === 1) {
-          // Action sheet: press Block (index 1)
-          btns[1]?.onPress?.();
-        } else {
-          // Confirm dialog: press confirm (index 1)
-          btns[1]?.onPress?.();
-        }
-      },
-    );
+  it('confirming Block calls blockMutation.mutate with counterpartUserId and goes back', () => {
+    confirmSecondAlertWith(1);
     const { getByTestId } = renderScreen();
     fireEvent.press(getByTestId('chat-room-menu-btn'));
+    fireEvent.press(getByTestId('chat-room-menu-block'));
     expect(mockBlockMutate).toHaveBeenCalledTimes(1);
     expect(mockBlockMutate).toHaveBeenCalledWith({ userId: COUNTERPART_USER_ID });
     expect(mockUnfriendMutate).not.toHaveBeenCalled();
-  });
-
-  it('confirming Block calls navigation.goBack()', () => {
-    let alertCallCount = 0;
-    jest.spyOn(Alert, 'alert').mockImplementation(
-      (_title, _msg, buttons) => {
-        alertCallCount += 1;
-        const btns = buttons as Array<{ onPress?: () => void }>;
-        if (alertCallCount === 1) {
-          btns[1]?.onPress?.();
-        } else {
-          btns[1]?.onPress?.();
-        }
-      },
-    );
-    const { getByTestId } = renderScreen();
-    fireEvent.press(getByTestId('chat-room-menu-btn'));
     expect(mockGoBack).toHaveBeenCalled();
   });
 });

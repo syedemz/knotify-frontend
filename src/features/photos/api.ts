@@ -18,6 +18,7 @@ import { profileQueryKey } from '@/features/profile/api';
 import { friendsApi, galleryApi, photoSettingsApi } from '@/services/api/endpoints';
 import { uploadGalleryPhoto, type UploadPhase } from '@/services/uploads/galleryUpload';
 import { useOwnProfile } from '@/state/ownProfile/OwnProfileProvider';
+import type { Friend } from '@/types/api/Friend';
 import type { UserProfile } from '@/types/api/UserProfile';
 import type {
   OwnGalleryPhoto,
@@ -177,20 +178,52 @@ export interface PhotoAccessVars {
   readonly userId: string;
 }
 
-/** Lets one friend see the caller's clear photos (`PUT /friends/{userId}/photo-access`). */
-export function useGrantPhotoAccessMutation() {
+/** What the per-friend access mutations keep to undo an optimistic change. */
+interface AccessRollback {
+  readonly previousFriends: readonly Friend[] | undefined;
+}
+
+/** Puts `photos_shared_by_me` on one friend of the cached friends list. */
+function setSharedWithFriend(queryClient: QueryClient, userId: string, shared: boolean): void {
+  queryClient.setQueryData<readonly Friend[]>(FRIENDS_QUERY_KEY, (friends) =>
+    friends?.map((friend) =>
+      friend.user_id === userId ? { ...friend, photos_shared_by_me: shared } : friend,
+    ),
+  );
+}
+
+/**
+ * Builds a per-friend access mutation. The switch follows the tap at once
+ * (the friends list changes first); a failed save puts the list back, and a
+ * finished one refreshes the friend side from the server.
+ */
+function usePhotoAccessMutation(
+  shared: boolean,
+  send: (userId: string) => Promise<PhotoAccessResponse>,
+) {
   const queryClient = useQueryClient();
-  return useMutation<PhotoAccessResponse, Error, PhotoAccessVars>({
-    mutationFn: ({ userId }) => friendsApi.grantPhotoAccess(userId),
+  return useMutation<PhotoAccessResponse, Error, PhotoAccessVars, AccessRollback>({
+    mutationFn: ({ userId }) => send(userId),
+    onMutate: async ({ userId }) => {
+      await queryClient.cancelQueries({ queryKey: FRIENDS_QUERY_KEY });
+      const previousFriends = queryClient.getQueryData<readonly Friend[]>(FRIENDS_QUERY_KEY);
+      setSharedWithFriend(queryClient, userId, shared);
+      return { previousFriends };
+    },
+    onError: (_error, _vars, rollback) => {
+      if (rollback === undefined) return;
+      queryClient.setQueryData(FRIENDS_QUERY_KEY, rollback.previousFriends);
+    },
     onSuccess: (_data, { userId }) => invalidateFriendSide(queryClient, userId),
   });
 }
 
+/** Lets one friend see the caller's clear photos (`PUT /friends/{userId}/photo-access`). */
+export function useGrantPhotoAccessMutation() {
+  return usePhotoAccessMutation(true, (userId) => friendsApi.grantPhotoAccess(userId));
+}
+
 /** Withdraws that access (`DELETE /friends/{userId}/photo-access`). */
 export function useRevokePhotoAccessMutation() {
-  const queryClient = useQueryClient();
-  return useMutation<PhotoAccessResponse, Error, PhotoAccessVars>({
-    mutationFn: ({ userId }) => friendsApi.revokePhotoAccess(userId),
-    onSuccess: (_data, { userId }) => invalidateFriendSide(queryClient, userId),
-  });
+  return usePhotoAccessMutation(false, (userId) => friendsApi.revokePhotoAccess(userId));
 }
