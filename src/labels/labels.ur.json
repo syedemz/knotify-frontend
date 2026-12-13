@@ -1059,13 +1059,26 @@
       "internationalNews": "بین الاقوامی خبریں",
       "reels": "ریلز"
     },
-    "kashmirNews": {
-      "placeholderTitle": "کشمیر کی خبریں جلد آ رہی ہیں",
-      "placeholderDescription": "کشمیر کی سرخیاں یہاں نظر آئیں گی۔"
-    },
-    "internationalNews": {
-      "placeholderTitle": "بین الاقوامی خبریں جلد آ رہی ہیں",
-      "placeholderDescription": "دنیا کی سرخیاں یہاں نظر آئیں گی۔"
+    "news": {
+      "emptyTitle": "ابھی کوئی سرخی نہیں",
+      "emptyDescription": "تھوڑی دیر بعد دوبارہ دیکھنے کے لیے نیچے کھینچیں۔",
+      "loadingA11y": "سرخیاں لوڈ ہو رہی ہیں",
+      "errorTitle": "سرخیاں لوڈ نہیں ہو سکیں",
+      "errorDescription": "کچھ غلط ہو گیا۔ دوبارہ کوشش کریں۔",
+      "offlineTitle": "آپ آف لائن ہیں",
+      "offlineDescription": "تازہ ترین سرخیاں پڑھنے کے لیے انٹرنیٹ سے جڑیں۔",
+      "retry": "دوبارہ کوشش کریں",
+      "offlineBanner": "آپ آف لائن ہیں۔ محفوظ شدہ سرخیاں دکھائی جا رہی ہیں۔",
+      "refreshFailed": "تازہ نہیں ہو سکا۔ پچھلی سرخیاں دکھائی جا رہی ہیں۔",
+      "loadMoreFailed": "مزید سرخیاں لوڈ نہیں ہو سکیں۔",
+      "openFailed": "یہ مضمون نہیں کھل سکا۔ دوبارہ کوشش کریں۔",
+      "openArticleA11y": "مضمون کھولیں: {title}، {source}",
+      "time": {
+        "justNow": "ابھی",
+        "minutesAgo": "{n} منٹ پہلے",
+        "hoursAgo": "{n} گھنٹے پہلے",
+        "daysAgo": "{n} دن پہلے"
+      }
     },
     "reels": {
       "placeholderTitle": "ریلز جلد آ رہی ہیں",

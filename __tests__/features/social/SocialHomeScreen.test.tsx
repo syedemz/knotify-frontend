@@ -16,18 +16,26 @@ jest.mock('react-native-safe-area-context', () => {
   };
 });
 
+jest.mock('@/services/api/endpoints', () => ({
+  newsApi: { getPage: jest.fn(() => new Promise(() => {})) },
+}));
+
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { SocialHomeScreen } from '@/features/social/screens/SocialHomeScreen';
 import { t, setActiveLocale } from '@/labels';
 import { ThemeProvider } from '@/theme';
 
 function renderScreen() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <ThemeProvider>
-      <SocialHomeScreen />
-    </ThemeProvider>,
+    <QueryClientProvider client={client}>
+      <ThemeProvider>
+        <SocialHomeScreen />
+      </ThemeProvider>
+    </QueryClientProvider>,
   );
 }
 

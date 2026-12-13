@@ -4,8 +4,8 @@
  *
  * Built the same way as `ExploreHomeScreen`: a header, an in-screen subtab row
  * driven by `useState`, and a body that renders ONLY the active subtab, so the
- * inactive ones are never mounted. The bodies are placeholders; the news lists
- * (18.F5.2) and the reels player (18.F6.x) replace them.
+ * inactive ones are never mounted. The news subtabs show `NewsList` (18.F5.2); the
+ * Reels body is still a placeholder until 18.F6.x.
  *
  * Subtab labels sit in a wrapping-safe row (no `numberOfLines`), so they never
  * truncate on a 360 dp screen in English or Urdu.
@@ -20,31 +20,25 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState, Heading, Row, Text, TouchableArea } from '@/components';
 import { t } from '@/labels';
 import type { LabelKey } from '@/labels/labels.types';
+import type { NewsCategory } from '@/types/api/News';
+
+import { NewsList } from '../components/NewsList';
 
 /** The three in-screen subtabs. Order: Kashmir News | International News | Reels. */
 type SubtabKey = 'kashmirNews' | 'internationalNews' | 'reels';
 
 const SUBTAB_ORDER: readonly SubtabKey[] = ['kashmirNews', 'internationalNews', 'reels'];
 
-const SUBTABS: Record<
-  SubtabKey,
-  { readonly label: LabelKey; readonly title: LabelKey; readonly description: LabelKey }
-> = {
-  kashmirNews: {
-    label: 'social.tabs.kashmirNews',
-    title: 'social.kashmirNews.placeholderTitle',
-    description: 'social.kashmirNews.placeholderDescription',
-  },
-  internationalNews: {
-    label: 'social.tabs.internationalNews',
-    title: 'social.internationalNews.placeholderTitle',
-    description: 'social.internationalNews.placeholderDescription',
-  },
-  reels: {
-    label: 'social.tabs.reels',
-    title: 'social.reels.placeholderTitle',
-    description: 'social.reels.placeholderDescription',
-  },
+const SUBTAB_LABELS: Record<SubtabKey, LabelKey> = {
+  kashmirNews: 'social.tabs.kashmirNews',
+  internationalNews: 'social.tabs.internationalNews',
+  reels: 'social.tabs.reels',
+};
+
+/** Backend news category behind each news subtab. */
+const NEWS_CATEGORIES: Record<'kashmirNews' | 'internationalNews', NewsCategory> = {
+  kashmirNews: 'kashmir',
+  internationalNews: 'international',
 };
 
 /**
@@ -59,8 +53,6 @@ export function SocialHomeScreen(): React.ReactElement {
     setActiveTab(key);
   }, []);
 
-  const active = SUBTABS[activeTab];
-
   return (
     <View testID="social-home-screen" style={styles.root}>
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
@@ -72,25 +64,29 @@ export function SocialHomeScreen(): React.ReactElement {
           <TouchableArea
             key={key}
             onPress={() => handleSelect(key)}
-            accessibilityLabel={t(SUBTABS[key].label)}
+            accessibilityLabel={t(SUBTAB_LABELS[key])}
             testID={`social-tab-${key}`}
           >
             <Text
               variant="label.md"
               color={activeTab === key ? 'brand' : 'secondary'}
             >
-              {t(SUBTABS[key].label)}
+              {t(SUBTAB_LABELS[key])}
             </Text>
           </TouchableArea>
         ))}
       </Row>
 
       <View testID={`social-body-${activeTab}`} style={styles.body}>
-        <EmptyState
-          title={t(active.title)}
-          description={t(active.description)}
-          accessibilityLabel={t(active.title)}
-        />
+        {activeTab === 'reels' ? (
+          <EmptyState
+            title={t('social.reels.placeholderTitle')}
+            description={t('social.reels.placeholderDescription')}
+            accessibilityLabel={t('social.reels.placeholderTitle')}
+          />
+        ) : (
+          <NewsList category={NEWS_CATEGORIES[activeTab]} />
+        )}
       </View>
     </View>
   );

@@ -34,6 +34,7 @@ import type {
   PhotoSettings,
   PhotoSettingsPatch,
 } from '@/types/api/DisplayPhoto';
+import type { NewsCategory, NewsPage } from '@/types/api/News';
 import type { FiltersPayload } from '@/types/api/DeckFilterPreferences';
 import type {
   IdentityDocumentSlot,
@@ -674,5 +675,33 @@ export const photoSettingsApi = {
       method: 'PATCH',
       path: '/profile/photo-settings',
       body: patch,
+    }),
+} as const;
+
+// ── News ─────────────────────────────────────────────────────────────────────
+
+/** Parameters of {@link newsApi.getPage}. */
+export interface NewsPageParams {
+  readonly category: NewsCategory;
+  /** Previous page's `next_cursor`, passed back unchanged. */
+  readonly cursor?: string;
+  /** Starts a new order; only for a first page (no cursor). */
+  readonly seed?: string;
+}
+
+/**
+ * Typed helper for `GET /v1/news` (backend story 16.F5.2).
+ */
+export const newsApi = {
+  /** One page of headlines for a category. */
+  getPage: ({ category, cursor, seed }: NewsPageParams): Promise<NewsPage> =>
+    request<NewsPage>({
+      method: 'GET',
+      path: '/news',
+      query: {
+        category,
+        ...(cursor !== undefined && { cursor }),
+        ...(seed !== undefined && { seed }),
+      },
     }),
 } as const;

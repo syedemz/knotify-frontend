@@ -1059,13 +1059,26 @@
       "internationalNews": "International News",
       "reels": "Reels"
     },
-    "kashmirNews": {
-      "placeholderTitle": "Kashmir news is coming",
-      "placeholderDescription": "Headlines from Kashmir will appear here."
-    },
-    "internationalNews": {
-      "placeholderTitle": "International news is coming",
-      "placeholderDescription": "World headlines will appear here."
+    "news": {
+      "emptyTitle": "No headlines yet",
+      "emptyDescription": "Pull down to check again in a moment.",
+      "loadingA11y": "Loading headlines",
+      "errorTitle": "Couldn't load headlines",
+      "errorDescription": "Something went wrong. Try again.",
+      "offlineTitle": "You're offline",
+      "offlineDescription": "Connect to the internet to read the latest headlines.",
+      "retry": "Try again",
+      "offlineBanner": "You're offline. Showing saved headlines.",
+      "refreshFailed": "Couldn't refresh. Showing earlier headlines.",
+      "loadMoreFailed": "Couldn't load more headlines.",
+      "openFailed": "Couldn't open this article. Try again.",
+      "openArticleA11y": "Open article: {title}, {source}",
+      "time": {
+        "justNow": "just now",
+        "minutesAgo": "{n} min ago",
+        "hoursAgo": "{n} h ago",
+        "daysAgo": "{n} d ago"
+      }
     },
     "reels": {
       "placeholderTitle": "Reels are coming",
