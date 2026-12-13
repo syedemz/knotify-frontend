@@ -17,10 +17,10 @@ export const REELS_PAGE_SIZE = 10;
 export const PREFETCH_AHEAD = 3;
 
 /**
- * Sources the feed can play today. Items from other sources are left out of the
- * list (not counted as failures). Story 18.F6.3 adds `'instagram'` here.
+ * Sources the feed can show. Items from other sources are left out of the
+ * list (not counted as failures).
  */
-export const PLAYABLE_SOURCES: readonly ReelSource[] = ['youtube'];
+export const PLAYABLE_SOURCES: readonly ReelSource[] = ['youtube', 'instagram'];
 
 /**
  * The page a paging scroll settled on. A page counts as the current one only

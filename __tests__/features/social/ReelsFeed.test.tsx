@@ -306,8 +306,8 @@ describe('skipping reels that cannot play', () => {
     await waitFor(() => expect(playerVideoIds(utils)).toEqual(['v2']));
   });
 
-  it('given an Instagram item in the feed, then it is left out and the next YouTube reel follows', async () => {
-    getPage.mockResolvedValue(page([reel(1), reel(2, 'instagram'), reel(3), reel(4), reel(5)], 'c1'));
+  it('given an item from a source the app does not know, then it is left out and the next YouTube reel follows', async () => {
+    getPage.mockResolvedValue(page([reel(1), reel(2, 'tiktok' as Reel['source']), reel(3), reel(4), reel(5)], 'c1'));
     const utils = await renderFeed();
 
     await act(async () => {

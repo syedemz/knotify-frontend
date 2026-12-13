@@ -345,3 +345,23 @@ without end, but it is a number for the owner to compare on the phone. An earlie
 still autoplay, so the metered flag is not used to stop playback. Data saver is therefore an in-app switch under the player ("Data saver: on/off"), kept in memory only and off at every app start. With it on, no WebView is created until the user taps Play, so no video data is fetched.
 Limitation: it does not follow the phone's own Data Saver setting; that would need a small native module (follow-up ticket).
 
+
+## 2026-12-13 19:40 18.F6.3 Instagram reels results (emulator)
+
+Built: `InstagramReelPlayer`, `InstagramPreviewCard`, `reels/instagramEmbed.ts`; `ReelPlayer` case `instagram`; `'instagram'` in `PLAYABLE_SOURCES`.
+
+### Environment
+Emulator `emulator-5554` (Pixel 6 Pro, Android 14), dev build on the owner's Metro. Dev `GET /v1/reels` still returns no reels, so a TEMPORARY, uncommitted mock of `reelsApi.getPage` served: the public reel from `docs/REELS.md` (`CuE2WNQs6vH`, placeholders), a YouTube Short, a made-up Instagram id with a real title and `@creator`. The mock is removed from the commit.
+
+### Findings
+- **No login wall on the emulator.** The embed page `https://www.instagram.com/reel/<id>/embed/` loaded in the WebView with no sign-in, showed Instagram's header (creator, "View profile"), a play button and the footer. Tapping the play button played the video (muted-looking frames, Instagram's own controls). One run showed the video already moving when the page appeared; another showed the play button; treat autoplay as Instagram's choice, not ours.
+- Instagram's embed page is taller than the video (header and footer), so the player area is mostly the embed with white below it; acceptable, nothing is drawn over it.
+- A removed or invalid id does NOT fail the page load: Instagram answers 200 with a "The link to this photo or video may be broken" page (`.EmbedBrokenMedia`). So load errors alone are not enough; an injected check 2 s after load looks for the video (`.EmbedVideo`, `.EmbeddedMedia`, `video`) and anything else (broken page, login wall, blank) shows the preview card. The class names are Instagram's markup, not a contract; if they change, every reel falls back to the card, which is the safe direction.
+- Card verified on the made-up id (log `card:noVideoOnPage`). One timeout case (`card:timeout`) occurred right after a Fast Refresh while the app was reloading; it did not repeat on a fresh mount.
+- "Open in Instagram" opened Chrome (the emulator has no Instagram app), back returned to the app.
+- Choice: a card is not a failure. The reel stays on its page (not skipped) and the 3-failures counter is untouched, because the card still offers "Open in Instagram".
+- No thumbnail: feed items carry no image URL, so the card has label, a short reason and the button.
+- Mistake to avoid: one extra tap landed on the Marriage tab's action buttons after the app reloaded (a Fast Refresh went back to Marriage). No other Marriage or chat screen was used.
+
+### Owner results (phone)
+To be filled by the owner: steps are in `context.md`, Before shipping, "Owner device checks for 18.F6.3". Record for two hand-picked reels: embed plays / login wall / card.

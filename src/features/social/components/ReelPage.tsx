@@ -6,7 +6,9 @@
  * player. Swiping on the strip below the video pages the feed; swiping on the
  * video itself is handled by the player (see the 18.F6.1 findings).
  *
- * The player exists only when `playerMounted` is true.
+ * The player exists only when `playerMounted` is true. Instagram reels show an
+ * "Instagram" label instead of a title/channel that Instagram never gave, and
+ * have no mute button (the embed's sound is Instagram's own).
  *
  * @module features/social/components/ReelPage
  */
@@ -20,6 +22,7 @@ import { useTheme } from '@/theme';
 import type { Theme } from '@/theme/theme';
 import type { Reel } from '@/types/api/Reels';
 
+import { reelCredit } from '../reels/instagramEmbed';
 import { ReelPlayer } from './ReelPlayer';
 
 /** Props of {@link ReelPage}. */
@@ -61,6 +64,8 @@ export function ReelPage({
 }: ReelPageProps): React.ReactElement {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const credit = reelCredit(reel);
+  const isInstagram = reel.source === 'instagram';
 
   return (
     <View style={[styles.page, { width, height }]} testID={`reel-page-${reel.id}`}>
@@ -72,6 +77,7 @@ export function ReelPage({
               muted={muted}
               onPlaying={onPlaying}
               onFailed={onFailed}
+              onOpenOriginal={onOpenOriginal}
               testID="reel-player"
             />
           ) : null}
@@ -79,32 +85,43 @@ export function ReelPage({
       </View>
 
       <View style={styles.strip}>
-        <Text variant="label.lg" numberOfLines={2}>
-          {reel.title}
-        </Text>
-        <Text variant="body.sm" color="secondary" numberOfLines={1}>
-          {reel.author_name}
-        </Text>
+        {isInstagram ? (
+          <Text variant="label.md" color="secondary">
+            {t('social.reels.instagram')}
+          </Text>
+        ) : null}
+        {credit.title === null ? null : (
+          <Text variant="label.lg" numberOfLines={2}>
+            {credit.title}
+          </Text>
+        )}
+        {credit.author === null ? null : (
+          <Text variant="body.sm" color="secondary" numberOfLines={1}>
+            {credit.author}
+          </Text>
+        )}
         <View style={styles.actions}>
           {waitingForTap ? (
             <Button label={t('social.reels.play')} onPress={onPlay} size="sm" fullWidth={false} testID="reel-play" />
           ) : null}
           <Button
-            label={t('social.reels.openInYouTube')}
+            label={isInstagram ? t('social.reels.openInInstagram') : t('social.reels.openInYouTube')}
             onPress={onOpenOriginal}
             variant="ghost"
             size="sm"
             fullWidth={false}
             testID="reel-open"
           />
-          <Button
-            label={muted ? t('social.reels.unmute') : t('social.reels.mute')}
-            onPress={onToggleMute}
-            variant="ghost"
-            size="sm"
-            fullWidth={false}
-            testID="reel-mute"
-          />
+          {isInstagram ? null : (
+            <Button
+              label={muted ? t('social.reels.unmute') : t('social.reels.mute')}
+              onPress={onToggleMute}
+              variant="ghost"
+              size="sm"
+              fullWidth={false}
+              testID="reel-mute"
+            />
+          )}
           <Button
             label={t('social.reels.next')}
             onPress={onNext}
