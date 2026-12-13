@@ -8,8 +8,7 @@
  *
  * AC coverage:
  * (a) Initial render — camera preview and shutter button visible.
- * (b) Shutter tap → setFaceSelfieUri is called with a `file://` URI
- *     (TODO(mock-only) dual-write retained).
+ * (b) Shutter tap → the capture starts the upload with a `file://` URI.
  * (c) Capture triggers `uploadPhoto` with kind `'selfie'`.
  * (d) Upload success → `setSelfieKey` called with the returned objectKey.
  * (e) Upload success → navigation.navigate('Page32ConfirmSelfieScreen').
@@ -120,7 +119,6 @@ jest.mock('@/features/onboarding/hooks/useEnsureSexSaved', () => ({
 
 // ── useOnboardingDraft mock ───────────────────────────────────────────────────
 
-const mockSetFaceSelfieUri = jest.fn();
 const mockSetSelfieKey = jest.fn();
 
 jest.mock('@/features/onboarding/hooks/useOnboardingDraft', () => ({
@@ -135,7 +133,6 @@ jest.mock('@/features/onboarding/hooks/useOnboardingDraft', () => ({
     setNotificationPermissionStatus: jest.fn(),
     setLocationPermissionStatus: jest.fn(),
     setPhotoPreviewUris: jest.fn(),
-    setFaceSelfieUri: mockSetFaceSelfieUri,
     setSelfieKey: mockSetSelfieKey,
     setProfileImageKeys: jest.fn(),
     clear: jest.fn(),
@@ -236,24 +233,6 @@ describe('Page31FaceCaptureScreen — AC (a): initial render', () => {
     const continueBtn = screen.getByTestId('continue-button');
     // The Button component renders with accessibilityState.disabled = true when disabled.
     expect(continueBtn.props.accessibilityState?.disabled).toBe(true);
-  });
-});
-
-// ── AC (b): capture triggers mock-only setFaceSelfieUri (dual-write) ──────────
-
-describe('Page31FaceCaptureScreen — AC (b): TODO(mock-only) dual-write setFaceSelfieUri', () => {
-  it('given shutter button tapped, then setFaceSelfieUri is called with file:// URI', async () => {
-    renderScreen();
-
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('shutter-button'));
-    });
-
-    await waitFor(() => {
-      expect(mockSetFaceSelfieUri).toHaveBeenCalledWith(
-        expect.stringMatching(/^file:\/\//),
-      );
-    });
   });
 });
 

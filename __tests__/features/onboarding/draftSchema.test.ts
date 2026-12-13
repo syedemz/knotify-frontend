@@ -49,11 +49,6 @@ describe('createEmptyDraft', () => {
     expect(draft.phone_number).toBeNull();
   });
 
-  it('returns a draft with faceSelfieUri null', () => {
-    const draft = createEmptyDraft();
-    expect(draft.faceSelfieUri).toBeNull();
-  });
-
   it('returns a draft with selfie_key null', () => {
     const draft = createEmptyDraft();
     expect(draft.selfie_key).toBeNull();
@@ -94,7 +89,6 @@ describe('migrateDraft', () => {
     notificationPermissionStatus: null,
     locationPermissionStatus: null,
     phone_number: null,
-    faceSelfieUri: null,
     selfie_key: null,
     profile_image_keys: ['photo-1'],
     timestamps: { createdAt: 'c', updatedAt: 'u' },

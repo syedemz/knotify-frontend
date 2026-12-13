@@ -89,7 +89,6 @@ describe('useOnboardingDraft — initial load', () => {
       notificationPermissionStatus: null,
       locationPermissionStatus: null,
       phone_number: null,
-      faceSelfieUri: null,
       selfie_key: null,
       timestamps: { createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-02T00:00:00Z' },
     });
@@ -175,7 +174,6 @@ describe('useOnboardingDraft — schemaVersion discard policy', () => {
         notificationPermissionStatus: null,
         locationPermissionStatus: null,
         phone_number: '+911234567890',
-        faceSelfieUri: null,
         selfie_key: null,
         timestamps: { createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-02T00:00:00Z' },
       }),
@@ -199,7 +197,6 @@ describe('useOnboardingDraft — schemaVersion discard policy', () => {
       notificationPermissionStatus: null,
       locationPermissionStatus: null,
       phone_number: null,
-      faceSelfieUri: null,
       selfie_key: null,
       timestamps: { createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-02T00:00:00Z' },
     });
@@ -227,7 +224,6 @@ describe('useOnboardingDraft — schemaVersion discard policy', () => {
         notificationPermissionStatus: null,
         locationPermissionStatus: null,
         phone_number: null,
-        faceSelfieUri: null,
         selfie_key: null,
         profile_image_keys: ['photo-1'],
         timestamps: { createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-02T00:00:00Z' },
@@ -633,40 +629,13 @@ describe('useOnboardingDraft — setLocationPermissionStatus()', () => {
   });
 });
 
-describe('useOnboardingDraft — setFaceSelfieUri()', () => {
-  it('given a URI, then faceSelfieUri on draft is set to that URI', async () => {
-    const { result } = await renderDraftHook();
-
-    act(() => {
-      result.current.setFaceSelfieUri('mock://face-selfie-123.jpg');
-    });
-
-    expect(result.current.getDraft().faceSelfieUri).toBe('mock://face-selfie-123.jpg');
-  });
-
-  it('given a URI is set, then other draft fields are unaffected', async () => {
-    const { result } = await renderDraftHook();
-
-    act(() => {
-      result.current.update({ first_name: 'Zara' });
-    });
-
-    act(() => {
-      result.current.setFaceSelfieUri('mock://face-selfie-456.jpg');
-    });
-
-    expect(result.current.getDraft().fields.first_name).toBe('Zara');
-    expect(result.current.getDraft().faceSelfieUri).toBe('mock://face-selfie-456.jpg');
-  });
-});
-
 describe('useOnboardingDraft — clear()', () => {
   it('is an alias for reset() — clears the in-memory draft to defaults', async () => {
     const { result } = await renderDraftHook();
 
     act(() => {
       result.current.update({ email: 'user@example.com' });
-      result.current.setFaceSelfieUri('mock://selfie.jpg');
+      result.current.update({ first_name: 'Sam' });
     });
 
     act(() => {
@@ -677,7 +646,6 @@ describe('useOnboardingDraft — clear()', () => {
     expect(draft.currentPage).toBe(1);
     expect(draft.lastCheckpoint).toBeNull();
     expect(draft.fields).toEqual({});
-    expect(draft.faceSelfieUri).toBeNull();
   });
 });
 
@@ -694,7 +662,6 @@ describe('useOnboardingDraft — claimFor (story 18.F1.2)', () => {
         notificationPermissionStatus: null,
         locationPermissionStatus: null,
         phone_number: null,
-        faceSelfieUri: null,
         selfie_key: null,
         timestamps: { createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-02T00:00:00Z' },
       }),

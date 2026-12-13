@@ -112,7 +112,6 @@ jest.mock('@/features/onboarding/hooks/useOnboardingDraft', () => ({
     setNotificationPermissionStatus: jest.fn(),
     setLocationPermissionStatus: jest.fn(),
     setPhotoPreviewUris: jest.fn(),
-    setFaceSelfieUri: jest.fn(),
     clear: jest.fn(),
     isLoading: false,
   }),
@@ -164,7 +163,6 @@ function makeDraft(
     notificationPermissionStatus: null,
     locationPermissionStatus: null,
     phone_number: phoneNumber,
-    faceSelfieUri: null,
     timestamps: { createdAt: '', updatedAt: '' },
   };
 }

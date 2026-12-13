@@ -104,7 +104,7 @@ describe('identity document — nothing about the document stays on the device (
     expect(DOCUMENT_FILES.length).toBeGreaterThanOrEqual(4);
 
     const offenders = DOCUMENT_FILES.filter((file) =>
-      /AsyncStorage|SecureStore|setSecureItem\(|\bupdate\(|setFaceSelfieUri|setSelfieKey/.test(file.text),
+      /AsyncStorage|SecureStore|setSecureItem\(|\bupdate\(|setSelfieKey/.test(file.text),
     ).map((file) => file.name);
 
     expect(offenders).toEqual([]);

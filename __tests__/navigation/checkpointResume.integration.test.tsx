@@ -187,7 +187,6 @@ const SEED_DRAFT = {
   notificationPermissionStatus: null,
   locationPermissionStatus: null,
   phone_number: null,
-      faceSelfieUri: null,
   timestamps: { createdAt: '2026-07-23T00:00:00.000Z', updatedAt: '2026-07-23T00:00:00.000Z' },
 };
 

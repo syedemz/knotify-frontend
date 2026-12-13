@@ -124,12 +124,6 @@ describe('buildPatchBody — AC (a): first-submit allowlist', () => {
 // ── AC (b): client-only fields are never included ────────────────────────────
 
 describe('buildPatchBody — AC (b): client-only fields excluded', () => {
-  it('given any draft, then faceSelfieUri is never in body', () => {
-    const draft = makeFullDraft({ faceSelfieUri: 'mock://selfie.jpg' });
-    const body = buildPatchBody(draft, { isRetry: false }) as Record<string, unknown>;
-    expect('faceSelfieUri' in body).toBe(false);
-  });
-
   it('given any draft, then notificationPermissionStatus is never in body', () => {
     const draft = makeFullDraft({ notificationPermissionStatus: 'granted' });
     const body = buildPatchBody(draft, { isRetry: false }) as Record<string, unknown>;

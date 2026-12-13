@@ -142,7 +142,6 @@ function makeDraft(fields: Record<string, unknown> = {}) {
     notificationPermissionStatus: null,
     locationPermissionStatus: null,
     phone_number: null,
-      faceSelfieUri: null,
     timestamps: { createdAt: '', updatedAt: '' },
   };
 }

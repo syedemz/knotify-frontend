@@ -10,7 +10,8 @@
  * - v1: initial schema
  * - v2: added `photoPreviewUris`, `notificationPermissionStatus`, `locationPermissionStatus`
  * - v3: added `phone_number` (story 10.2)
- * - v4: added `faceSelfieUri` (story 11.2)
+ * - v4: added `faceSelfieUri` (story 11.2); the field was dropped again in story 18.F7.1
+ *   because nothing read it (the selfie key is the real value)
  * - v5: added `selfie_key`, `profile_image_keys` (story 17.F8.4 / 17.F8.5)
  * - v6: removed `photoPreviewUris` and `profile_image_keys`; the registration
  *   photo page reads the gallery and avatar from the server (story 18.F2.4)
@@ -164,15 +165,6 @@ export interface OnboardingDraft {
   phone_number: string | null;
 
   /**
-   * Local device URI of the face selfie captured on page 31, or `null` if the
-   * user has not yet completed face capture.
-   *
-   * Client-only — not sent to the backend as-is (photo upload deferred per §17.14).
-   * Written by `Page31FaceCaptureScreen` via `setFaceSelfieUri()`.
-   */
-  faceSelfieUri: string | null;
-
-  /**
    * S3 object key for the user's registration selfie, or `null` if the selfie
    * has not yet been uploaded.
    *
@@ -219,7 +211,6 @@ export function createEmptyDraft(): OnboardingDraft {
     notificationPermissionStatus: null,
     locationPermissionStatus: null,
     phone_number: null,
-    faceSelfieUri: null,
     selfie_key: null,
     timestamps: {
       createdAt: now,

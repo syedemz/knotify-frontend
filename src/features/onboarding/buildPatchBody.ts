@@ -6,9 +6,8 @@
  * draft, never performs I/O, and never reads from React state.
  *
  * **Allowlist semantics.** Only the keys listed in `WRITABLE_DRAFT_FIELDS` are
- * included in the body. Client-only fields (`faceSelfieUri`,
- * `notificationPermissionStatus`, `locationPermissionStatus`, `lastCheckpoint`,
- * `currentPage`, `timestamps`, `schemaVersion`) are never included.
+ * included in the body. Client-only fields (`notificationPermissionStatus`,
+ * `locationPermissionStatus`, `lastCheckpoint`, `currentPage`, `timestamps`, `schemaVersion`) are never included.
  *
  * **Retry semantics.** When `isRetry === true`, every field for which
  * `isImmutable(field)` returns `true` is stripped from the body. This prevents

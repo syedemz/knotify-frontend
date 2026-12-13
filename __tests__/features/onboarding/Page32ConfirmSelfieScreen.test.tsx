@@ -165,7 +165,6 @@ jest.mock('@/features/onboarding/hooks/useOnboardingDraft', () => ({
     setNotificationPermissionStatus: jest.fn(),
     setLocationPermissionStatus: jest.fn(),
     setPhotoPreviewUris: jest.fn(),
-    setFaceSelfieUri: jest.fn(),
     clear: mockClear,
     isLoading: false,
   }),

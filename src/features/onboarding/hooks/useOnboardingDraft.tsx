@@ -120,16 +120,6 @@ export interface UseOnboardingDraftReturn {
   ) => void;
 
   /**
-   * Records the local device URI of the face selfie captured on page 31.
-   *
-   * Writes directly to `OnboardingDraft.faceSelfieUri` and schedules a
-   * debounced write to secure-store.
-   *
-   * @param uri - The local device URI of the captured selfie image.
-   */
-  setFaceSelfieUri: (uri: string) => void;
-
-  /**
    * Writes the S3 object key for the successfully uploaded selfie.
    *
    * Writes directly to `OnboardingDraft.selfie_key` and schedules a
@@ -426,25 +416,6 @@ function useOnboardingDraftState(): UseOnboardingDraftReturn {
     [scheduleWrite],
   );
 
-  const setFaceSelfieUri = useCallback(
-    (uri: string): void => {
-      setDraft((prev) => {
-        const next: OnboardingDraft = {
-          ...prev,
-          faceSelfieUri: uri,
-          timestamps: {
-            ...prev.timestamps,
-            updatedAt: new Date().toISOString(),
-          },
-        };
-        draftRef.current = next;
-        scheduleWrite();
-        return next;
-      });
-    },
-    [scheduleWrite],
-  );
-
   const setSelfieKey = useCallback(
     (key: string): void => {
       setDraft((prev) => {
@@ -516,7 +487,6 @@ function useOnboardingDraftState(): UseOnboardingDraftReturn {
     setSiblings,
     setNotificationPermissionStatus,
     setLocationPermissionStatus,
-    setFaceSelfieUri,
     setSelfieKey,
     markSexSavedToBackend,
     sexSavedToBackend: draft.sexSavedToBackend ?? null,
