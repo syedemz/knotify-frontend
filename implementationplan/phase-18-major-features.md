@@ -118,6 +118,7 @@ stories:
     title: Google sign-in plumbing (native modules, URL scheme, Amplify OAuth)
     agent: frontenddeveloper
     done: false
+    tracking_issue: 212
     depends_on: [18.F6.3, backend:16.F1.3]
     acceptance_criteria:
       - Uses the native modules and the `knotify` scheme installed in 18.F2.1. No new native dependency, so no extra rebuild.
@@ -139,6 +140,7 @@ stories:
     title: Add Google to registration and login, next to email
     agent: frontenddeveloper
     done: false
+    tracking_issue: 213
     depends_on: [18.F1.1]
     acceptance_criteria:
       - Page 1 shows both options: "Continue with Google" (today a no-op, now working) and the existing email sign-up button, which keeps its current flow through Pages 2 and 3. Neither is hidden.
@@ -159,6 +161,7 @@ stories:
     title: Avatar images and key map
     agent: frontenddeveloper
     done: false
+    tracking_issue: 214
     depends_on: []
     acceptance_criteria:
       - Installs the phase's native changes listed in the context summary (`npx expo install` where supported) and sets `"scheme": "knotify"` in `app.json`. Dev build runs on the emulator.
@@ -172,6 +175,7 @@ stories:
     title: Photo types, API client and one UserPhoto component
     agent: frontenddeveloper
     done: false
+    tracking_issue: 215
     depends_on: [18.F2.1, backend:16.F2.8]
     acceptance_criteria:
       - Types `DisplayPhoto` and `PhotoSettings` under `src/types/api/`, matching the backend contract exactly. Every response type the backend changed is updated in this story: `display_photo` on deck and search `results[]`, bookmarks, blocks, username lookup, friends, profile by id (plus optional `gallery`) and profile/me (plus `public_photos_visible`, `friends_photos_visible`, `avatar_key`, `avatar_active`); notifications `actor_photo_url` → `actor_display_photo`; `photos_shared_by_me` on friends. `photo_url` and `chosen_profile_avatar` are removed from the types (the compiler then lists every place 18.F2.3 must change).
@@ -191,6 +195,7 @@ stories:
     title: Use UserPhoto on every surface
     agent: frontenddeveloper
     done: false
+    tracking_issue: 216
     depends_on: [18.F2.2]
     acceptance_criteria:
       - Replaced in — `Avatar`, `CandidateHero`, `HeroBlock`, `BookmarkCard`, `BlockedCard`, `ChatListRow`, `ChatRoomScreen` header, `FriendsListScreen`, `ExploreHomeScreen` (friends and requests), `IncomingRequestModal`, `RequestAcceptedModal`, `NotificationsDropdown`, `MenuHomeScreen`, the Menu tab icon, `MarriageLandingScreen` mapping.
@@ -205,6 +210,7 @@ stories:
     title: Rebuild the registration photo page
     agent: frontenddeveloper
     done: false
+    tracking_issue: 217
     depends_on: [18.F2.3]
     acceptance_criteria:
       - Grid of 6. Each uploaded photo has a checkbox "Main profile photo". The first upload is checked automatically. Exactly one is checked while any photo exists. Removing the main photo selects the next one.
@@ -223,6 +229,7 @@ stories:
     title: Gallery section in profile edit
     agent: frontenddeveloper
     done: false
+    tracking_issue: 218
     depends_on: [18.F2.4]
     acceptance_criteria:
       - New `GallerySection` on the Edit tab of `MyProfileScreen`, directly above `AccountSection` (logout and delete).
@@ -241,6 +248,7 @@ stories:
     title: Show my photos to this friend (chat room menu)
     agent: frontenddeveloper
     done: false
+    tracking_issue: 219
     depends_on: [18.F2.5]
     acceptance_criteria:
       - The three-dot menu in `ChatRoomScreen` becomes a bottom sheet (`BottomSheet` from the catalog), because the current system alert cannot hold a switch. Unfriend and Block keep their behaviour and confirmations.
@@ -254,6 +262,7 @@ stories:
     title: Friend and request profile views
     agent: frontenddeveloper
     done: false
+    tracking_issue: 220
     depends_on: [18.F2.6]
     acceptance_criteria:
       - Friend profile — hero shows `display_photo`. A gallery section appears only if the response contains `gallery`. Tapping a picture opens it full screen with swipe between pictures.
@@ -269,6 +278,7 @@ stories:
     title: Identity document page before the selfie
     agent: frontenddeveloper
     done: false
+    tracking_issue: 221
     depends_on: [18.F2.7, backend:16.F3.2]
     acceptance_criteria:
       - New `PageIdDocumentScreen` between Page 29 (phone) and Page 30 (face intro). `PAGE_MAP` and `TOTAL_PAGES` become 32 steps. Every hard-coded page number from 30 up is moved, on Pages 29, 30, 31 and in `advance()` calls.
@@ -288,6 +298,7 @@ stories:
     title: Social tab with three subtabs
     agent: frontenddeveloper
     done: false
+    tracking_issue: 222
     depends_on: [18.F3.1]
     acceptance_criteria:
       - Fifth bottom tab "Social" between Explore and Chat, with `SocialStack` and `SocialHomeScreen`.
@@ -300,6 +311,7 @@ stories:
     title: News lists
     agent: frontenddeveloper
     done: false
+    tracking_issue: 223
     depends_on: [18.F5.1, backend:16.F5.2]
     acceptance_criteria:
       - One list component for both news tabs, in a Google News style — a large lead card, then rows with source, headline, time ("3 h ago") and a thumbnail on the right.
@@ -318,6 +330,7 @@ stories:
     title: Prototype the reels player (emulator, then owner check on a real phone)
     agent: frontenddeveloper
     done: false
+    tracking_issue: 224
     depends_on: [18.F5.2]
     acceptance_criteria:
       - A throwaway screen plays 10 fixed YouTube Shorts ids in a `react-native-webview` using YouTube's official player, with the app id as the page address (`https://com.knotify.app`); YouTube requires that identification.
@@ -330,6 +343,7 @@ stories:
     title: Reels screen
     agent: frontenddeveloper
     done: false
+    tracking_issue: 225
     depends_on: [18.F6.1, backend:16.F6.2]
     acceptance_criteria:
       - Full-height pages, one reel at a time. Swipe up for next, down for previous, with the deck's feel.
@@ -346,6 +360,7 @@ stories:
     title: Hand-picked Instagram reels in the same feed
     agent: frontenddeveloper
     done: false
+    tracking_issue: 226
     depends_on: [18.F6.2, backend:16.F6.3]
     acceptance_criteria:
       - `source: 'instagram'` items use Instagram's official embed in the same page layout, labelled "Instagram", with "Open in Instagram".
@@ -362,6 +377,7 @@ stories:
     title: Full check on real devices and clean-up
     agent: frontenddeveloper
     done: false
+    tracking_issue: 227
     depends_on: [18.F1.2, 18.F2.7, 18.F3.1, 18.F5.2, 18.F6.3, backend:16.F1.3]
     acceptance_criteria:
       - The subagent builds the release APK, measures its size against the 63 MB baseline (more than 5 MB growth must be explained), and runs a smoke pass on the emulator (register with photos, with an avatar, with neither; open deck, friends, chat, Social).
