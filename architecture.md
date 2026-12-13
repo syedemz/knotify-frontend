@@ -622,6 +622,7 @@ RootNavigator
 └── (authenticated,    AppTabs
     profile_complete   ├── Discover      (nested stack: Deck → OtherProfile → Filters)
     = true)            ├── Requests      (nested stack: Incoming/Outgoing tabs → RequestDetail)
+                       ├── Social        (SocialStack: Kashmir News / International News / Reels subtabs; added phase 18)
                        ├── Chat          (nested stack: RoomsList → Room)
                        └── Menu          (nested stack: MyProfile → EditProfile → Bookmarks → Blocks → Settings → AccountDeletion)
 ```
@@ -1088,6 +1089,29 @@ For each of the above, the design specification (equivalent to §11.2's page-by-
 - Screens: `SettingsScreen`, `NotificationSettingsScreen`, `ThemeSettingsScreen`, `AccountDeletionScreen`.
 - Backend: `POST /push-tokens`; account deletion via `DELETE /profile/me` + polling `GET /profile/me/deletion-status?executionArn=...`.
 - Rules: deletion has two modes (`soft_delete_with_grace_period`, `purge_immediately`) — expose the mode choice explicitly. Polling backs off (1 s → 2 s → 5 s → 10 s) up to a cap; on `TIMED_OUT`, surface a "we're still working on it, check back later" state and unblock the UI.
+
+### 11.11 Phase 18 additions (Google sign-in, photo privacy, identity document, Social)
+
+Added 2026-12-13. Source of truth for the behaviour is `implementationplan/phase-18-major-features.md`; this section records where the code lives.
+
+**Google sign-in** (`services/auth/googleSignIn.ts`, `cognitoClient.signInWithGoogle`, `features/onboarding/hooks/useGoogleContinue.ts`)
+- Cognito hosted UI through Amplify `signInWithRedirect` (code flow, `knotify://callback/` and `knotify://signout/`, `prompt=SELECT_ACCOUNT`). The OAuth block is added to the Amplify config only when `cognito.domain` is set (dev set, prod empty = Google off). The `knotify` scheme is in `app.json`; `linking.ts` still has no prefixes.
+- Backend rejections arrive as `PreSignUp failed with error <CODE>.` and become a typed `GoogleSignInError`; the first login of a user whose e-mail already has a password account is retried once (`already found an entry`). A closed browser is `'cancelled'` and shows nothing.
+- Buttons sit on Page 1 and on `LoginScreen`. A new Google user goes to Page 4 (Pages 2 and 3 are skipped; the progress bar comes from `PAGE_MAP`), a returning user goes to the saved checkpoint, a complete profile needs no navigation. The onboarding draft (`schemaVersion` 8) carries `ownerSub`, so a different account on the same phone starts with an empty draft.
+
+**Photos, blur and avatars** (`features/photos/*`, `services/uploads/galleryUpload.ts`, `components/UserPhoto.tsx`, `config/avatars.ts`)
+- The phone keeps only photo ids and signed URLs in memory: no photo URI is persisted (guard test `__tests__/guards/photoPersistence.test.ts`). The server owns the gallery, the main photo, the two visibility switches (`public_photos_visible`, `friends_photos_visible`), the avatar and per-friend grants.
+- `UserPhoto` is the only component that draws a person's picture. It picks `blurred` or `full` from the response (`pickPhotoFile`) and never requests a `full` file for a blurred photo; the blurred version is produced by the server, the phone never blurs. Avatars are bundled WebP files (male and female sets) listed in `config/avatars.ts`; an active avatar replaces every photo surface.
+- Own profile: `GallerySection` on the Edit tab, `PhotoVisibilityToggles`, avatar switch (switching the avatar on turns both photo switches off). Chat room three-dot menu: `FriendPhotoAccessSwitch` (grant or revoke per friend). Friend profile: hero plus `ProfileGallerySection` and a full-screen viewer; request and deck views show the hero only, never a gallery. Bookmarks store ids only.
+
+**Identity document** (`features/onboarding/screens/PageIdDocumentScreen.tsx`, `features/identityDocument`, `services/uploads/documentUpload.ts`)
+- Wizard page 30 (`TOTAL_PAGES` 32): a photo (camera or library, converted to a 2400 px JPEG) or a PDF up to 10 MB, uploaded with presign, multipart POST and complete. Status comes only from `GET /profile/identity-document`; Continue is enabled when the server says `uploaded`. Nothing about the document is stored on the phone; temporary copies are deleted. A selfie presign answering `document_required` sends the user back to this page.
+
+**Social tab** (`navigation/SocialStack.tsx`, `features/social/*`)
+- Fifth bottom tab between Explore and Chat, no badge. News: `NewsList` (one infinite query per category, 10-minute cache, scroll offset kept in memory, pull to refresh with a new seed, articles open in an in-app browser). Reels: `ReelsFeed` is a full-height pager with exactly one WebView player mounted for the settled page (YouTube IFrame API, or Instagram's embed page with a preview-card fallback), unmounted on tab blur, screen push, app background or offline; the last 500 seen ids are kept in AsyncStorage; data saver is an in-app switch.
+
+**Release build.** `./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a` (the same flags as the EAS `preview` profile). Size history is in `phasebrainstorms/phase-18-major-features-brainstorm.md`, section 18.F7.1.
+
 
 ---
 

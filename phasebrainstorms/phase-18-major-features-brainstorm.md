@@ -365,3 +365,188 @@ Emulator `emulator-5554` (Pixel 6 Pro, Android 14), dev build on the owner's Met
 
 ### Owner results (phone)
 To be filled by the owner: steps are in `context.md`, Before shipping, "Owner device checks for 18.F6.3". Record for two hand-picked reels: embed plays / login wall / card.
+
+## 2026-12-13 18.F7.1 owner checklist
+
+Written by the 18.F7.1 subagent. The story stays OPEN until every box below has a result: the owner records pass/fail on the `Result:` lines (or tells the main agent, who records them here and in `context.md`). Any failure becomes a fix on the phase branch `feat/phase-18-major-features` before the phase is marked done.
+
+### Agent part (done 2026-12-13)
+
+**Release APK.** `cd android` then `./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a` (the same flags as the EAS `preview` profile and the 63 MB baseline). The build must run with `TEMP`/`TMP` pointed at an empty folder: the release step starts its own Metro and clears `%TEMP%\metro-cache`, which collides with a Metro that is already running (first attempt failed with `ENOTEMPTY ... metro-cache`). Built 4 min 40 s.
+
+| build | bytes | MB (decimal) | MiB |
+|-------|------:|------:|----:|
+| baseline `builds/knotify-arm64-step2-webp.apk` (2026-12-10) | 63,216,474 | 63.2 | 60.3 |
+| phase 18 `builds/knotify-arm64-phase18-f7.apk` | 64,863,173 | 64.9 | 61.9 |
+| growth | +1,646,699 | +1.65 (+2.6 %) | +1.57 |
+
+Under the 5 MB limit, so no action. Where the 1.65 MB went (uncompressed sizes from `unzip -l`): +29 avatar WebP files, about +1.0 MB (bundled WebP 0.82 -> 1.83 MB); a fifth dex file `classes5.dex` 0.69 MB (react-native-webview, `androidx.browser`, `androidx.webkit`, document picker, web-browser module); Hermes bundle `index.android.bundle` 6.79 -> 7.02 MB (+0.23 MB: Social, photos, Google, identity document); no new `.so` files for arm64. The APK is signed with the debug key (as the baseline), so it installs over a dev build without uninstalling. It is arm64 only: it does not run on the x86_64 emulator, so the emulator smoke pass below used the dev build.
+
+**Smoke pass on the emulator** (dev build, dev backend, Metro untouched, signed in as the existing dev account "Emad Syed"; open and scroll only, no swipes, likes, sends or Undo):
+- Deck: opened, photo, name, About me, action buttons visible. PASS.
+- Friends (Explore -> Friends): two friends listed with photos. PASS.
+- Requests/Bookmarks/Blocked sub-tabs: Bookmarks opened, empty state. PASS.
+- Chat: list with two rooms; one room opened (messages and composer drawn), nothing sent. PASS.
+- Social -> Kashmir News: lead card (picture arrived after about 3 s), rows with source, age and thumbnails, scroll works, rows without an image use the full width. PASS.
+- Social -> International News: lead card and rows with thumbnails. PASS.
+- Social -> Reels: with dev now holding reels (about 994), the first reel played (YouTube Short with title, channel, Open in YouTube, Mute, Next, Data saver). PASS. While the Gradle release build was running on the same host the first load showed "Reels won't play" (three 10 s timeouts) and Android raised "System UI / Process system isn't responding" dialogs; after the build finished, Try again worked at once. This is host load, not an app fault.
+- Menu -> My profile -> Edit (scrolled to the end): Gallery section with six empty slots, "Show my photos to everyone/friends" switches off, hint texts, Account section with Log out and Delete account. PASS (no switch touched).
+- Registration with photos / with an avatar / with neither: NOT RUN. The wizard needs the e-mail confirmation code (Page 3) and the phone page, a camera selfie and an identity document; an agent has no mailbox, and the AWS credentials on this machine are expired so `admin-confirm-sign-up` could not be used. No test account was created. These runs are in the owner's checklist (D1 to D3); a registration under a new e-mail uses the real inbox.
+- Odd things seen: (1) after the machine became busy the app twice went back to the Marriage tab by itself (the same thing 18.F6.3 noted after a Fast Refresh); six taps meant for the Reels Next button then landed on the deck's action buttons. The bookmark list is empty afterwards, no request, like or pass was sent (the star is a local toggle on the signed-in account and the tap count was even); (2) one `ApiError: Internal Server Error` (HTTP 500, code UNKNOWN) was logged by the app at 21:08 and not traced to a screen; (3) the first news lead picture showed a grey box for about 3 s before the image arrived.
+- Test accounts created: none.
+
+**Mock-only clean-up.** Removed: the `setFaceSelfieUri(uri)` write in `Page31FaceCaptureScreen` (context.md step 6a), the hook method `setFaceSelfieUri`, and the draft field `faceSelfieUri` (nothing read it: Page 32 gets the URI through the route param, the real value is `selfie_key`). Tests adjusted (draft fixtures, hook, schema, Page 29/30/31/32, the persistence guard). Left in place, with reasons, in `context.md`: `resolveDummyPhoto` and the dummy deck/profile fixtures (still used by `deckFixtures.test.ts` and the `Dummy*` types that other UI imports; not part of the photo pipeline), the remaining registration-mock surfaces (`OnboardingCompletionProvider`, `RootNavigator`, `httpClient` mock branch, `mockRequest.ts`, `secureStorage`), which are not photo surfaces and wait for the backend teardown.
+
+### How to use this checklist
+
+Devices: the PHONE (physical, Android, arm64) runs the release APK; the EMULATOR runs a second account. Install on the phone:
+`adb -s <phone-serial> install -r C:\Users\syede\Claude-Master\knotify-frontend\builds\knotify-arm64-phase18-f7.apk`
+(`-r` keeps data; it is signed with the same debug key as your dev build). Sections A, B, C and E need Metro logs, so run them with the DEV build on the phone (`cd android` then `$env:NODE_ENV="development"; .\gradlew.bat app:installDebug -PreactNativeArchitectures=arm64-v8a`, with `adb -s <phone-serial> reverse tcp:8081 tcp:8081`). Section D is the release run. Dev backend only. Use two real dev accounts: **Account A** (the account under test) and **Account B** (signed in on the emulator, a friend of A for the friend rows). Write results as `PASS`, `FAIL: <what happened>` or `N/A: <why>`.
+
+### A. Google sign-in (real Google account, dev build, Metro logs lines starting `[googleSignIn] level=WARN`)
+
+A1 (18.F1.1 linking text). Use a Google account whose e-mail already has a confirmed password account in the dev pool. Tap Continue with Google on Page 1. The first try fails once and retries by itself. Copy the exact `message=` text from Metro. If it does not contain `already found an entry` (any case), tighten `LINKING_RETRY_PATTERN` in `src/services/auth/googleSignIn.ts`. Paste the text into frontend `context.md`, backend `context.md` and the docstring of `cognito_pre_sign_up/handler.py` in `knotify-backend`.
+Result: ____  Text: ____
+A2 (18.F1.1 rejection arrival). Trigger a `PreSignUp failed with error <CODE>.` rejection (a Google account whose e-mail matches a dev account that is not linkable, `EMAIL_ACCOUNT_NOT_LINKABLE`). Record how it arrived (full stop or not, encoded or not) and that the app showed the matching message.
+Result: ____  Arrival: ____
+A3 (18.F1.1 cancel). Open Google sign-in, close the browser tab. The app is back on the same screen with no error text and the button works again.
+Result: ____
+A4 (18.F1.1 sign-out and chooser). Sign out of a Google account (a browser tab opens briefly and returns), tap Continue with Google again: Google shows its account chooser. If it signs straight back in with the same account, write that down.
+Result: ____
+A5 (18.F1.2 new Google user). Page 1 -> Continue with Google with an account that has no Knotify account: the app lands on Page 4 (Get started), not Page 2 or 3. Page 6 (name) is empty. The progress bar from Page 5 reads like an e-mail user's.
+Result: ____
+A6 (returning, complete profile). Sign out, Continue with Google with the same account: the app opens on the tabs.
+Result: ____
+A7 (returning, unfinished profile). Register with Google, answer through Page 14, close the app, reopen, sign out if needed, Continue with Google again: it resumes at Page 15.
+Result: ____
+A8 (account switch). With an unfinished account still holding a draft, sign out and Continue with a different Google account: Page 4, empty answers.
+Result: ____
+A9 (error code, if reproducible). `EMAIL_ACCOUNT_NOT_LINKABLE` as in A2, or e-mail sign-up on Page 2 with an address that belongs to a Google profile (`EMAIL_USES_GOOGLE`, expected "This email is registered with Google. Continue with Google."). Copy the exact message shown.
+Result: ____  Message: ____
+A10 (login screen). Log in -> Continue with Google behaves as on Page 1; e-mail + password still logs in. Look at Urdu (right-to-left) and the dark theme on Page 1 and Login.
+Result: ____
+A11 (final wording). Send the final EN/UR text for the `auth.google.errors.*` messages (list in `context.md`, "Owner copy to finalise"), or accept the suggested text.
+Result: ____
+
+### B. Photos, avatars, privacy toggles (two accounts, dev build)
+
+B1 (18.F2.5 gallery). A: Menu -> My profile -> Edit. Add a photo, make a second photo the main one, remove one, add until 6 and confirm no empty slot is left in the middle.
+Result: ____
+B2 (18.F2.5 toggles). Switch "Show my photos to everyone" on: a confirmation appears once. Switch it off and on again: no second confirmation. "Show my photos to friends" shows on and disabled while "everyone" is on.
+Result: ____
+B3 (18.F2.5 avatar). With an avatar chosen at registration: the avatar switch and thumbnail show. Switch on: toast, both photo switches go off and disabled, the Preview tab shows the avatar. Switch off: photos come back blurred for others, not clear.
+Result: ____
+B4 (18.F2.5 offline). Network off, flip a switch: it goes back and an error toast shows.
+Result: ____
+B5 (18.F2.5 friend after avatar). On B (a friend of A): after B3 the A photos are blurred even for the friend.
+Result: ____
+B6 (18.F2.6 per-friend switch). In a chat room with a friend, tap the three dots. A sheet opens with "Show my photos to {name}" first, then Unfriend and Block. Switch on: stays on; on the friend's device the profile shows clear photos after it refreshes on focus. Off: blurred again.
+Result: ____
+B7 (18.F2.6 disabled reasons). With "everyone" or "friends" on in My profile -> Edit, the chat switch shows on and disabled with a reason. With the avatar on: off and disabled with a reason. With no photos: off and disabled with a reason.
+Result: ____
+B8 (18.F2.6 offline and unfriend). Network off, flip the switch: it goes back with an error toast. Unfriend or block from the other side: reopen the menu, the switch is gone; Unfriend and Block still confirm.
+Result: ____
+B9 (18.F2.6 Urdu). Urdu: label, hint and reasons read right and the sheet is right-to-left; check light and dark.
+Result: ____
+B10 (18.F2.7 friend and request views). A has photos and everything off. On B (friend): profile hero blurred, no Photos section. A switches "Show my photos to friends" on, B reopens the profile: clear hero and a Photos section.
+Result: ____
+B11 (18.F2.7 viewer). Tap a picture in the Photos section: full screen on that picture, swipe left and right pages through all pictures with the counter following, the close button returns.
+Result: ____
+B12 (18.F2.7 requests). A sends B a connection request; B opens it: hero only, never a Photos section, even when A shows photos to friends. With "everyone" on the hero is clear; off, blurred.
+Result: ____
+B13 (18.F2.7 avatar). A switches the avatar on: B sees the avatar in the hero, no Photos section (friend and request).
+Result: ____
+B14 (18.F2.7 own views). A's Preview and Edit tabs show A's own clear photos in the hero and the Photos section; the badge "Others see this blurred" shows on the hero while "everyone" is off, disappears when it is on or the avatar is active.
+Result: ____
+B15 (18.F2.7 expiry). Leave a profile open past the signed-URL expiry (about 15 minutes), then open a picture: it reloads or falls back to the default picture, never a broken image. Check Urdu and dark theme.
+Result: ____
+
+### C. Identity document (dev build, a dev account mid-registration, a real camera and PDFs)
+
+Walk registration to Page 30.
+C1 (18.F3.1 upload). Take a photo of a document, then pick one from the library: spinner (no percentage), then "Document uploaded"; Continue unlocks only then. A large phone photo is sent as a JPEG with the longest side 2400 px and text stays readable.
+Result: ____
+C2 (PDF and wrong files). Pick a PDF under 10 MB: its name shows. A PDF over 10 MB, a `.docx` and an image renamed `.pdf`: each shows its own message and Continue stays off.
+Result: ____
+C3 (offline). Network off during an upload: the error shows with Try again; network on and retry succeeds.
+Result: ____
+C4 (resume). Kill the app after "Document uploaded" and reopen at Page 30: it shows uploaded and Continue is on; Replace lets you choose another file.
+Result: ____
+C5 (selfie guard, needs `require_identity_document` on in dev). Reach the selfie with no document: the app returns to Page 30 with the notice. Also confirm no copy of the document remains in the app cache after upload.
+Result: ____
+C6 (progress and look). Pages 29 -> 30 -> 31 -> 32: the progress bar moves forward only. Urdu and dark theme look right.
+Result: ____
+C7 (release actions, owner only). (a) Switch on the backend flag `require_identity_document` only after the app version with this page is released. (b) List identity documents in the Play Store and App Store privacy forms. (c) Replace the placeholder wording `onboarding.idDocument.purpose`, `acceptedTypes`, `privacy` (EN and UR) with the final legal text.
+Result: ____
+
+### D. Device checks required by 18.F7.1 (release APK on the phone, second account on the emulator)
+
+**D1. Register four ways.** On the phone (release APK, uninstall nothing; use Menu -> Log out first if an account is signed in) register four NEW dev accounts, one by one, each on the phone while the emulator is signed in as Account B (a friend/non-friend as needed):
+ 1. with Google (Continue with Google on Page 1, a Google account with no Knotify account), finishing every page including photos or avatar as you choose;
+ 2. with e-mail, adding photos on the photo page (at least 2, one set as main);
+ 3. with e-mail, choosing an avatar instead of photos;
+ 4. with e-mail, adding neither photos nor an avatar (skip).
+After each registration the app opens on the tabs. Then, from B on the emulator, open each new account's profile from the deck.
+Expected: account 4 shows the default picture; account 3 shows the avatar; accounts 1 and 2 show a BLURRED hero (photos stay blurred until the owner switches them on).
+Result: D1.1 ____  D1.2 ____  D1.3 ____  D1.4 ____
+
+**D2. Walk the visibility table in both directions.** Use account 2 (photos) as A and the emulator account as B. For every row below, set A's state, refresh B's view (pull to refresh or reopen the profile), and check what B sees. Then swap roles (B has photos, A views) and repeat the rows.
+| row | viewer sees | owner's state | viewer should see |
+|-----|-------------|---------------|-------------------|
+| 1 | deck and friend (and request) | avatar active | the avatar in the hero, no Photos section |
+| 2 | deck, request and friend | no photo and no avatar | the default picture, no Photos section |
+| 3 | deck and request (not a friend) | photos on, "everyone" off | blurred hero (card size), no Photos section |
+| 4 | deck and request (not a friend) | "everyone" on | clear hero, no Photos section |
+| 5 | friend | photos on, everything off | blurred hero, no Photos section |
+| 6 | friend | "friends" on | clear hero and Photos section |
+| 7 | friend | per-friend switch on in the chat menu | clear hero and Photos section for that friend only |
+| 8 | friend | "everyone" on | clear hero and Photos section |
+| 9 | the owner's own Preview and Edit | own photo (even with the avatar active) | clear hero and own Photos section |
+| 10 | the owner's own Preview | no photo, avatar active | the avatar, no Photos section |
+Write any row that differs. (The same ten rows are covered by `__tests__/features/profile-sections/visibilityDecisionTable.test.tsx`; this is the real-device pass. Rows 9 and 10 are checked on the owner's own screens, so for them "swap roles" means looking at your own Preview on each device.)
+Result: rows 1 to 10, A views B: ____  B views A: ____
+
+**D3. Toggle with the other device open.** Keep B's view of A's profile open on the emulator. On the phone switch, one at a time: "everyone" on/off, "friends" on/off, avatar on/off, and the per-friend switch in the chat menu. After each switch, refresh on the emulator (pull to refresh or leave and reopen). B must show the change after a refresh and never before the server has it.
+Result: everyone ____  friends ____  avatar ____  per-friend ____
+
+**D4. Proxy capture: no clear URL to a viewer who should see blurred.** File names tell blurred and clear apart: blurred files are `blur_thumb.webp` and `blur_card.webp` (no `full`); clear files are `thumb.webp`, `card.webp`, `full.webp`.
+Method 1 (no proxy, exact and enough): get B's Cognito ID token (Metro log or `aws cognito-idp initiate-auth --auth-flow USER_PASSWORD_AUTH --client-id 6kl07e1j0djddm6jh8jfopm474 --auth-parameters USERNAME=<b-email>,PASSWORD=<pw> --region eu-central-1` if that flow is enabled; otherwise copy the token from a Metro debug log). Then call, with A in a state where B must see blurred (rows 3 and 5 above):
+`curl -s -H "Authorization: Bearer <token>" https://d1q0ybua37gukq.cloudfront.net/v1/match/deck`
+`curl -s -H "Authorization: Bearer <token>" https://d1q0ybua37gukq.cloudfront.net/v1/profiles/<A-user-id>`
+`curl -s -H "Authorization: Bearer <token>" https://d1q0ybua37gukq.cloudfront.net/v1/friends`
+In every response, every `urls` value for A must contain `/blur_`; there must be no `full` key and no URL ending in `/thumb.webp`, `/card.webp` or `/full.webp`; `gallery` must be absent or empty for deck and request views. Then switch A to a clear state (rows 4 and 6) and confirm the clear URLs now appear (proves the check can fail).
+Method 2 (real proxy): mitmproxy on the PC, phone Wi-Fi proxy `<pc-ip>:8080`. Android apps trust only system certificates (the manifest has no `networkSecurityConfig`), so the mitmproxy CA must be installed as a system CA on the emulator (a writable-system AVD) or a debug network-security-config added to a throwaway build; user-installed certificates are not enough. Filter the flow list for `cloudfront.net` and `.webp`, open each image request made by B's app while A is in a blurred state: every path must contain `/blur_`.
+Also record whether the signed URL for a blurred image can be changed to its clear name (replace `blur_card` with `card` in the URL): it must return 403.
+Result: Method used ____  Deck ____  Profile ____  Friends ____  Rewrite to clear name returns 403: ____
+(The backend also has its end-to-end privacy test, `16.F7.2`; its dev run is recorded in the backend `context.md`.)
+
+**D5. Account deletion for a Google account, and register again.** On the phone sign in with the Google account from D1.1 (Continue with Google). Menu -> My profile -> Edit -> scroll to the end -> Delete account -> confirm. Wait for the deletion status to finish (the screen polls; on "still working" check back later). Expected: the app returns to Page 1. Then tap Continue with Google with the SAME Google account: the app lands on Page 4 (a brand-new account, empty answers, no earlier photos). In the backend, the old user must be gone from the dev pool and database (backend owner: `aws cognito-idp list-users` filtered by the e-mail shows only the new user; the deck must not list the deleted profile).
+Result: deletion finished ____  re-register reached Page 4 ____  old data gone ____
+
+### E. Social tab on the phone
+
+E1 (18.F5.2 news). Kashmir News and International News each show a large first card, then rows with source, headline, age ("3 h ago") and a thumbnail at the end. About half of the Kashmir rows have no image: they use the full width, no grey box.
+Result: ____
+E2 (paging). Scroll to the end: more headlines load with a spinner and nothing repeats. Pull down: a new order appears and the list jumps to the top.
+Result: ____
+E3 (open). Tap a headline: the in-app browser (Custom Tab) opens; back returns to the same spot.
+Result: ____
+E4 (cache). Scroll down, switch to Reels and back within 10 minutes: same list, same position. After more than 10 minutes the list reloads from the top.
+Result: ____
+E5 (offline). Airplane mode with a loaded list: the list stays with the "You're offline" notice. Airplane mode on a cold start: the offline screen with Try again; turn it off and retry loads.
+Result: ____
+E6 (Urdu). Urdu: an English headline stays left-to-right and left-aligned, an Urdu headline reads right-to-left, the thumbnail sits at the start side of the mirrored row. Dark theme looks right.
+Result: ____
+E7 (18.F6.1 phone numbers). Repeat the four prototype checks on the real Reels screen: swipe ON the video (5 tries, yes/no each), sound by itself, time to play (target 1 s; `adb -s <phone-serial> logcat -s ReactNativeJS:I | findstr "[reels]"` prints `ready` and `playing` with `sinceMountMs`, send about 10 values), memory flat over 30 reels (`adb -s <phone-serial> shell dumpsys meminfo com.knotify.app`, TOTAL PSS at reel 1, 10, 20, 30). Emulator: no swipe on video, sound on, about 3 s, flat memory. The phone result wins.
+Result: swipe ____  sound ____  time (values) ____  PSS ____
+E8 (18.F6.2 reels). 1) First reel plays by itself with sound (volume up) 1 to 3 s after settling. 2) A swipe on the dark strip under the video or anywhere outside the video changes the reel; Next changes it. 3) Title, channel, Open in YouTube, Mute (stays off on the next reel, Unmute restores), all below the picture, nothing over the video. 4) Leave and come back (other tab, Menu, Home, lock the screen, open a notification): sound stops at once, a fresh player starts on return, no background audio. 5) Airplane mode: "You're offline" with Try again; turn off, video resumes; Wi-Fi to mobile data still starts by itself. 6) Data saver on: the video stops, Play appears, nothing loads until tapped, each new reel waits; switch it off again. 7) Next 30 times (about 5 s apart): smooth, no "Knotify isn't responding". 8) After 12 reels close the app and reopen Reels: seen reels not shown again. 9) A removed or private video is skipped without a pause; three bad ones in a row show "Reels won't play" with Try again. 10) Urdu and dark theme: strip and buttons right, no clipped text.
+Result: 1 ____ 2 ____ 3 ____ 4 ____ 5 ____ 6 ____ 7 ____ 8 ____ 9 ____ 10 ____
+E9 (18.F6.3 Instagram). Needs at least two hand-picked Instagram reels in the dev feed (`python scripts/add_reel.py https://www.instagram.com/reel/<id>/` in `knotify-backend`). 1) When an Instagram reel comes up: Instagram's own player with its play button (no autoplay), the label "Instagram" and "Open in Instagram" below, no title/channel unless you typed them. 2) Tap Instagram's play button on TWO different reels: plays, or login wall, or the "won't play here" card? 3) If the card appears, "Open in Instagram" opens the Instagram app or the browser. 4) Go from an Instagram reel to a YouTube Short and back: Instagram's sound stops when you leave; only one video is alive. Record both reels' results here: reel 1 ____ reel 2 ____ (if a login wall shows on the phone, the card is the fallback but tell the agent: the fix needs a design change).
+Result: ____
+
+### Where results go
+
+When every line has a result, paste the filled section back (or tell the main agent). The main agent records the results in this file under `### Owner results (18.F7.1)` and in `context.md` Recent changes, flips 18.F7.1 `done: true`, ticks it in PR #228, closes issue #227 and flips the phase `done` in the index. A `FAIL` line becomes a fix commit on `feat/phase-18-major-features` first.
+
+### Owner results (18.F7.1)
+To be filled by the owner.
