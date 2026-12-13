@@ -2,8 +2,8 @@
  * Tests for BookmarkCard (story 14.3).
  *
  * AC coverage:
- * (a) Renders the background image via `resolveDummyPhoto()` — asserts the
- *     `Image` source prop is resolved from `photos[0]`.
+ * (a) Draws the bookmark's `display_photo` through `UserPhoto` — avatar,
+ *     blurred, clear and default (story 18.F2.3).
  * (b) Renders `${first_name} ${last_name}` and `${age} · ${job_title}` in
  *     the overlay.
  * (c) `onPress` fires when the card is pressed.
@@ -18,20 +18,14 @@ import { render, fireEvent, screen } from '@testing-library/react-native';
 import { ThemeProvider } from '@/theme';
 import { BookmarkCard } from '@/features/bookmarks/components/BookmarkCard';
 import type { DummyDeckProfile } from '@/types/DummyDeckProfile';
+import {
+  PHOTO_CASES,
+  PHOTO_CASE_NAMES,
+  expectPhotoDrawn,
+  resetRenderedImages,
+} from '../../../../test-utils/photoCases';
 
-// ── resolveDummyPhoto mock ────────────────────────────────────────────────────
-// We mock the registry so it returns a predictable value rather than requiring
-// the real bundled assets to be available in the Jest environment.
-
-jest.mock('@/assets/dummyPhotoRegistry', () => ({
-  resolveDummyPhoto: (path: string | null | undefined) => {
-    if (path === 'assets/female/Female3.png') {
-      return 42; // opaque module handle — matches how Metro returns require()
-    }
-    return undefined;
-  },
-  resolvePhotoOrGenderPlaceholder: () => undefined,
-}));
+jest.mock('expo-image', () => require('../../../../test-utils/photoCases').expoImageMock());
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -42,8 +36,7 @@ const AISHA_FIXTURE: DummyDeckProfile = {
   last_name: 'Khan',
   sex: 'Female',
   age: 27,
-  chosen_profile_avatar: null,
-  photo_url: 'assets/female/Female3.png',
+  display_photo: { kind: 'default' },
   current_residence_city: 'Berlin',
   current_residence_country: 'Germany',
   resident_country_code: 'DE',
@@ -102,19 +95,14 @@ function renderCard(props: Partial<React.ComponentProps<typeof BookmarkCard>> = 
   );
 }
 
-// ── AC (a): renders background image via resolveDummyPhoto() ──────────────────
+// ── AC (a): picture follows display_photo ────────────────────────────────────
 
-describe('BookmarkCard — AC (a): background image via resolveDummyPhoto()', () => {
-  it('given a bookmark with photos[0], then Image is rendered with the resolved source', () => {
-    renderCard();
-    // The mock returns 42 for 'assets/female/Female3.png'.
-    // React Native Testing Library exposes the source prop on Image elements.
-    const images = screen.UNSAFE_getAllByType(require('react-native').Image);
-    // At least one image should be present with source 42 (module handle).
-    const hasResolvedSource = images.some(
-      (img: any) => img.props.source === 42,
-    );
-    expect(hasResolvedSource).toBe(true);
+describe('BookmarkCard — AC (a): picture follows display_photo', () => {
+  beforeEach(() => resetRenderedImages());
+
+  it.each(PHOTO_CASE_NAMES)('given a %s display_photo, then that picture is drawn at card size', (name) => {
+    renderCard({ bookmark: { ...AISHA_FIXTURE, display_photo: PHOTO_CASES[name] } });
+    expectPhotoDrawn(name, { sizes: ['card'] });
   });
 });
 

@@ -10,9 +10,8 @@
  * This is the intentional MVP; revisit with a real gradient if the flat scrim
  * reads harshly on device photos.
  *
- * **Image source:** Resolved via `resolveDummyPhoto()` from
- * `src/assets/dummyPhotoRegistry.ts`. Falls back to `theme.colors.bg.surface`
- * solid background if `resolveDummyPhoto()` returns `undefined`.
+ * **Image source:** the bookmark's `display_photo` (PUBLIC tier, from a fresh
+ * `GET /v1/bookmarks` response) drawn through `UserPhoto`.
  *
  * **Border / shadow:** 3px border in `theme.colors.accent.primary` (brand pink)
  * paired with `theme.shadows.sm` to give a clean raised-card look without
@@ -24,7 +23,6 @@
 
 import React, { useMemo } from 'react';
 import {
-  Image,
   Pressable,
   StyleSheet,
   View,
@@ -32,7 +30,7 @@ import {
 
 import { Column, Heading, Text } from '@/components';
 import { useTheme } from '@/theme';
-import { resolveDummyPhoto } from '@/assets/dummyPhotoRegistry';
+import { UserPhoto } from '@/components/UserPhoto';
 import type { DummyDeckProfile } from '@/types/DummyDeckProfile';
 import type { Theme } from '@/theme/theme';
 
@@ -83,13 +81,6 @@ export function BookmarkCard({ bookmark, onPress, testID }: BookmarkCardProps): 
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  // ── Image source ─────────────────────────────────────────────────────────
-  // Prefer photos[0]; fall through to photo_url. If neither resolves via the
-  // registry, imageSource stays undefined and the card renders a solid
-  // bg.surface background.
-  const rawPath: string | undefined = bookmark.photos[0] ?? bookmark.photo_url ?? undefined;
-  const imageSource = resolveDummyPhoto(rawPath);
-
   // ── Overlay subtitle ─────────────────────────────────────────────────────
   // "age · job_title" with guards for null on either side.
   const subtitle: string = (() => {
@@ -127,18 +118,19 @@ export function BookmarkCard({ bookmark, onPress, testID }: BookmarkCardProps): 
       ]}
       testID={testID}
     >
-      {/* Full-bleed background image or solid fallback */}
-      {imageSource !== undefined ? (
-        <Image
-          source={imageSource}
-          style={styles.backgroundImage}
-          resizeMode="cover"
-          accessibilityElementsHidden
-          importantForAccessibility="no"
+      {/* Full-bleed picture, decided by the server (PUBLIC tier) */}
+      <View
+        style={styles.backgroundImage}
+        accessibilityElementsHidden
+        importantForAccessibility="no"
+      >
+        <UserPhoto
+          displayPhoto={bookmark.display_photo}
+          sex={bookmark.sex}
+          size="card"
+          accessibilityLabel={`${bookmark.first_name} ${bookmark.last_name}`}
         />
-      ) : (
-        <View style={styles.imageFallback} />
-      )}
+      </View>
 
       {/* Bottom scrim with name + subtitle overlay */}
       <View style={styles.scrim}>
@@ -194,11 +186,6 @@ function createStyles(theme: Theme) {
       // with resizeMode="cover".
       width: '100%',
       height: '100%',
-    },
-    imageFallback: {
-      // Solid bg.surface background when no registered asset is available.
-      ...StyleSheet.absoluteFill,
-      backgroundColor: theme.colors.bg.surface,
     },
     scrim: {
       // Flat semi-opaque scrim covering the bottom ~28% of the card.

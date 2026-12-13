@@ -13,6 +13,7 @@
   "religious_level": "Practicing",
   "chosen_profile_avatar": null,
   "photo_url": "assets/female/Female3.png",
+  "display_photo": { "kind": "default" },
   "college_name": "Freie Universität Berlin",
   "current_residence_city": "Berlin",
   "current_residence_country": "Germany",

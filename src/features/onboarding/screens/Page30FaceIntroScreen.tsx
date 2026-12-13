@@ -1,5 +1,5 @@
 /**
- * Page 30 — Face verification intro + camera permission gate.
+ * Face verification intro (wizard step 31; the file and route keep the older "Page 30" name) + camera permission gate.
  *
  * Renders an explainer body and a "Verify photo" button. On tap, the screen
  * calls `requestCameraPermission()`:
@@ -138,7 +138,7 @@ export function Page30FaceIntroScreen({ navigation }: Props): React.JSX.Element 
 
   return (
     <Screen paddingX="lg">
-      <WizardHeader currentPage={30} onBack={() => navigation.goBack()} />
+      <WizardHeader currentPage={31} onBack={() => navigation.goBack()} />
 
       <View style={styles.content}>
         <Heading variant="display.md" color="primary">

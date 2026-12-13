@@ -15,7 +15,6 @@ import { AuthProvider } from "@/state/auth/AuthProvider";
 import { OwnProfileProvider } from "@/state/ownProfile/OwnProfileProvider";
 // TODO(mock-only): remove when real backend + JWT claim decode ship
 import { OnboardingCompletionProvider } from "@/state/onboardingCompletion/OnboardingCompletionProvider";
-// TODO(mock-only): remove BookmarksProvider when real bookmark backend ships
 import { BookmarksProvider } from "@/state/bookmarks/BookmarksProvider";
 import { GlobalToastHost } from "@/state/toast/GlobalToastHost";
 import { RootNavigator } from "@/navigation/RootNavigator";
@@ -191,7 +190,6 @@ export default function App() {
                 <OwnProfileProvider>
                 {/* TODO(mock-only): remove OnboardingCompletionProvider when real backend + JWT claim decode ship */}
                 <OnboardingCompletionProvider>
-                  {/* TODO(mock-only): remove BookmarksProvider when real bookmark backend ships */}
                   <BookmarksProvider>
                     <NavigationContainer ref={navigationRef} linking={linking}>
                       <RootNavigator />

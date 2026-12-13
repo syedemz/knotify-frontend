@@ -654,3 +654,36 @@ describe("Page02EmailScreen — inline field errors", () => {
     expect(screen.getByText("Password must be at least 12 characters.")).toBeTruthy();
   });
 });
+
+// ── Pre sign-up rejection codes (story 18.F1.2) ────────────────────────────────
+
+describe("Page02EmailScreen — pre sign-up rejection codes", () => {
+  it.each([
+    ["EMAIL_USES_GOOGLE", "This email is registered with Google. Continue with Google."],
+    ["GOOGLE_EMAIL_NOT_VERIFIED", "Google has not verified this email address. Verify it with Google, or sign up with email."],
+    ["GOOGLE_EMAIL_INVALID", "Google sign-in failed. Please try again, or sign up with email."],
+    ["EMAIL_ACCOUNT_NOT_LINKABLE", "An account with this email already exists. Log in with your password."],
+    ["SIGN_UP_UNAVAILABLE", "Sign-up is temporarily unavailable. Please try again."],
+    ["UNSUPPORTED_SIGN_UP", "Something went wrong. Please try again."],
+  ])("given signUp is refused with %s, then its message shows and the user stays on Page 2", async (code, message) => {
+    const err = new Error(`PreSignUp failed with error ${code}.`);
+    err.name = "UserLambdaValidationException";
+    mockSignUp.mockRejectedValue(err);
+
+    const { nav } = renderScreen();
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText("Email"), VALID_EMAIL);
+    });
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText("Password"), VALID_PASSWORD);
+    });
+    await act(async () => {
+      fireEvent.press(getContinueButton());
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText(message)).toBeTruthy();
+    });
+    expect(nav.navigate).not.toHaveBeenCalled();
+  });
+});

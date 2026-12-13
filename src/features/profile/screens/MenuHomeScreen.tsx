@@ -39,6 +39,7 @@ import {
 import { t } from '@/labels';
 
 import { ShareProfileButton } from '../components/ShareProfileButton';
+import { ownDisplayPhoto } from '@/Helper/photoSource';
 import { ProfileThumbnailCircle } from '../components/ProfileThumbnailCircle';
 import { useOwnProfile } from '@/state/ownProfile/OwnProfileProvider';
 
@@ -72,7 +73,7 @@ const ENGAGEMENT_BOOST = 1;
 export function MenuHomeScreen(): React.ReactElement {
   const navigation = useNavigation<MenuHomeNav>();
   const insets = useSafeAreaInsets();
-  const { profile } = useOwnProfile();
+  const { profile, refresh } = useOwnProfile();
 
   const handleAvatarPress = useCallback(() => {
     navigation.navigate('MyProfileScreen', { initialTab: 'preview' });
@@ -84,7 +85,7 @@ export function MenuHomeScreen(): React.ReactElement {
 
   const noop = useCallback(() => {}, []);
 
-  const avatarUri = profile?.photo_url ?? '';
+  const avatarPhoto = ownDisplayPhoto(profile);
   const firstName = profile?.first_name ?? '';
   const lastName = profile?.last_name ?? '';
   const fullName = `${firstName} ${lastName}`.trim() || t('myProfile.nameFallback');
@@ -140,13 +141,14 @@ export function MenuHomeScreen(): React.ReactElement {
       {/* ── Profile row ──────────────────────────────────────────────── */}
       <Row paddingX="lg" paddingY="md" gap="md" align="center">
         <ProfileThumbnailCircle
-          uri={avatarUri}
+          displayPhoto={avatarPhoto}
           onPress={handleAvatarPress}
           showEditDot={false}
           size={64}
           accessibilityLabel={fullName}
           testID="menu-home-avatar"
-          fallbackSex={profile?.sex ?? null}
+          sex={profile?.sex ?? null}
+          onExpired={refresh}
         />
         <Column gap="sm" flex>
           <Row gap="xs" align="center">

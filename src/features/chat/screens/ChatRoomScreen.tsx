@@ -53,7 +53,15 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, MoreVertical, Mic, Send } from 'lucide-react-native';
 
-import { EmptyState, ErrorState, LoadingState, Heading, TouchableArea } from '@/components';
+import {
+  BottomSheet,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Heading,
+  Toast,
+  TouchableArea,
+} from '@/components';
 import { t } from '@/labels';
 import {
   messagesQueryKey,
@@ -68,13 +76,15 @@ import {
   useSetTypingMutation,
 } from '@/features/chat/api';
 import { TypingIndicatorRow } from '@/features/chat/components/TypingIndicatorRow';
-import { useProfileQuery } from '@/features/profile/api';
+import { profileQueryKey, useProfileQuery } from '@/features/profile/api';
 import { useOwnProfile } from '@/state/ownProfile/OwnProfileProvider';
 import { useBlockUserMutation } from '@/features/blocks/api';
 import { useUnfriendMutation } from '@/features/friends/api';
 import { adaptMessageToChatMessage } from '@/features/chat/shapeAdapters';
+import { DEFAULT_DISPLAY_PHOTO } from '@/Helper/photoSource';
 import { ProfileThumbnailCircle } from '@/features/profile/components/ProfileThumbnailCircle';
 import { MessageBubble } from '@/features/chat/components/MessageBubble';
+import { FriendPhotoAccessSwitch } from '@/features/photos/components/FriendPhotoAccessSwitch';
 import { UnfriendedBanner } from '@/features/chat/components/UnfriendedBanner';
 import { useTheme } from '@/theme';
 import { textStyles } from '@/theme/typography';
@@ -529,68 +539,55 @@ export function ChatRoomScreen(): React.ReactElement {
     navigation.goBack();
   }, [navigation]);
 
-  const handleMenuPress = useCallback(() => {
-    // Two-item action sheet: Unfriend + Block, each with a two-step confirm.
-    // counterpartUserId is derived before this handler fires (see useMemo above).
-    // Alert.alert is the accepted cross-platform pattern for this phase.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuToast, setMenuToast] = useState<string | null>(null);
+  const handleMenuPress = useCallback(() => setMenuOpen(true), []);
+  const handleMenuDismiss = useCallback(() => setMenuOpen(false), []);
+  const handleToastDismiss = useCallback(() => setMenuToast(null), []);
+
+  // Unfriend and Block keep their two-step confirmation; the sheet closes
+  // first so the system dialog is not stacked on top of it.
+  const handleUnfriendPress = useCallback(() => {
+    setMenuOpen(false);
     Alert.alert(
-      t('blocks.action.sheetTitle'),
-      undefined,
+      t('friends.action.confirmTitle'),
+      t('friends.action.confirmMessage'),
       [
+        { text: t('friends.action.cancel'), style: 'cancel' },
         {
-          text: t('friends.action.unfriendLabel'),
+          text: t('friends.action.confirmUnfriend'),
           style: 'destructive',
           onPress: () => {
-            Alert.alert(
-              t('friends.action.confirmTitle'),
-              t('friends.action.confirmMessage'),
-              [
-                { text: t('friends.action.cancel'), style: 'cancel' },
-                {
-                  text: t('friends.action.confirmUnfriend'),
-                  style: 'destructive',
-                  onPress: () => {
-                    if (counterpartUserId !== '') {
-                      unfriendMutation.mutate({ userId: counterpartUserId });
-                    }
-                    navigation.goBack();
-                  },
-                },
-              ],
-            );
+            if (counterpartUserId !== '') {
+              unfriendMutation.mutate({ userId: counterpartUserId });
+            }
+            navigation.goBack();
           },
         },
-        {
-          text: t('blocks.action.blockLabel'),
-          style: 'destructive',
-          onPress: () => {
-            Alert.alert(
-              t('blocks.action.confirmTitle'),
-              t('blocks.action.confirmMessage'),
-              [
-                { text: t('blocks.action.cancel'), style: 'cancel' },
-                {
-                  text: t('blocks.action.confirmBlock'),
-                  style: 'destructive',
-                  onPress: () => {
-                    if (counterpartUserId !== '') {
-                      blockMutation.mutate({ userId: counterpartUserId });
-                    }
-                    navigation.goBack();
-                  },
-                },
-              ],
-            );
-          },
-        },
-        { text: t('blocks.action.cancel'), style: 'cancel' },
       ],
     );
-    // counterpartUserId is a derived value (useMemo) but stable as long as the
-    // room record and currentUserId are stable. We include it in deps rather
-    // than using a ref because the hook order is unconditional and the dep
-    // array keeps the closure fresh.
-  }, [blockMutation, unfriendMutation, counterpartUserId, navigation]);
+  }, [unfriendMutation, counterpartUserId, navigation]);
+
+  const handleBlockPress = useCallback(() => {
+    setMenuOpen(false);
+    Alert.alert(
+      t('blocks.action.confirmTitle'),
+      t('blocks.action.confirmMessage'),
+      [
+        { text: t('blocks.action.cancel'), style: 'cancel' },
+        {
+          text: t('blocks.action.confirmBlock'),
+          style: 'destructive',
+          onPress: () => {
+            if (counterpartUserId !== '') {
+              blockMutation.mutate({ userId: counterpartUserId });
+            }
+            navigation.goBack();
+          },
+        },
+      ],
+    );
+  }, [blockMutation, counterpartUserId, navigation]);
 
   const handleSend = useCallback(async () => {
     const trimmed = composerText.trim();
@@ -662,7 +659,9 @@ export function ChatRoomScreen(): React.ReactElement {
   useFocusEffect(
     useCallback(() => {
       void queryClient.invalidateQueries({ queryKey: ['rooms'] });
-    }, [queryClient]),
+      // The header picture follows the friend's photo permission; re-read it.
+      void queryClient.invalidateQueries({ queryKey: profileQueryKey(counterpartUserId) });
+    }, [queryClient, counterpartUserId]),
   );
 
   const keyExtractor = useCallback((item: ChatMessage) => item.id, []);
@@ -713,7 +712,6 @@ export function ChatRoomScreen(): React.ReactElement {
 
   // ── Derived values from resolved profile ───────────────────────────────────
 
-  const photoPath = profile.photo_url ?? '';
   const fullName = `${profile.first_name} ${profile.last_name}`;
   const hasText = composerText.trim().length > 0;
 
@@ -761,10 +759,11 @@ export function ChatRoomScreen(): React.ReactElement {
 
         {/* Avatar */}
         <ProfileThumbnailCircle
-          uri={photoPath}
+          displayPhoto={profile.display_photo ?? DEFAULT_DISPLAY_PHOTO}
           size={32}
           accessibilityLabel={fullName}
-          fallbackSex={profile.sex}
+          sex={profile.sex}
+          onExpired={profileQuery.refetch}
         />
 
         {/* Name column — grows to fill space */}
@@ -935,6 +934,50 @@ export function ChatRoomScreen(): React.ReactElement {
           </View>
         )}
       </ImageBackground>
+
+      {/* ── Chat options sheet ──────────────────────────────────────── */}
+      <BottomSheet
+        visible={menuOpen}
+        onDismiss={handleMenuDismiss}
+        snapPoints={[isReadOnly ? '28%' : '48%']}
+        accessibilityLabel={t('chat.room.menuAccessibility')}
+      >
+        <View style={styles.sheetContent}>
+          {!isReadOnly && (
+            <FriendPhotoAccessSwitch
+              userId={counterpartUserId}
+              firstName={profile.first_name ?? ''}
+              onError={setMenuToast}
+            />
+          )}
+          <TouchableArea
+            onPress={handleUnfriendPress}
+            accessibilityLabel={t('friends.action.unfriendLabel')}
+            testID="chat-room-menu-unfriend"
+          >
+            <View style={styles.sheetRow}>
+              <RNText style={styles.sheetDestructiveText}>{t('friends.action.unfriendLabel')}</RNText>
+            </View>
+          </TouchableArea>
+          <TouchableArea
+            onPress={handleBlockPress}
+            accessibilityLabel={t('blocks.action.blockLabel')}
+            testID="chat-room-menu-block"
+          >
+            <View style={styles.sheetRow}>
+              <RNText style={styles.sheetDestructiveText}>{t('blocks.action.blockLabel')}</RNText>
+            </View>
+          </TouchableArea>
+        </View>
+      </BottomSheet>
+
+      <Toast
+        visible={menuToast !== null}
+        message={menuToast ?? ''}
+        tone="error"
+        duration={5000}
+        onDismiss={handleToastDismiss}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -975,6 +1018,17 @@ function createStyles(theme: Theme) {
     headerNameColumn: {
       flex: 1,
       minWidth: 0,
+    },
+    sheetContent: {
+      gap: theme.spacing.md,
+    },
+    sheetDestructiveText: {
+      ...textStyles.body.md,
+      color: theme.colors.status.error,
+    },
+    sheetRow: {
+      minHeight: 44,
+      justifyContent: 'center',
     },
     // ── Chat area (ImageBackground wraps list + composer) ────────────────────
     chatArea: {

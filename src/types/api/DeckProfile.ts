@@ -17,6 +17,8 @@
  * @module types/api/DeckProfile
  */
 
+import type { DisplayPhoto } from './DisplayPhoto';
+
 /**
  * Response envelope returned by `GET /match/deck`.
  *
@@ -51,11 +53,11 @@ export interface DeckProfile {
   /** Age in years (computed from birthday server-side). */
   readonly age: number;
 
-  /** Chosen profile avatar identifier / URL. Nullable. */
-  readonly chosen_profile_avatar: string | null;
-
-  /** Direct photo URL. */
-  readonly photo_url: string;
+  /**
+   * The picture to show, decided by the server at PUBLIC tier (blurred,
+   * clear, avatar or default). Render it only through `UserPhoto`.
+   */
+  readonly display_photo: DisplayPhoto;
 
   /** City of current residence. */
   readonly current_residence_city: string;
@@ -97,3 +99,25 @@ export interface DeckProfile {
    */
   readonly marriage_time: string;
 }
+
+/**
+ * A deck-style row from the backend: the fields every row carries, the rest
+ * optional. `GET /match/deck` returns the whole {@link DeckProfile};
+ * `GET /v1/bookmarks` returns a subset.
+ */
+export type DeckRow = Pick<
+  DeckProfile,
+  | 'user_id'
+  | 'first_name'
+  | 'last_name'
+  | 'sex'
+  | 'age'
+  | 'display_photo'
+  | 'current_residence_city'
+  | 'current_residence_country'
+  | 'resident_country_code'
+  | 'job_title'
+  | 'username'
+  | 'profile_complete_verified'
+> &
+  Partial<DeckProfile>;

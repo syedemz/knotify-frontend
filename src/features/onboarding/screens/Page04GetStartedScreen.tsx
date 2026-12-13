@@ -29,7 +29,11 @@ type Props = NativeStackScreenProps<OnboardingStackParamList, "Page04GetStartedS
 export function Page04GetStartedScreen({ navigation }: Props): React.JSX.Element {
   return (
     <Screen>
-      <WizardHeader hideProgress onBack={() => navigation.goBack()} />
+      <WizardHeader
+        hideProgress
+        onBack={() => navigation.goBack()}
+        canGoBack={navigation.canGoBack()}
+      />
       <Column flex align="center" justify="center">
         <Image
           source={images.onboarding.banner}

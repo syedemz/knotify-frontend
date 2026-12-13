@@ -13,6 +13,8 @@
  * @module types/api/UserProfile
  */
 
+import type { DisplayPhoto, GalleryEntry } from './DisplayPhoto';
+
 /**
  * One sibling as returned in `GET /v1/profile/me` → `siblings[]`.
  *
@@ -87,11 +89,24 @@ export interface UserProfile {
   /** Personal religious observance level. Required at completion. */
   readonly religious_level: string | null;
 
-  /** Chosen profile avatar identifier or URL. Optional. */
-  readonly chosen_profile_avatar: string | null;
+  /**
+   * The picture to show, decided by the server for this viewer (SELF tier on
+   * own profile, FRIEND or PUBLIC on other users). Render it only through
+   * `UserPhoto`.
+   */
+  readonly display_photo: DisplayPhoto;
 
-  /** Direct photo URL. Optional. Phase-12 placeholder. */
-  readonly photo_url: string | null;
+  /** Own profile only: everyone sees clear photos when `true`. */
+  readonly public_photos_visible: boolean;
+
+  /** Own profile only: all friends see clear photos when `true`. */
+  readonly friends_photos_visible: boolean;
+
+  /** Own profile only: the chosen avatar key, or `null` when none was chosen. */
+  readonly avatar_key: string | null;
+
+  /** Own profile only: the chosen avatar replaces photos everywhere when `true`. */
+  readonly avatar_active: boolean;
 
   /** Name of college or university attended. Required at completion. */
   readonly college_name: string | null;
@@ -273,6 +288,11 @@ export type ProfileView = 'full' | 'request' | 'deck';
 export type PublicProfile = Pick<UserProfile, 'user_id'> &
   Partial<Omit<UserProfile, 'user_id'>> & {
     readonly view?: ProfileView;
+    /**
+     * Present only when the viewer may see clear photos at FRIEND tier.
+     * Absent (not `[]`) otherwise. The main photo comes first.
+     */
+    readonly gallery?: readonly GalleryEntry[];
   };
 
 /**
@@ -286,9 +306,19 @@ export type PublicProfile = Pick<UserProfile, 'user_id'> &
  * - `updated_at` — managed by the DB trigger.
  * - `deleted_at` — managed by the soft-delete API endpoint.
  * - `profile_complete_verified` — server-controlled check-constraint outcome.
+ * - `display_photo` and the four photo-setting fields — written through
+ *   `PATCH /profile/photo-settings`, never through `PATCH /profile/me`.
+ * - `profile_image_keys` — new code uploads through `/profile/gallery`; the
+ *   backend keeps accepting the old field only for released app builds.
  */
 export type UserProfileWritable = Omit<
   UserProfile,
+  | 'display_photo'
+  | 'public_photos_visible'
+  | 'friends_photos_visible'
+  | 'avatar_key'
+  | 'avatar_active'
+  | 'profile_image_keys'
   | 'age'
   | 'user_id'
   | 'created_at'

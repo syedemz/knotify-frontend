@@ -5,7 +5,7 @@
  *
  * 1. `dummyprofile` + viewer="self":
  *    - SiblingsSection NOT in tree (siblings: []).
- *    - PhotoBlockSection NOT in tree (photos.length === 1).
+ *    - gallery section NOT in tree.
  *    - ContactActionsSection NOT in tree (viewer=self).
  *    - HeroBlock (self variant) IS in tree.
  *    - Other sections (AboutMe, Faith, etc.) ARE in tree.
@@ -16,7 +16,7 @@
  *
  * 3. `dummyfemale` + viewer="other":
  *    - HeroBlock NOT in tree (returns null for viewer=other).
- *    - ContactActionsSection, SiblingsSection, PhotoBlockSection ARE in tree
+ *    - ContactActionsSection, SiblingsSection, gallery section ARE in tree
  *      (female fixture is full).
  */
 
@@ -96,8 +96,11 @@ const syntheticMinimalProfile: TestProfile = {
   religious_level: null,
   phone_number: null,
   username: null,
-  chosen_profile_avatar: null,
-  photo_url: null,
+  display_photo: { kind: 'default' },
+  public_photos_visible: false,
+  friends_photos_visible: false,
+  avatar_key: null,
+  avatar_active: false,
   college_name: null,
   current_residence_city: null,
   current_residence_country: null,
@@ -165,8 +168,8 @@ describe('Scenario 1: dummyprofile + viewer=self', () => {
     expect(screen.queryByTestId('siblings-section')).toBeNull();
   });
 
-  it('PhotoBlockSection is NOT in the tree (photos.length === 1)', () => {
-    expect(screen.queryByTestId('photo-block-section')).toBeNull();
+  it('gallery section is NOT in the tree', () => {
+    expect(screen.queryByTestId('profile-gallery-section')).toBeNull();
   });
 
   it('ContactActionsSection is NOT in the tree (viewer=self)', () => {
@@ -241,8 +244,8 @@ describe('Scenario 2: syntheticMinimalProfile + viewer=self (only first_name + b
     expect(screen.queryByTestId('future-plans-section')).toBeNull();
   });
 
-  it('PhotoBlockSection is NOT in the tree', () => {
-    expect(screen.queryByTestId('photo-block-section')).toBeNull();
+  it('gallery section is NOT in the tree', () => {
+    expect(screen.queryByTestId('profile-gallery-section')).toBeNull();
   });
 
   it('PersonalitySection is NOT in the tree', () => {
@@ -297,8 +300,8 @@ describe('Scenario 3: dummyfemale + viewer=other', () => {
     expect(screen.getByTestId('siblings-section')).toBeTruthy();
   });
 
-  it('PhotoBlockSection IS in the tree (dummyfemale has 2 photos)', () => {
-    expect(screen.getByTestId('photo-block-section')).toBeTruthy();
+  it('gallery section is NOT in the tree (no gallery in the response)', () => {
+    expect(screen.queryByTestId('profile-gallery-section')).toBeNull();
   });
 
   it('AboutMeSection IS in the tree', () => {

@@ -17,6 +17,7 @@ import { Avatar } from '@/components/Avatar';
 import { useTheme } from '@/theme';
 import type { Theme } from '@/theme/theme';
 import type { Sex } from '@/assets/dummyPhotoRegistry';
+import type { DisplayPhoto } from '@/types/api/DisplayPhoto';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -25,9 +26,9 @@ import type { Sex } from '@/assets/dummyPhotoRegistry';
  */
 export interface ProfileThumbnailCircleProps {
   /**
-   * URI for the avatar image. Passed directly to the underlying `<Avatar />`.
+   * The server-decided picture. Passed directly to the underlying `<Avatar />`.
    */
-  readonly uri: string;
+  readonly displayPhoto: DisplayPhoto;
   /**
    * Callback fired when the avatar is pressed. When omitted the element is
    * non-interactive (renders as a plain `<View>`).
@@ -58,11 +59,15 @@ export interface ProfileThumbnailCircleProps {
    */
   readonly testID?: string;
   /**
-   * Fallback gender placeholder forwarded to the underlying `<Avatar />`.
-   * When `uri` does not resolve, the gender-appropriate placeholder image
-   * renders instead of initials. See `Avatar.fallbackSex` for details.
+   * Picks the default picture when `displayPhoto` is the default. See
+   * `Avatar.sex` for details.
    */
-  readonly fallbackSex?: Sex | null;
+  readonly sex?: Sex | null;
+  /**
+   * Called once when a signed photo URL no longer loads. Pass the owning
+   * query's `refetch`.
+   */
+  readonly onExpired?: () => Promise<unknown>;
 }
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -88,7 +93,7 @@ const BADGE_CONTAINER_SIZE = 22;
  * @example
  * ```tsx
  * <ProfileThumbnailCircle
- *   uri={profile.photos[0]}
+ *   displayPhoto={profile.display_photo}
  *   onPress={() => navigation.navigate('MyProfileScreen', { initialTab: 'preview' })}
  *   showEditDot
  *   size={72}
@@ -96,13 +101,14 @@ const BADGE_CONTAINER_SIZE = 22;
  * ```
  */
 export function ProfileThumbnailCircle({
-  uri,
+  displayPhoto,
   onPress,
   showEditDot = false,
   size = DEFAULT_SIZE,
   accessibilityLabel = 'Profile photo',
   testID,
-  fallbackSex,
+  sex,
+  onExpired,
 }: ProfileThumbnailCircleProps): React.ReactElement {
   const theme = useTheme();
 
@@ -128,10 +134,11 @@ export function ProfileThumbnailCircle({
   const innerContent = (
     <>
       <Avatar
-        uri={uri}
+        displayPhoto={displayPhoto}
         size={avatarSizePreset}
         accessibilityLabel={accessibilityLabel}
-        fallbackSex={fallbackSex}
+        sex={sex}
+        onExpired={onExpired}
       />
       {showEditDot && (
         <View style={styles.badge} testID="profile-thumbnail-edit-dot">

@@ -59,6 +59,7 @@ import {
   Button,
 } from '@/components';
 import { t } from '@/labels';
+import { BOOKMARKS_QUERY_KEY } from '@/features/bookmarks/queryKey';
 import { useBookmarks } from '@/state/bookmarks/BookmarksProvider';
 import { FRIENDS_QUERY_KEY, useFriendsQuery } from '@/features/friends/api';
 import {
@@ -74,6 +75,7 @@ import { useProfileQuery } from '@/features/profile/api';
 import type { Friend } from '@/types/api/Friend';
 import type { FriendRequest } from '@/types/api/FriendRequest';
 import type { DummyDeckProfile } from '@/types/DummyDeckProfile';
+import { DEFAULT_DISPLAY_PHOTO } from '@/Helper/photoSource';
 import { ProfileThumbnailCircle } from '@/features/profile/components/ProfileThumbnailCircle';
 import { BookmarkCard } from '@/features/bookmarks/components/BookmarkCard';
 import { BlockedCard } from '@/features/blocks/components/BlockedCard';
@@ -134,6 +136,7 @@ export function ExploreHomeScreen(): React.ReactElement {
   useFocusEffect(
     useCallback(() => {
       void queryClient.invalidateQueries({ queryKey: FRIENDS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: BOOKMARKS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: INCOMING_REQUESTS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: OUTGOING_REQUESTS_QUERY_KEY });
 
@@ -257,11 +260,6 @@ export function ExploreHomeScreen(): React.ReactElement {
 
   const renderFriendRow = useCallback(
     ({ item }: { item: Friend }) => {
-      // Pass the raw asset path — Avatar (inside ProfileThumbnailCircle)
-      // calls resolveDummyPhoto() internally. Pre-resolving here to a
-      // require handle and String()-ing it produces "12" which Avatar
-      // treats as a broken remote URL and falls back to the "?" initial.
-      const photoPath = item.photo_url ?? '';
       const fullName = `${item.first_name} ${item.last_name}`;
 
       return (
@@ -272,17 +270,18 @@ export function ExploreHomeScreen(): React.ReactElement {
         >
           <Row paddingX="lg" paddingY="md" gap="md" align="center">
             <ProfileThumbnailCircle
-              uri={photoPath}
+              displayPhoto={item.display_photo}
               size={48}
               accessibilityLabel={fullName}
-              fallbackSex={item.sex}
+              sex={item.sex}
+              onExpired={friendsQuery.refetch}
             />
             <Heading variant="heading.sm">{fullName}</Heading>
           </Row>
         </TouchableArea>
       );
     },
-    [handleFriendRowPress],
+    [handleFriendRowPress, friendsQuery.refetch],
   );
 
   const renderRequestRow = useCallback(
@@ -570,7 +569,6 @@ function IncomingRequestRow({
   const fullName = firstName.length > 0 || lastName.length > 0
     ? `${firstName} ${lastName}`.trim()
     : '';
-  const photoUri = profile?.photo_url ?? '';
 
   return (
     <Row paddingX="lg" paddingY="md" gap="md" align="center" justify="space-between">
@@ -581,10 +579,11 @@ function IncomingRequestRow({
       >
         <Row gap="md" align="center">
           <ProfileThumbnailCircle
-            uri={photoUri}
+            displayPhoto={profile?.display_photo ?? DEFAULT_DISPLAY_PHOTO}
             size={48}
             accessibilityLabel={fullName}
-            fallbackSex={profile?.sex ?? null}
+            sex={profile?.sex ?? null}
+            onExpired={profileQuery.refetch}
           />
           <Column gap="xs">
             <Heading variant="heading.sm">{fullName}</Heading>

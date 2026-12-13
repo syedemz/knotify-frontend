@@ -100,9 +100,9 @@ describe('DeckCard does NOT render excluded sections', () => {
     expect(screen.queryByTestId('hero-block')).toBeNull();
   });
 
-  it('does NOT render PhotoBlockSection', () => {
+  it('does NOT render gallery section', () => {
     renderCard();
-    expect(screen.queryByTestId('photo-block-section')).toBeNull();
+    expect(screen.queryByTestId('profile-gallery-section')).toBeNull();
   });
 
   it('does NOT render FaithSection', () => {

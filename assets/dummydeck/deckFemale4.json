@@ -8,6 +8,7 @@
   "religion": "Islam",
   "chosen_profile_avatar": null,
   "photo_url": "assets/female/Female4.png",
+  "display_photo": { "kind": "default" },
   "job_title": "Dentist",
   "current_residence_city": "Toronto",
   "current_residence_country": "Canada",

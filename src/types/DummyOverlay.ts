@@ -22,8 +22,8 @@ import type { DummyDisplayOnly } from '@/types/DummyFemaleProfile';
  */
 export interface DummyOverlay {
   /**
-   * Ordered photo URIs. Index 0 = hero, index 1 (if present) = PhotoBlockSection.
-   * Overlays the backend-served `photo_url` scalar.
+   * Ordered photo URIs for the mock gallery. Index 1 (if present) =
+   * PhotoBlockSection. The hero picture comes from `display_photo`.
    */
   photos?: string[];
 

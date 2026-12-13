@@ -44,7 +44,7 @@ function makeNotification(overrides: Partial<AppNotification> = {}): AppNotifica
     notification_id: 'notif-1',
     type: 'friend_request',
     actor_user_id: 'user-abc',
-    actor_photo_url: null,
+    actor_display_photo: { kind: 'default' },
     actor_first_name: 'Zara',
     room_id: null,
     created_at: new Date().toISOString(),

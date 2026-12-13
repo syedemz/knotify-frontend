@@ -1,10 +1,12 @@
 /**
  * Main application tab navigator.
  *
- * Registers the four bottom tabs: Marriage, Explore, Chat, Menu.
+ * Registers the five bottom tabs: Marriage, Explore, Social, Chat, Menu.
  * - `Marriage` renders `MarriageLandingScreen` (phase 12.4).
  * - `Explore` renders `ExploreStack` (phase 13.5) — a nested native stack
  *   with Friends + Requests + Bookmarks subtabs and OtherProfileScreen.
+ * - `Social` renders `SocialStack` (story 18.F5.1) — Kashmir News,
+ *   International News and Reels subtabs.
  * - `Chat` renders `ChatStack` (phase 15.4) — a nested native stack with
  *   `ChatListScreen` and `ChatRoomScreen`.
  * - `Menu` renders `MenuStack` — a nested native stack that starts at
@@ -32,8 +34,8 @@
  * @module navigation/AppTabs
  */
 
-import React, { useState } from 'react';
-import { Image, View } from 'react-native';
+import React from 'react';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   createBottomTabNavigator,
@@ -42,15 +44,19 @@ import {
 } from '@react-navigation/bottom-tabs';
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
-import { Heart, Compass, MessageCircle, Menu } from 'lucide-react-native';
+import { Heart, Compass, Newspaper, MessageCircle, Menu } from 'lucide-react-native';
 
 import { t } from '@/labels';
 import { MarriageStack } from './MarriageStack';
 import { MenuStack } from './MenuStack';
 import { ExploreStack } from './ExploreStack';
+import { SocialStack } from './SocialStack';
 import { ChatStack } from './ChatStack';
 import { tabBarHidden } from '@/state/ui/tabBarHidden';
-import { resolvePhotoOrGenderPlaceholder } from '@/assets/dummyPhotoRegistry';
+import type { Sex } from '@/assets/dummyPhotoRegistry';
+import { UserPhoto } from '@/components/UserPhoto';
+import { ownDisplayPhoto } from '@/Helper/photoSource';
+import type { DisplayPhoto } from '@/types/api/DisplayPhoto';
 import { useOwnProfile } from '@/state/ownProfile/OwnProfileProvider';
 import { FriendRequestSubscriptionListener } from '@/features/friendRequests/FriendRequestSubscriptionListener';
 import { useNotificationTapListener } from '@/services/push/notificationHandlers';
@@ -79,20 +85,26 @@ const TAB_BAR_HEIGHT = 49;
  * Props for the menu tab avatar icon.
  */
 interface MenuTabIconProps {
-  source: number | { uri: string } | undefined;
+  /** Own picture, or `undefined` while the own profile has not loaded. */
+  displayPhoto: DisplayPhoto | undefined;
+  sex: Sex | null | undefined;
+  onExpired: () => Promise<unknown>;
   color: string;
   size: number;
 }
 
 /**
- * Renders the user's avatar cropped to a 24×24 circle.
- * Falls back to the `Menu` lucide icon if the image fails to load or the
- * source could not be resolved.
+ * Renders the user's picture cropped to a 24×24 circle.
+ * Falls back to the `Menu` lucide icon until the own profile has loaded.
  */
-function MenuTabIcon({ source, color, size }: MenuTabIconProps): React.JSX.Element {
-  const [failed, setFailed] = useState(false);
-
-  if (failed || source === undefined) {
+function MenuTabIcon({
+  displayPhoto,
+  sex,
+  onExpired,
+  color,
+  size,
+}: MenuTabIconProps): React.JSX.Element {
+  if (displayPhoto === undefined) {
     return <Menu color={color} size={size} />;
   }
 
@@ -105,11 +117,12 @@ function MenuTabIcon({ source, color, size }: MenuTabIconProps): React.JSX.Eleme
         overflow: 'hidden',
       }}
     >
-      <Image
-        source={source}
-        style={{ width: 24, height: 24 }}
-        onError={() => setFailed(true)}
+      <UserPhoto
+        displayPhoto={displayPhoto}
+        sex={sex}
+        size="thumb"
         accessibilityLabel={t('nav.tabs.menu')}
+        onExpired={onExpired}
       />
     </View>
   );
@@ -208,7 +221,7 @@ const styles = {
 /**
  * Bottom-tab navigator for the authenticated main application.
  *
- * Tabs: `Marriage` / `Explore` / `Chat` / `Menu`.
+ * Tabs: `Marriage` / `Explore` / `Social` / `Chat` / `Menu`.
  * Mounted when `status === 'authenticated' && profileComplete === true`
  * (or when the mock-only onboarding completion flag is set in phase 12).
  * Chat tab wired to `ChatStack` in story 15.4 (previously an `EmptyState`
@@ -217,19 +230,11 @@ const styles = {
  * @see {@link AppTabsParamList} for typed navigation.
  */
 export function AppTabs(): React.JSX.Element {
-  // Menu tab avatar comes from the real own-profile when available. When
-  // `photo_url` is null (phase-12 photo upload backend still placeholder)
-  // the resolver falls back to the gender-appropriate placeholder image
-  // (`Male1.png` / `Female3.png`) so the tab icon shows a real face rather
-  // than the generic Menu lucide icon. When the own-profile itself hasn't
-  // resolved yet (initial load), both inputs are `undefined` and the
-  // resolver returns `undefined` → `MenuTabIcon` still falls back to the
-  // lucide icon.
-  const { profile } = useOwnProfile();
-  const menuAvatarSource = resolvePhotoOrGenderPlaceholder(
-    profile?.photo_url ?? undefined,
-    profile?.sex ?? undefined,
-  );
+  // Menu tab picture comes from the own profile (SELF tier: the owner's clear
+  // photo, or the active avatar). While the own profile has not loaded,
+  // `MenuTabIcon` shows the lucide icon.
+  const { profile, refresh: refreshOwnProfile } = useOwnProfile();
+  const menuPhoto = profile === null ? undefined : ownDisplayPhoto(profile);
 
   // Mount the push-notification tap + foreground-delivery handler.
   // Called unconditionally per Rules of Hooks; the hook guards internally
@@ -287,6 +292,16 @@ export function AppTabs(): React.JSX.Element {
         }}
       />
       <Tab.Screen
+        name="Social"
+        component={SocialStack}
+        options={{
+          tabBarLabel: t('nav.tabs.social'),
+          tabBarIcon: ({ color, size }: { color: string; size: number }) => (
+            <Newspaper color={color} size={size} />
+          ),
+        }}
+      />
+      <Tab.Screen
         name="Chat"
         component={ChatStack}
         options={({ route }) => {
@@ -321,7 +336,13 @@ export function AppTabs(): React.JSX.Element {
         options={{
           tabBarLabel: t('nav.tabs.menu'),
           tabBarIcon: ({ color, size }: { color: string; size: number }) => (
-            <MenuTabIcon source={menuAvatarSource} color={color} size={size} />
+            <MenuTabIcon
+              displayPhoto={menuPhoto}
+              sex={profile?.sex}
+              onExpired={refreshOwnProfile}
+              color={color}
+              size={size}
+            />
           ),
         }}
       />

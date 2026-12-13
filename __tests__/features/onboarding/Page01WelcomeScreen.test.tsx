@@ -7,7 +7,7 @@
  * - The language sheet does NOT render its own Alert/confirmation UI — the RTL-reload
  *   flow is delegated to LanguageProvider via the mocked `useLocale` hook.
  * - Tapping "Continue with email" invokes `navigation.navigate('Page02EmailScreen')`.
- * - Tapping "Continue with Google" does not invoke navigation or any side effect.
+ * - Tapping "Continue with Google" starts Google sign-in (story 18.F1.2) and does not navigate by itself.
  *
  * LanguageProvider is NOT mounted — `useLocale` is a jest mock per the AC.
  */
@@ -164,12 +164,26 @@ jest.mock("@/state/i18n/LanguageProvider", () => ({
   }),
 }));
 
+
+// ── useGoogleContinue mock — the hook has its own tests (useGoogleContinue.test.tsx) ──
+
+const mockGoogleStart = jest.fn();
+let mockGoogleState: { loading: boolean; errorKey: string | null } = { loading: false, errorKey: null };
+
+jest.mock("@/features/onboarding/hooks/useGoogleContinue", () => ({
+  useGoogleContinue: () => ({
+    start: mockGoogleStart,
+    clearError: jest.fn(),
+    ...mockGoogleState,
+  }),
+}));
+
 /* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
 
 // ── Imports under test ────────────────────────────────────────────────────────
 
 import { ThemeProvider } from "@/theme";
-import { setActiveLocale } from "@/labels";
+import { setActiveLocale, t } from "@/labels";
 import { Page01WelcomeScreen } from "@/features/onboarding/screens/Page01WelcomeScreen";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -197,6 +211,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   // Reset to English for each test.
   setActiveLocale("en");
+  mockGoogleState = { loading: false, errorKey: null };
 });
 
 // ── Label rendering (English) ─────────────────────────────────────────────────
@@ -343,23 +358,27 @@ describe("Page01WelcomeScreen — navigation", () => {
     expect(nav.navigate).toHaveBeenCalledWith("Page02EmailScreen");
   });
 
-  it("given 'Continue with Google' tapped, then navigate is NOT called", async () => {
+  it("given 'Continue with Google' tapped, then Google sign-in starts and navigate is NOT called", async () => {
     const nav = mockNavigation();
     renderScreen(nav);
-    const googleBtn = screen.getByText("Continue with Google");
     await act(async () => {
-      fireEvent.press(googleBtn);
+      fireEvent.press(screen.getByText("Continue with Google"));
     });
+    expect(mockGoogleStart).toHaveBeenCalledTimes(1);
     expect(nav.navigate).not.toHaveBeenCalled();
   });
 
-  it("given 'Continue with Google' tapped, then no side effects occur (no throw)", async () => {
-    const nav = mockNavigation();
-    expect(() => {
-      renderScreen(nav);
-      const googleBtn = screen.getByText("Continue with Google");
-      fireEvent.press(googleBtn);
-    }).not.toThrow();
+  it("given Google sign-in failed with a known reason, then its message shows and the email button stays", () => {
+    mockGoogleState = { loading: false, errorKey: "auth.google.errors.emailNotVerified" };
+    renderScreen();
+    expect(screen.getByTestId("welcome-google-error")).toBeTruthy();
+    expect(screen.getByText(t("auth.google.errors.emailNotVerified"))).toBeTruthy();
+    expect(screen.getByText("Continue with email")).toBeTruthy();
+  });
+
+  it("given no Google failure, then no error message shows", () => {
+    renderScreen();
+    expect(screen.queryByTestId("welcome-google-error")).toBeNull();
   });
 
   it("given 'Log in' link tapped, then navigate('LoginScreen') is called", async () => {

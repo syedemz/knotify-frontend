@@ -1,14 +1,11 @@
 import React, { useMemo } from "react";
 import { StyleSheet, View, Text as RNText } from "react-native";
-import { Image as ExpoImage } from "expo-image";
 import { useTheme } from "@/theme";
 import { textStyles } from "@/theme/typography";
 import type { Theme } from "@/theme/theme";
-import {
-  resolveDummyPhoto,
-  resolveGenderPlaceholder,
-  type Sex,
-} from "@/assets/dummyPhotoRegistry";
+import type { Sex } from "@/assets/dummyPhotoRegistry";
+import type { DisplayPhoto } from "@/types/api/DisplayPhoto";
+import { UserPhoto } from "./UserPhoto";
 
 /**
  * Size preset for the avatar.
@@ -25,10 +22,21 @@ export type AvatarSize = "sm" | "md" | "lg" | "xl";
  */
 export interface AvatarProps {
   /**
-   * Remote or local image URI for the avatar photo.
-   * When `undefined`, the initials fallback is rendered.
+   * The server-decided picture, drawn through `UserPhoto`. When `undefined`,
+   * or when it is the default picture and `sex` is unknown, the initials
+   * fallback is rendered.
    */
-  uri?: string;
+  displayPhoto?: DisplayPhoto;
+  /**
+   * Picks the default picture (`Male1` / `Female3`) for a person without a
+   * photo or avatar.
+   */
+  sex?: Sex | null;
+  /**
+   * Called once when a signed photo URL no longer loads. Pass the owning
+   * query's `refetch`.
+   */
+  onExpired?: () => Promise<unknown>;
   /**
    * Initials to display when no image URI is provided (1–2 characters).
    *
@@ -45,16 +53,6 @@ export interface AvatarProps {
    * Accessibility label. Required for screen reader support.
    */
   accessibilityLabel: string;
-  /**
-   * Fallback gender placeholder when `uri` does not resolve to an image.
-   *
-   * When the dummy-photo registry lookup misses (e.g., `photo_url` is `null`
-   * on a real backend profile) AND `fallbackSex` is set, the avatar renders
-   * the gender-appropriate placeholder image (`Male1.png` / `Female3.png`)
-   * instead of the initials circle. Used until phase-N photo upload ships so
-   * every real profile has something to render.
-   */
-  fallbackSex?: Sex | null;
 }
 
 /** Pixel dimensions for each avatar size preset. */
@@ -66,25 +64,26 @@ const SIZE_PX: Record<AvatarSize, number> = {
 };
 
 /**
- * Circular avatar component with an image-or-initials fallback.
+ * Circular avatar component with a picture-or-initials fallback.
  *
- * When a `uri` is supplied, renders the photo via `expo-image` with
- * `contentFit="cover"`. When no `uri` is given, renders a filled circle in
- * `accent.tertiary` with up to 2 initials characters. All appearance values
+ * When a `displayPhoto` is supplied, the picture is drawn by `UserPhoto`
+ * (always the small `thumb` file). Otherwise a filled circle in
+ * `accent.tertiary` shows up to 2 initials characters. All appearance values
  * derive from theme tokens.
  *
  * @example
  * ```tsx
- * <Avatar uri={profile.photoUrl} accessibilityLabel="Aisha's photo" />
+ * <Avatar displayPhoto={friend.display_photo} sex={friend.sex} accessibilityLabel="Aisha's photo" />
  * <Avatar initials="AK" size="lg" accessibilityLabel="Aisha Khan" />
  * ```
  */
 export function Avatar({
-  uri,
+  displayPhoto,
+  sex,
+  onExpired,
   initials = "?",
   size = "md",
   accessibilityLabel,
-  fallbackSex,
 }: AvatarProps) {
   const theme = useTheme();
   const px = SIZE_PX[size];
@@ -93,14 +92,11 @@ export function Avatar({
     [theme, px],
   );
 
-  // Dummy-profile JSON stores photos as project-relative asset paths that
-  // must be resolved to Metro require handles; real remote URIs pass
-  // straight through as `{ uri }`. When the lookup misses AND `fallbackSex`
-  // is provided, use the gender placeholder so real profiles without an
-  // uploaded photo still render an image (not initials). `undefined` from
-  // both paths means we fall back to initials.
-  const source =
-    resolveDummyPhoto(uri) ?? resolveGenderPlaceholder(fallbackSex);
+  const picture =
+    displayPhoto !== undefined &&
+    !(displayPhoto.kind === "default" && (sex === null || sex === undefined))
+      ? displayPhoto
+      : null;
 
   return (
     <View
@@ -108,12 +104,13 @@ export function Avatar({
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="image"
     >
-      {source !== undefined ? (
-        <ExpoImage
-          source={source}
-          style={styles.image}
-          contentFit="cover"
+      {picture !== null ? (
+        <UserPhoto
+          displayPhoto={picture}
+          sex={sex}
+          size="thumb"
           accessibilityLabel={accessibilityLabel}
+          onExpired={onExpired}
         />
       ) : (
         <RNText style={styles.initials}>
@@ -134,10 +131,6 @@ function createStyles(theme: Theme, px: number) {
       alignItems: "center",
       justifyContent: "center",
       overflow: "hidden",
-    },
-    image: {
-      width: px,
-      height: px,
     },
     initials: {
       ...textStyles.label.md,

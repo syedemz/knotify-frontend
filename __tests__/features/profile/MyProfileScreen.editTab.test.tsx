@@ -24,6 +24,13 @@ import { MyProfileScreen } from '@/features/profile/screens/MyProfileScreen';
 
 // ── Native module mocks ────────────────────────────────────────────────────────
 
+jest.mock('@/features/photos/api', () => ({
+  useGalleryQuery: () => ({ data: [], refetch: jest.fn() }),
+}));
+jest.mock('@/features/photos/components/GallerySection', () => ({
+  GallerySection: () => null,
+}));
+
 jest.mock('react-native-safe-area-context', () => {
   const RN = require('react-native') as typeof import('react-native');
   const Rct = require('react') as typeof import('react');

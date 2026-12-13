@@ -75,6 +75,12 @@ import type { DummyDeckProfile } from '@/types/DummyDeckProfile';
 import type { UserProfile } from '@/types/api/UserProfile';
 import type { FriendRequest } from '@/types/api/FriendRequest';
 import type { BlockedUser } from '@/services/api/endpoints';
+import {
+  PHOTO_CASES,
+  PHOTO_CASE_NAMES,
+  expectPhotoDrawn,
+  resetRenderedImages,
+} from '../../../test-utils/photoCases';
 
 import dummyMehvish from '../../../assets/dummymehvish.json';
 import dummyQurat from '../../../assets/dummyqurat.json';
@@ -142,12 +148,14 @@ jest.mock('@/features/friendRequests/api', () => ({
 // Request rows call `useProfileQuery(from_user_id)` per row to resolve the
 // sender's display name. Mock it so the hook doesn't try to reach a real
 // QueryClient — the test asserts on testIDs tied to `user_id`, not on names.
+let mockRequestSenderProfile: unknown;
 jest.mock('@/features/profile/api', () => ({
   useProfileQuery: () => ({
-    data: undefined,
+    data: mockRequestSenderProfile,
     isLoading: false,
     isError: false,
     error: null,
+    refetch: jest.fn(),
   }),
   profileQueryKey: (userId: string) => ['profile', userId] as const,
 }));
@@ -167,11 +175,8 @@ jest.mock('@/state/bookmarks/BookmarksProvider', () => ({
   }),
 }));
 
-// resolveDummyPhoto mock — needed by BookmarkCard and BlockedCard inside the grids.
-jest.mock('@/assets/dummyPhotoRegistry', () => ({
-  resolveDummyPhoto: () => 42,
-  resolvePhotoOrGenderPlaceholder: () => undefined,
-}));
+// expo-image mock — records what the rows and the BookmarkCard / BlockedCard grids draw.
+jest.mock('expo-image', () => require('../../../test-utils/photoCases').expoImageMock());
 
 // ── Blocked query + mutation mocks ────────────────────────────────────────────
 
@@ -255,6 +260,8 @@ function renderScreen() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  resetRenderedImages();
+  mockRequestSenderProfile = undefined;
   mockBookmarks.splice(0, mockBookmarks.length);
   // Reset to default state
   mockFriendsQueryReturn = {
@@ -626,5 +633,34 @@ describe('ExploreHomeScreen — AC (t): empty state shown when blocked list is e
     renderScreen();
     fireEvent.press(screen.getByTestId('explore-tab-blocked'));
     expect(screen.getByText('No blocked users')).toBeTruthy();
+  });
+});
+
+// ── Pictures: avatar, blurred, clear, default (story 18.F2.3) ─────────────────
+
+describe('ExploreHomeScreen — friend row picture follows display_photo (FRIEND tier)', () => {
+  it.each(PHOTO_CASE_NAMES)('given a %s display_photo, then the friend row draws it at thumb size', (name) => {
+    mockFriendsQueryReturn = {
+      ...mockFriendsQueryReturn,
+      data: [{ ...(dummyMehvish as unknown as UserProfile), display_photo: PHOTO_CASES[name] }],
+    };
+    renderScreen();
+    expectPhotoDrawn(name, { sizes: ['thumb'] });
+  });
+});
+
+describe('ExploreHomeScreen — request row picture follows display_photo (PUBLIC tier)', () => {
+  it.each(PHOTO_CASE_NAMES)('given a %s display_photo, then the request row draws it at thumb size', (name) => {
+    mockRequestSenderProfile = { ...dummyQurat, display_photo: PHOTO_CASES[name] };
+    renderScreen();
+    fireEvent.press(screen.getByTestId('explore-tab-requests'));
+    expectPhotoDrawn(name, { sizes: ['thumb'] });
+  });
+});
+
+describe('ExploreHomeScreen — focus refetch of bookmarks', () => {
+  it('given the screen gains focus, then the bookmarks query is invalidated so pictures are fresh', () => {
+    renderScreen();
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['bookmarks'] });
   });
 });

@@ -37,3 +37,23 @@ export function useCheckpointResume(
   }
   return 'Page01WelcomeScreen';
 }
+
+/**
+ * Route for a user who has just signed in with Google and still has a profile
+ * to finish. Pages 2 and 3 (email and code) do not apply to them.
+ *
+ * - a saved checkpoint resumes there (same targets as {@link useCheckpointResume});
+ * - no checkpoint (a new user, or an account that has no draft on this phone)
+ *   starts at Page 4.
+ *
+ * @param lastCheckpoint - The `lastCheckpoint` of the draft that belongs to the signed-in account.
+ */
+export function routeAfterGoogleSignIn(
+  lastCheckpoint: OnboardingDraft['lastCheckpoint'],
+): OnboardingRouteName {
+  return lastCheckpoint === null
+    ? 'Page04GetStartedScreen'
+    : lastCheckpoint === 'secondCheckpoint'
+      ? 'Page15ResidenceCountryScreen'
+      : 'Page09ReligionSubsectScreen';
+}

@@ -4,12 +4,22 @@
  * (a) Full-data render — self viewer, all fields populated.
  * (b) Section-level hide — other viewer returns null.
  * (c) Chip-level hide — individual chips hide when their field is null.
+ * (d) Own picture (story 18.F2.3) — avatar, blurred, clear and default, and
+ *     the avatar replacing the clear photo while it is active.
  */
+
+jest.mock('expo-image', () => require('../../../test-utils/photoCases').expoImageMock());
 
 import React from 'react';
 import { screen } from '@testing-library/react-native';
 import { HeroBlock } from '@/features/profile-sections/sections/HeroBlock';
 import { renderSection, fullProfile, buildProfile } from './_harness';
+import {
+  PHOTO_CASES,
+  PHOTO_CASE_NAMES,
+  expectPhotoDrawn,
+  resetRenderedImages,
+} from '../../../test-utils/photoCases';
 
 describe('HeroBlock', () => {
   describe('(a) full-data render — viewer=self', () => {
@@ -86,6 +96,26 @@ describe('HeroBlock', () => {
       const profile = buildProfile({ faceSelfieUri: null });
       renderSection(<HeroBlock profile={profile} viewer="self" />);
       expect(screen.queryByTestId('hero-verified-tick')).toBeNull();
+    });
+  });
+
+  describe('(d) own picture follows display_photo (SELF tier)', () => {
+    beforeEach(() => resetRenderedImages());
+
+    it.each(PHOTO_CASE_NAMES)('given a %s display_photo, then the hero draws it', (name) => {
+      const profile = buildProfile({ display_photo: PHOTO_CASES[name], sex: 'Female' });
+      renderSection(<HeroBlock profile={profile} viewer="self" />);
+      expectPhotoDrawn(name, { sizes: ['full'] });
+    });
+
+    it('given the avatar is active, then the avatar is drawn instead of the clear photo', () => {
+      const profile = buildProfile({
+        display_photo: PHOTO_CASES.clear,
+        avatar_active: true,
+        avatar_key: 'female3',
+      });
+      renderSection(<HeroBlock profile={profile} viewer="self" />);
+      expectPhotoDrawn('avatar');
     });
   });
 });

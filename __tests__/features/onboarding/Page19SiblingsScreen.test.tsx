@@ -163,7 +163,6 @@ function makeDraft(currentPage: number = 19, siblings: SiblingDraft[] = []) {
     notificationPermissionStatus: null,
     locationPermissionStatus: null,
     phone_number: null,
-      faceSelfieUri: null,
     timestamps: { createdAt: '', updatedAt: '' },
   };
 }
@@ -844,7 +843,6 @@ describe('Page19SiblingsScreen — (ix): schemaVersion discard path via old-vers
       notificationPermissionStatus: null,
       locationPermissionStatus: null,
       phone_number: null,
-      faceSelfieUri: null,
       timestamps: { createdAt: '', updatedAt: '' },
     };
     mockGetDraft.mockReturnValue(freshDraft);

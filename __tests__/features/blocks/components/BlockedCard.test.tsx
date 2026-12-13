@@ -12,16 +12,19 @@
  * (h) Shows full name when enriched profile is provided.
  */
 
-jest.mock('@/assets/dummyPhotoRegistry', () => ({
-  resolveDummyPhoto: () => undefined,
-  resolvePhotoOrGenderPlaceholder: () => undefined,
-}));
+jest.mock('expo-image', () => require('../../../../test-utils/photoCases').expoImageMock());
 
 import React from 'react';
 import { render, fireEvent, screen } from '@testing-library/react-native';
 import { ThemeProvider } from '@/theme';
 import { BlockedCard } from '@/features/blocks/components/BlockedCard';
 import type { BlockedUser } from '@/services/api/endpoints';
+import {
+  PHOTO_CASES,
+  PHOTO_CASE_NAMES,
+  expectPhotoDrawn,
+  resetRenderedImages,
+} from '../../../../test-utils/photoCases';
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -37,7 +40,7 @@ const STUB_BLOCKED_ENRICHED: BlockedUser = {
   last_name: 'Khan',
   age: 28,
   job_title: 'Software Engineer',
-  photo_url: undefined,
+  display_photo: { kind: 'default' },
   sex: 'Female',
 };
 
@@ -146,5 +149,16 @@ describe('BlockedCard — AC (h): shows full name from enriched profile', () => 
   it('shows age · job_title subtitle when both are present', () => {
     renderCard(STUB_BLOCKED_ENRICHED, jest.fn(), 'blocked-card-subtitle-test');
     expect(screen.getByText('28 · Software Engineer')).toBeTruthy();
+  });
+});
+
+// ── Picture: avatar, blurred, clear, default ──────────────────────────────────
+
+describe('BlockedCard — picture follows display_photo', () => {
+  beforeEach(() => resetRenderedImages());
+
+  it.each(PHOTO_CASE_NAMES)('given a %s display_photo, then that picture is drawn at card size', (name) => {
+    renderCard({ ...STUB_BLOCKED_ENRICHED, display_photo: PHOTO_CASES[name] });
+    expectPhotoDrawn(name, { sizes: ['card'] });
   });
 });

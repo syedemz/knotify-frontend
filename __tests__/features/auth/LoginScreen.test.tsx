@@ -94,6 +94,20 @@ jest.mock("@/state/auth/AuthProvider", () => ({
   }),
 }));
 
+
+// ── useGoogleContinue mock — the hook has its own tests (useGoogleContinue.test.tsx) ──
+
+const mockGoogleStart = jest.fn();
+let mockGoogleState: { loading: boolean; errorKey: string | null } = { loading: false, errorKey: null };
+
+jest.mock("@/features/onboarding/hooks/useGoogleContinue", () => ({
+  useGoogleContinue: () => ({
+    start: mockGoogleStart,
+    clearError: jest.fn(),
+    ...mockGoogleState,
+  }),
+}));
+
 /* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
 
 import { ThemeProvider } from "@/theme";
@@ -136,6 +150,7 @@ function renderScreen() {
 beforeEach(() => {
   jest.clearAllMocks();
   mockSignIn.mockResolvedValue({ isSignedIn: true });
+  mockGoogleState = { loading: false, errorKey: null };
 });
 
 // ── (a) Initial render ───────────────────────────────────────────────────────
@@ -275,6 +290,56 @@ describe("LoginScreen — error mapping", () => {
       expect(screen.getByTestId("login-error-message").props.children).toBe(
         t("auth.login.errors.network"),
       );
+    });
+  });
+});
+
+describe("LoginScreen — Google (story 18.F1.2)", () => {
+  it("offers Google next to email + password", () => {
+    renderScreen();
+    expect(screen.getByText(t("auth.login.continueGoogle"))).toBeTruthy();
+    expect(screen.getByPlaceholderText(t("auth.login.emailPlaceholder"))).toBeTruthy();
+    expect(screen.getByPlaceholderText(t("auth.login.passwordPlaceholder"))).toBeTruthy();
+  });
+
+  it("given Google is tapped, then Google sign-in starts", async () => {
+    renderScreen();
+    await act(async () => {
+      fireEvent.press(screen.getByText(t("auth.login.continueGoogle")));
+    });
+    expect(mockGoogleStart).toHaveBeenCalledTimes(1);
+  });
+
+  it("given Google sign-in failed, then its message shows", () => {
+    mockGoogleState = { loading: false, errorKey: "auth.google.errors.emailUsesGoogle" };
+    renderScreen();
+    expect(screen.getByTestId("login-google-error-message").props.children).toBe(
+      "This email is registered with Google. Continue with Google.",
+    );
+  });
+
+  it.each([
+    ["EMAIL_USES_GOOGLE", "auth.google.errors.emailUsesGoogle"],
+    ["GOOGLE_EMAIL_NOT_VERIFIED", "auth.google.errors.emailNotVerified"],
+    ["GOOGLE_EMAIL_INVALID", "auth.google.errors.emailInvalid"],
+    ["EMAIL_ACCOUNT_NOT_LINKABLE", "auth.google.errors.accountNotLinkable"],
+    ["SIGN_UP_UNAVAILABLE", "auth.google.errors.unavailable"],
+    ["UNSUPPORTED_SIGN_UP", "auth.google.errors.unsupported"],
+  ] as const)("given the email log-in is refused with %s, then its message shows", async (code, key) => {
+    const err = Object.assign(new Error(`PreSignUp failed with error ${code}.`), {
+      name: "UserLambdaValidationException",
+    });
+    mockSignIn.mockRejectedValueOnce(err);
+    renderScreen();
+    await act(async () => {
+      fireEvent.changeText(screen.getByPlaceholderText(t("auth.login.emailPlaceholder")), "user@example.com");
+      fireEvent.changeText(screen.getByPlaceholderText(t("auth.login.passwordPlaceholder")), "SomePassword123!");
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByText(t("auth.login.submitButton")));
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("login-error-message").props.children).toBe(t(key));
     });
   });
 });

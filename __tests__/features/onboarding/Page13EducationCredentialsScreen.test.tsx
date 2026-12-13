@@ -212,7 +212,6 @@ function makeDraft(educationLevel: string | null) {
     notificationPermissionStatus: null,
     locationPermissionStatus: null,
     phone_number: null,
-      faceSelfieUri: null,
     timestamps: { createdAt: '', updatedAt: '' },
   };
 }
