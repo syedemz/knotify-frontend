@@ -1081,8 +1081,26 @@
       }
     },
     "reels": {
-      "placeholderTitle": "ریلز جلد آ رہی ہیں",
-      "placeholderDescription": "مختصر ویڈیوز یہاں نظر آئیں گی۔"
+      "loadingA11y": "ریلز لوڈ ہو رہی ہیں",
+      "loadErrorTitle": "ریلز لوڈ نہیں ہو سکیں",
+      "loadErrorDescription": "کچھ غلط ہو گیا۔ دوبارہ کوشش کریں۔",
+      "playErrorTitle": "ریلز نہیں چل رہیں",
+      "playErrorDescription": "مسلسل کئی ریلز نہیں چل سکیں۔ دوبارہ کوشش کریں۔",
+      "offlineTitle": "آپ آف لائن ہیں",
+      "offlineDescription": "ریلز دیکھنے کے لیے انٹرنیٹ سے جڑیں۔",
+      "emptyTitle": "ابھی کوئی ریل نہیں",
+      "emptyDescription": "تھوڑی دیر بعد دوبارہ دیکھیں۔",
+      "retry": "دوبارہ کوشش کریں",
+      "openInYouTube": "یوٹیوب میں کھولیں",
+      "openFailed": "یوٹیوب نہیں کھل سکا۔ دوبارہ کوشش کریں۔",
+      "mute": "آواز بند کریں",
+      "unmute": "آواز چالو کریں",
+      "next": "اگلی",
+      "play": "چلائیں",
+      "dataSaverOn": "ڈیٹا سیور: آن",
+      "dataSaverOff": "ڈیٹا سیور: آف",
+      "dataSaverHint": "آن ہونے پر ریل آپ کے چلانے پر ہی شروع ہوتی ہے۔",
+      "playerA11y": "ریل ویڈیو"
     }
   }
 }

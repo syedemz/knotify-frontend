@@ -18,6 +18,11 @@ jest.mock('react-native-safe-area-context', () => {
 
 jest.mock('@/services/api/endpoints', () => ({
   newsApi: { getPage: jest.fn(() => new Promise(() => {})) },
+  reelsApi: { getPage: jest.fn(() => new Promise(() => {})) },
+}));
+
+jest.mock('@react-navigation/native', () => ({
+  useIsFocused: () => true,
 }));
 
 import React from 'react';

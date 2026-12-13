@@ -285,3 +285,63 @@ Prerequisites: Android phone on USB with developer options and USB debugging on;
   date, killing"); that dropped the Metro `adb reverse tcp:8081` and caused a white screen / "Unable to load
   script". `adb root` also restarts adbd and clears reverses. Re-run `adb reverse tcp:8081 tcp:8081` after either.
 - Metro was never stopped or restarted by this story. The background bundle build took about 60 s on first load.
+
+## 2026-12-13 19:20 18.F6.2 reels screen results (emulator)
+
+Built: `src/features/social/components/{ReelsFeed,ReelPage,ReelPlayer,YouTubeReelPlayer}.tsx`, `src/features/social/reels/*`
+(`useReelsFeed`, `seenReels`, `reelsPaging`, `reelsPlayerHtml`, `useAppActive`). The prototype folder, its dev entry button and its test were deleted.
+
+### Owner decisions applied (2026-12-13)
+1. Navigation: swipe on the strip below the video, the "Next" button, and the pager also pages when a swipe starts anywhere outside the player.
+   Swipe on the video itself is not part of this story. The native `RNCWebView.onTouchEvent` patch is deferred (context.md, Follow-up tickets).
+2. Sound on by default (`autoplay:1`, unmuted); mute toggle below the player. The mute choice carries over to the next reels.
+3. Time to playback: see below, target NOT met on the emulator.
+4. Exactly one WebView exists (the current, settled page). Leaving a page, the tab, the screen or the app unmounts it. "Prepare next" is not built (no dev switch either): two mounted players caused ANRs in 18.F6.1.
+5. Prototype removed.
+
+### Environment
+Emulator `emulator-5554` (Pixel 6 Pro, Android 14, software GPU), dev build connected to the already running Metro, signed in against dev.
+`GET /v1/reels` on dev returned `{ reels: [], next_cursor: null }` (checked with a temporary log of the real response), so the screen shows its
+"No reels yet" empty state against the real dev backend today. Everything below was measured with a TEMPORARY, uncommitted mock of
+`reelsApi.getPage` returning 60 reels built from the 10 verified prototype Shorts ids (6 pages of 10, cursor = offset). The mock is removed from the commit.
+
+### Time to playback (mount to first PLAYING, mock feed, no prepared player)
+- Clean 30-reel run, 29 reels measured: ready median 1150 ms (945 to 1576), first PLAYING median 3089 ms (2672 to 5585; 26 of 29 between 2.7 and 3.6 s).
+  A second, smaller run (8 reels, no uiautomator polling on the device): median 2.84 s (2.38 to 3.40 s). The 18.F6.1 prototype measured about 2.4 s.
+- **The owner target of about 1 s is NOT met.** About 1.1 s goes to WebView + page + IFrame API start, the remaining 1.6 to 2 s is YouTube
+  fetching the manifest and first video bytes after `playVideo()`.
+- Speed-ups applied (cheap and safe): `autoplay:1` plus `playVideo()` in `onReady` (no tap), `preconnect` hints for youtube.com and i.ytimg.com, the API script
+  declared statically in the page (found by the parser, not appended by script), the player mounted in the same render pass in which the page settles (no extra timer), `mediaPlaybackRequiresUserAction={false}`.
+  No measurable gain over the prototype on the emulator (noise is about 0.5 s).
+- Tried and dropped: the plain `<iframe src=".../embed/ID?enablejsapi=1&autoplay=1">` driven over the player's `postMessage` channel (skips the API script round trip). Median to playing
+  2.72 s on 9 reels vs 2.84 s, i.e. within noise, and it relies on an undocumented message protocol, so it was reverted.
+- Remaining idea that could reach about 1.5 s (not built, needs phone testing and a design change): ONE long-lived WebView reused for all reels with `loadVideoById` (saves the 1.1 s WebView + page start),
+  hidden while the pager moves. Logged as a follow-up ticket.
+
+### Memory over 30 reels (`dumpsys meminfo com.knotify.app`, one player mounted, Next every 5 s, 0 ANRs, 0 player errors)
+
+| reel | app TOTAL PSS | Native heap | Java heap | WebView renderer process |
+|------|---------------|-------------|-----------|--------------------------|
+| 1    | 869 MB        | 623 MB      | 27 MB     | 229 MB                   |
+| 10   | 869 MB        | 625 MB      | 29 MB     | 253 MB                   |
+| 20   | 862 MB        | 624 MB      | 19 MB     | 292 MB                   |
+| 30   | 866 MB        | 627 MB      | 19 MB     | 294 MB                   |
+
+App process flat (within 7 MB, no climb). The WebView renderer process grew 229 to 292 MB over the first 20 reels and then stayed (294 at reel 30), so it plateaus rather than climbing
+without end, but it is a number for the owner to compare on the phone. An earlier 30-reel attempt on the same build showed the same flat app PSS (846 to 852 MB).
+
+### Behaviour checks on the emulator
+- Swipe on the strip: a fast fling of about a page height pages up and down (verified both directions). A short or slow drag (under half a page) snaps back, which is normal paging.
+  Swipe up starting ON the video did not page (consistent with 18.F6.1); one swipe down that started on the video did page once, not relied on.
+- Next button works (30 taps in a row), counts as seen, loads the next page of 10 when 3 are left ahead.
+- Home key: the player is unmounted (the `ready` event fires again with a fresh mount when the app comes back, same app process); switching to the Explore tab and back does the same.
+  There is no audio from a background app because no WebView exists.
+- Data saver and mute toggles verified visually; the Play button appears below the player when data saver is on.
+- Not verified on the emulator (covered by Jest only): 3-failure error state, removed/blocked video codes, restart with a new seed (the real data has no reels and the mock never fails).
+- First 30-reel attempt stalled around reel 9 with data saver showing "on" and no player; it did not repeat in two later runs and was not explained (the toggle is only changed by a tap on it).
+
+### Data saver signal and limitation
+`@react-native-community/netinfo` 12.0.1 exposes `details.isConnectionExpensive` (Android `isActiveNetworkMetered`) but nothing about Android's Data Saver mode. A metered connection must
+still autoplay, so the metered flag is not used to stop playback. Data saver is therefore an in-app switch under the player ("Data saver: on/off"), kept in memory only and off at every app start. With it on, no WebView is created until the user taps Play, so no video data is fetched.
+Limitation: it does not follow the phone's own Data Saver setting; that would need a small native module (follow-up ticket).
+

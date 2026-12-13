@@ -1081,8 +1081,26 @@
       }
     },
     "reels": {
-      "placeholderTitle": "Reels are coming",
-      "placeholderDescription": "Short videos will appear here."
+      "loadingA11y": "Loading reels",
+      "loadErrorTitle": "Couldn't load reels",
+      "loadErrorDescription": "Something went wrong. Try again.",
+      "playErrorTitle": "Reels won't play",
+      "playErrorDescription": "Several reels in a row couldn't be played. Try again.",
+      "offlineTitle": "You're offline",
+      "offlineDescription": "Connect to the internet to watch reels.",
+      "emptyTitle": "No reels yet",
+      "emptyDescription": "Check back in a moment.",
+      "retry": "Try again",
+      "openInYouTube": "Open in YouTube",
+      "openFailed": "Couldn't open YouTube. Try again.",
+      "mute": "Mute",
+      "unmute": "Unmute",
+      "next": "Next",
+      "play": "Play",
+      "dataSaverOn": "Data saver: on",
+      "dataSaverOff": "Data saver: off",
+      "dataSaverHint": "When on, a reel starts only after you tap Play.",
+      "playerA11y": "Reel video"
     }
   }
 }

@@ -57,6 +57,7 @@ describe('photo rules — nothing persists a photo on the device', () => {
     'src/services/push/expoPush.ts', // device id
     'src/state/onboardingCompletion/OnboardingCompletionProvider.tsx', // completion flag
     'src/features/photos/storage/publicPhotosConfirmStorage.ts', // one "confirmed" flag per account, no photo data
+    'src/features/social/reels/seenReels.ts', // last 500 reel ids (<source>#<external_id>) the feed already showed; no URLs, titles or names
   ];
 
   it('given src/, then only the known writers touch device storage', () => {

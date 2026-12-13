@@ -17,13 +17,13 @@ import React, { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { EmptyState, Heading, Row, Text, TouchableArea } from '@/components';
+import { Heading, Row, Text, TouchableArea } from '@/components';
 import { t } from '@/labels';
 import type { LabelKey } from '@/labels/labels.types';
 import type { NewsCategory } from '@/types/api/News';
 
 import { NewsList } from '../components/NewsList';
-import { ReelsPrototypeScreen } from '../prototype/ReelsPrototypeScreen';
+import { ReelsFeed } from '../components/ReelsFeed';
 
 /** The three in-screen subtabs. Order: Kashmir News | International News | Reels. */
 type SubtabKey = 'kashmirNews' | 'internationalNews' | 'reels';
@@ -49,8 +49,6 @@ const NEWS_CATEGORIES: Record<'kashmirNews' | 'internationalNews', NewsCategory>
 export function SocialHomeScreen(): React.ReactElement {
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState<SubtabKey>('kashmirNews');
-  // PROTOTYPE(18.F6.1) — replaced by 18.F6.2.
-  const [showReelsPrototype, setShowReelsPrototype] = useState(false);
 
   const handleSelect = useCallback((key: SubtabKey) => {
     setActiveTab(key);
@@ -81,25 +79,8 @@ export function SocialHomeScreen(): React.ReactElement {
       </Row>
 
       <View testID={`social-body-${activeTab}`} style={styles.body}>
-        {activeTab === 'reels' && showReelsPrototype ? (
-          <ReelsPrototypeScreen />
-        ) : activeTab === 'reels' ? (
-          <>
-            {__DEV__ ? (
-              <TouchableArea
-                onPress={() => setShowReelsPrototype(true)}
-                accessibilityLabel="Open reels player prototype"
-                testID="social-reels-prototype-open"
-              >
-                <Text variant="label.md" color="brand">Reels player prototype (dev only)</Text>
-              </TouchableArea>
-            ) : null}
-            <EmptyState
-            title={t('social.reels.placeholderTitle')}
-            description={t('social.reels.placeholderDescription')}
-            accessibilityLabel={t('social.reels.placeholderTitle')}
-          />
-          </>
+        {activeTab === 'reels' ? (
+          <ReelsFeed />
         ) : (
           <NewsList category={NEWS_CATEGORIES[activeTab]} />
         )}

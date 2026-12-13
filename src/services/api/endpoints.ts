@@ -35,6 +35,7 @@ import type {
   PhotoSettingsPatch,
 } from '@/types/api/DisplayPhoto';
 import type { NewsCategory, NewsPage } from '@/types/api/News';
+import type { ReelsPage } from '@/types/api/Reels';
 import type { FiltersPayload } from '@/types/api/DeckFilterPreferences';
 import type {
   IdentityDocumentSlot,
@@ -702,6 +703,35 @@ export const newsApi = {
         category,
         ...(cursor !== undefined && { cursor }),
         ...(seed !== undefined && { seed }),
+      },
+    }),
+} as const;
+
+// ── Reels ────────────────────────────────────────────────────────────────────
+
+/** Parameters of {@link reelsApi.getPage}. */
+export interface ReelsPageParams {
+  /** Previous page's `next_cursor`, passed back unchanged. */
+  readonly cursor?: string;
+  /** Starts a new order; only for a first page (no cursor). */
+  readonly seed?: string;
+  /** 1 to 20; the server default is 10. */
+  readonly limit?: number;
+}
+
+/**
+ * Typed helper for `GET /v1/reels` (backend story 16.F6.1).
+ */
+export const reelsApi = {
+  /** One page of the seeded reels feed. */
+  getPage: ({ cursor, seed, limit }: ReelsPageParams = {}): Promise<ReelsPage> =>
+    request<ReelsPage>({
+      method: 'GET',
+      path: '/reels',
+      query: {
+        ...(cursor !== undefined && { cursor }),
+        ...(seed !== undefined && { seed }),
+        ...(limit !== undefined && { limit }),
       },
     }),
 } as const;
