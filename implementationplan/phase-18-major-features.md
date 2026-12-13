@@ -1,6 +1,6 @@
 phase: 18
 title: Major features — Google sign-in, real photos with blur/avatar privacy, ID document page, Social tab (news + reels)
-last_updated: 2026-12-13 (brainstorm fixes: 18.F7.1 no longer waits on deferred backend:16.F1.4; absolute avatar source path; F2.2 names actor_display_photo + deck/search results; real-phone / real-Google ACs split into subagent (emulator) work + owner checkpoints; legal and error copy shipped as placeholders; require_identity_document flag moved to notes; Google redirect URI confirmed added by owner; earlier same day: 18.F1.1/18.F1.2/18.F6.3 aligned with the backend as built: Cognito domain value, all six pre-sign-up error codes, first-login retry text not yet confirmed (match loosely, record it), Instagram placeholder title/author hidden; created 2026-12-11; 2026-12-13 order follows backend deployment groups, async photo processing, Instagram hand-picked; not started)
+last_updated: 2026-12-13 (18.F2.1 done: avatar WebPs + src/config/avatars.ts + native modules + knotify scheme; brainstorm fixes: 18.F7.1 no longer waits on deferred backend:16.F1.4; absolute avatar source path; F2.2 names actor_display_photo + deck/search results; real-phone / real-Google ACs split into subagent (emulator) work + owner checkpoints; legal and error copy shipped as placeholders; require_identity_document flag moved to notes; Google redirect URI confirmed added by owner; earlier same day: 18.F1.1/18.F1.2/18.F6.3 aligned with the backend as built: Cognito domain value, all six pre-sign-up error codes, first-login retry text not yet confirmed (match loosely, record it), Instagram placeholder title/author hidden; created 2026-12-11; 2026-12-13 order follows backend deployment groups, async photo processing, Instagram hand-picked; not started)
 
 context_summary: |
   Phase 18 is the last large phase. Source of requirements:
@@ -160,7 +160,7 @@ stories:
   - id: 18.F2.1
     title: Avatar images and key map
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 214
     depends_on: []
     acceptance_criteria:

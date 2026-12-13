@@ -1,6 +1,7 @@
 {
   "expo": {
     "name": "Knotify",
+    "scheme": "knotify",
     "slug": "knotify-frontend",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -58,7 +59,8 @@
             "minSdkVersion": 26
           }
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "extra": {
       "eas": {
