@@ -105,7 +105,8 @@ export function BlockedCard({ profile, onPress, testID }: BlockedCardProps): Rea
   // gender-appropriate placeholder (same pattern as DeckCard /
   // CandidateHero / Avatar). Solid bg.surface remains the last-resort
   // fallback when both sex and photo_url are missing.
-  const rawPath: string | undefined = profile.photo_url ?? undefined;
+  // TODO(18.F2.3): render display_photo through UserPhoto; photo_url no longer exists.
+  const rawPath: string | undefined = undefined;
   const sex =
     profile.sex === 'Male' || profile.sex === 'Female'
       ? (profile.sex as Sex)

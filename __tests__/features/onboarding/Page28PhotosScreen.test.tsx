@@ -430,7 +430,33 @@ describe('Page28PhotosScreen — AC (i) + (ii): image pick triggers upload', () 
     expect(mockUploadPhoto).toHaveBeenCalledWith(
       expect.objectContaining({ uri: 'content://photo/new' }),
       'profile_image',
+      expect.any(Function),
     );
+  });
+
+  it('given the server is processing the photo, then the tile shows the processing label', async () => {
+    mockRequestMediaLibraryPermission.mockResolvedValueOnce('granted');
+    mockLaunchImageLibraryAsync.mockResolvedValueOnce({
+      canceled: false,
+      assets: [{ uri: 'content://photo/new', mimeType: 'image/jpeg', fileName: 'photo.jpg', width: 100, height: 100, type: 'image', base64: null, exif: null }],
+    });
+    mockUploadPhoto.mockImplementationOnce(
+      (_file: unknown, _kind: unknown, onPhase: (phase: string) => void) => {
+        onPhase('processing');
+        return new Promise<string>(() => undefined);
+      },
+    );
+
+    renderScreen();
+
+    const tiles = screen.getAllByLabelText(TILE_EMPTY_LABEL);
+    const firstTile = tiles[0];
+    if (firstTile === undefined) throw new Error('No tiles found');
+    await act(async () => {
+      fireEvent.press(firstTile);
+    });
+
+    expect(screen.getByText(t('onboarding.photos.processingLabel'))).toBeTruthy();
   });
 
   it('given upload succeeds, then setProfileImageKeys is called with the objectKey', async () => {
@@ -943,6 +969,10 @@ describe('Page28PhotosScreen — uploads gated on the early sex save', () => {
     });
 
     expect(screen.getByText(t('onboarding.photos.uploadError_sex_not_configured'))).toBeTruthy();
-    expect(mockUploadPhoto).toHaveBeenCalledWith({ uri: 'content://photo/new', fileName: 'photo.png' }, 'profile_image');
+    expect(mockUploadPhoto).toHaveBeenCalledWith(
+      { uri: 'content://photo/new', fileName: 'photo.png' },
+      'profile_image',
+      expect.any(Function),
+    );
   });
 });

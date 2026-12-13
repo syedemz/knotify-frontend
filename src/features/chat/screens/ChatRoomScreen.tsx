@@ -713,7 +713,8 @@ export function ChatRoomScreen(): React.ReactElement {
 
   // ── Derived values from resolved profile ───────────────────────────────────
 
-  const photoPath = profile.photo_url ?? '';
+  // TODO(18.F2.3): render display_photo through UserPhoto; photo_url no longer exists.
+  const photoPath = '';
   const fullName = `${profile.first_name} ${profile.last_name}`;
   const hasText = composerText.trim().length > 0;
 

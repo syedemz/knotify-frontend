@@ -1,0 +1,43 @@
+import { photoCacheKey, pickPhotoFile } from '@/Helper/photoSource';
+import type { PhotoDisplayPhoto } from '@/types/api/DisplayPhoto';
+
+const CLEAR: PhotoDisplayPhoto = {
+  kind: 'photo',
+  photo_id: 'p1',
+  blurred: false,
+  urls: { thumb: 'u-thumb', card: 'u-card', full: 'u-full' },
+  expires_at: '2026-12-13T14:45:00Z',
+};
+const BLURRED: PhotoDisplayPhoto = {
+  ...CLEAR,
+  blurred: true,
+  urls: { thumb: 'b-thumb', card: 'b-card' },
+};
+
+describe('photoCacheKey', () => {
+  it('given the same photo, when blurred and clear, then the keys differ', () => {
+    expect(photoCacheKey('p1', true, 'card')).not.toBe(photoCacheKey('p1', false, 'card'));
+  });
+
+  it('given the same photo, when sizes differ, then the keys differ', () => {
+    expect(photoCacheKey('p1', false, 'thumb')).not.toBe(photoCacheKey('p1', false, 'card'));
+  });
+
+  it('given a renewed URL, then the key is unchanged because it never includes the URL', () => {
+    expect(photoCacheKey(CLEAR.photo_id, CLEAR.blurred, 'card')).toBe('p1:clear:card');
+  });
+});
+
+describe('pickPhotoFile', () => {
+  it.each([
+    ['thumb', 'u-thumb'],
+    ['card', 'u-card'],
+    ['full', 'u-full'],
+  ] as const)('given a clear photo, when size is %s, then the %s file is used', (size, uri) => {
+    expect(pickPhotoFile(CLEAR, size)).toEqual({ size, uri });
+  });
+
+  it('given a blurred photo, when full is asked, then it falls back to card', () => {
+    expect(pickPhotoFile(BLURRED, 'full')).toEqual({ size: 'card', uri: 'b-card' });
+  });
+});

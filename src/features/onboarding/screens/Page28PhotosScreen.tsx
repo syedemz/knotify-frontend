@@ -66,13 +66,14 @@ type Props = NativeStackScreenProps<OnboardingStackParamList, 'Page28PhotosScree
  * Per-tile upload state discriminated union.
  *
  * - `empty`     — no image selected.
- * - `uploading` — image picked and upload is in-flight.
+ * - `uploading` — image picked and upload is in-flight; `processing` is `true`
+ *   once the bytes are with the server and it is making the final files.
  * - `uploaded`  — upload succeeded; `objectKey` is the S3 key.
  * - `failed`    — upload failed; `errorCode` identifies the failure mode.
  */
 export type TileState =
   | { kind: 'empty' }
-  | { kind: 'uploading'; localUri: string }
+  | { kind: 'uploading'; localUri: string; processing: boolean }
   | { kind: 'uploaded'; localUri: string; objectKey: string }
   | { kind: 'failed'; localUri: string; errorCode: PhotoUploadErrorCode };
 
@@ -99,6 +100,14 @@ function uploadErrorLabel(code: PhotoUploadErrorCode): string {
       return t('onboarding.photos.uploadError_sex_not_configured');
     case 'image_conversion_failed':
       return t('onboarding.photos.uploadError_image_conversion_failed');
+    case 'invalid_image':
+      return t('onboarding.photos.uploadError_invalid_image');
+    case 'photo_limit_reached':
+      return t('onboarding.photos.uploadError_photo_limit_reached');
+    case 'processing_failed':
+      return t('onboarding.photos.uploadError_processing_failed');
+    case 'processing_timeout':
+      return t('onboarding.photos.uploadError_processing_timeout');
   }
 }
 
@@ -252,12 +261,20 @@ export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
       // Transition tile to uploading.
       setTiles((prev) => {
         const next = [...prev];
-        next[tileIndex] = { kind: 'uploading', localUri };
+        next[tileIndex] = { kind: 'uploading', localUri, processing: false };
         return next;
       });
 
       try {
-        const objectKey = await uploadPhoto({ uri: localUri, fileName }, 'profile_image');
+        // The gallery flow returns the photo id; F2.4 rebuilds this page on it.
+        const objectKey = await uploadPhoto({ uri: localUri, fileName }, 'profile_image', (phase) => {
+          if (phase !== 'processing') return;
+          setTiles((prev) => {
+            const next = [...prev];
+            next[tileIndex] = { kind: 'uploading', localUri, processing: true };
+            return next;
+          });
+        });
 
         setTiles((prev) => {
           const next = [...prev];
@@ -470,7 +487,11 @@ export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
               {tile.kind === 'uploading' && (
                 <View
                   style={styles.tileOverlay}
-                  accessibilityLabel={t('onboarding.photos.uploadingAccessibility').replace(
+                  accessibilityLabel={t(
+                    tile.processing
+                      ? 'onboarding.photos.processingAccessibility'
+                      : 'onboarding.photos.uploadingAccessibility',
+                  ).replace(
                     '{{index}}',
                     String(index + 1),
                   )}
@@ -481,6 +502,11 @@ export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
                     size="small"
                     color={theme.colors.text.inverse}
                   />
+                  {tile.processing && (
+                    <Text variant="caption" color="inverse">
+                      {t('onboarding.photos.processingLabel')}
+                    </Text>
+                  )}
                 </View>
               )}
 

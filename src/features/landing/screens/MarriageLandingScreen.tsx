@@ -174,8 +174,9 @@ function toUiDeck(backend: DeckProfile): DummyDeckProfile {
     last_name: backend.last_name,
     sex: backend.sex,
     age: backend.age,
-    chosen_profile_avatar: backend.chosen_profile_avatar,
-    photo_url: backend.photo_url,
+    // TODO(18.F2.3): carry backend.display_photo to UserPhoto instead of these dummy fields.
+    chosen_profile_avatar: b.chosen_profile_avatar ?? null,
+    photo_url: b.photo_url ?? '',
     current_residence_city: backend.current_residence_city,
     current_residence_country: backend.current_residence_country,
     resident_country_code: backend.resident_country_code,

@@ -434,6 +434,12 @@
       "uploadError_file_too_large": "Photo is too large to upload. Please choose a smaller image.",
       "uploadError_sex_not_configured": "Upload failed: your profile isn't ready yet. Please go back and try again.",
       "uploadError_image_conversion_failed": "Upload failed: could not prepare the photo. Please choose another one.",
+      "uploadError_invalid_image": "Upload failed: this file is not a usable photo. Please choose another one.",
+      "uploadError_photo_limit_reached": "You already have 6 photos. Remove one to add another.",
+      "uploadError_processing_failed": "Upload failed: we could not process the photo. Tap to retry.",
+      "uploadError_processing_timeout": "Processing is taking too long. Tap to retry.",
+      "processingLabel": "Processing",
+      "processingAccessibility": "Processing photo {{index}}",
       "continueDisabledUploading": "Please wait for all photos to finish uploading.",
       "continueDisabledError": "Please retry or remove failed photos before continuing.",
       "retryLabel": "Retry"

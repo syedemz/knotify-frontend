@@ -227,7 +227,8 @@ export function AppTabs(): React.JSX.Element {
   // lucide icon.
   const { profile } = useOwnProfile();
   const menuAvatarSource = resolvePhotoOrGenderPlaceholder(
-    profile?.photo_url ?? undefined,
+    // TODO(18.F2.3): render display_photo through UserPhoto; photo_url no longer exists.
+    undefined,
     profile?.sex ?? undefined,
   );
 

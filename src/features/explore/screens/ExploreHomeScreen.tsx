@@ -261,7 +261,8 @@ export function ExploreHomeScreen(): React.ReactElement {
       // calls resolveDummyPhoto() internally. Pre-resolving here to a
       // require handle and String()-ing it produces "12" which Avatar
       // treats as a broken remote URL and falls back to the "?" initial.
-      const photoPath = item.photo_url ?? '';
+      // TODO(18.F2.3): render display_photo through UserPhoto; photo_url no longer exists.
+      const photoPath = '';
       const fullName = `${item.first_name} ${item.last_name}`;
 
       return (
@@ -570,7 +571,8 @@ function IncomingRequestRow({
   const fullName = firstName.length > 0 || lastName.length > 0
     ? `${firstName} ${lastName}`.trim()
     : '';
-  const photoUri = profile?.photo_url ?? '';
+  // TODO(18.F2.3): render display_photo through UserPhoto; photo_url no longer exists.
+  const photoUri = '';
 
   return (
     <Row paddingX="lg" paddingY="md" gap="md" align="center" justify="space-between">

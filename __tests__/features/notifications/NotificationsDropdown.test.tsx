@@ -61,7 +61,7 @@ function makeNotification(overrides: Partial<AppNotification> = {}): AppNotifica
     notification_id: 'notif-1',
     type: 'friend_request_received',
     actor_user_id: 'user-abc',
-    actor_photo_url: null,
+    actor_display_photo: { kind: 'default' },
     actor_first_name: 'Zara',
     room_id: null,
     created_at: new Date().toISOString(),
@@ -278,7 +278,7 @@ describe('NotificationsDropdown — row content', () => {
 
   it('given an actor without a photo, shows the first-name initial', () => {
     renderDropdown({
-      notifications: [makeNotification({ actor_first_name: 'Emad', actor_photo_url: null })],
+      notifications: [makeNotification({ actor_first_name: 'Emad', actor_display_photo: { kind: 'default' } })],
     });
 
     expect(screen.getByText('E')).toBeTruthy();

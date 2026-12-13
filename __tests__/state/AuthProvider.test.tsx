@@ -40,6 +40,18 @@ jest.mock("@/services/auth/cognitoClient", () => ({
   },
 }));
 
+// ── image cache mock ───────────────────────────────────────────────────────
+
+const mockClearMemoryCache = jest.fn();
+const mockClearDiskCache = jest.fn(() => Promise.resolve(true));
+
+jest.mock("expo-image", () => ({
+  Image: {
+    clearMemoryCache: () => mockClearMemoryCache(),
+    clearDiskCache: () => mockClearDiskCache(),
+  },
+}));
+
 // ── queryClient mock ───────────────────────────────────────────────────────
 
 const mockQueryClientClear = jest.fn();
@@ -307,6 +319,25 @@ describe("AuthProvider signOut", () => {
     });
 
     expect(mockQueryClientClear).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("AuthProvider signOut clears the image cache", () => {
+  it("given an authenticated session, when signOut is called, then expo-image's memory and disk caches are both cleared", async () => {
+    mockRefreshSession.mockResolvedValue(MOCK_TOKENS);
+
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper() });
+
+    await waitFor(() => {
+      expect(result.current.status).toBe("authenticated");
+    });
+
+    await act(async () => {
+      await result.current.signOut();
+    });
+
+    expect(mockClearMemoryCache).toHaveBeenCalledTimes(1);
+    expect(mockClearDiskCache).toHaveBeenCalledTimes(1);
   });
 });
 

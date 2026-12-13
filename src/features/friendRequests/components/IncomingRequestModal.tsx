@@ -148,10 +148,10 @@ export function IncomingRequestModal({
 
   // ── Derived display values ──────────────────────────────────────────────────
 
-  // Photo URI: prefer photos[0] over photo_url; Avatar resolves dummy-asset
+  // Photo URI: photos[0] of the dummy profile; Avatar resolves dummy-asset
   // registry lookups internally via resolveDummyPhoto.
-  const photoUri: string | undefined =
-    profile.photos?.[0] ?? profile.photo_url ?? undefined;
+  // TODO(18.F2.3): render display_photo through UserPhoto; photo_url no longer exists.
+  const photoUri: string | undefined = profile.photos?.[0];
 
   const fullName = `${profile.first_name} ${profile.last_name}`;
 

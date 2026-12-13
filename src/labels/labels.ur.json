@@ -434,6 +434,12 @@
       "uploadError_file_too_large": "تصویر بہت بڑی ہے۔ چھوٹی تصویر منتخب کریں۔",
       "uploadError_sex_not_configured": "اپلوڈ ناکام: آپ کی پروفائل ابھی تیار نہیں ہے۔ براہ کرم واپس جا کر دوبارہ کوشش کریں۔",
       "uploadError_image_conversion_failed": "اپلوڈ ناکام: تصویر تیار نہیں ہو سکی۔ براہ کرم دوسری تصویر منتخب کریں۔",
+      "uploadError_invalid_image": "اپلوڈ ناکام: یہ فائل قابل استعمال تصویر نہیں ہے۔ براہ کرم دوسری تصویر منتخب کریں۔",
+      "uploadError_photo_limit_reached": "آپ کی 6 تصاویر پہلے سے موجود ہیں۔ نئی تصویر کے لیے ایک ہٹائیں۔",
+      "uploadError_processing_failed": "اپلوڈ ناکام: تصویر پر کارروائی نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
+      "uploadError_processing_timeout": "کارروائی میں بہت وقت لگ رہا ہے۔ دوبارہ کوشش کریں۔",
+      "processingLabel": "کارروائی جاری ہے",
+      "processingAccessibility": "تصویر {{index}} پر کارروائی جاری ہے",
       "continueDisabledUploading": "براہ کرم تمام تصاویر اپلوڈ ہونے کا انتظار کریں۔",
       "continueDisabledError": "جاری رکھنے سے پہلے ناکام تصاویر کو دوبارہ کوشش کریں یا ہٹائیں۔",
       "retryLabel": "دوبارہ کوشش کریں"

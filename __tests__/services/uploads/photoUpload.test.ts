@@ -5,7 +5,7 @@
  *
  * (a) Happy-path: returns the `objectKey` from the presign response.
  * (b) `kind='selfie'` calls `photoPresignApi.presignSelfie` (POST /v1/profile/selfie).
- * (c) `kind='profile_image'` calls `photoPresignApi.presignPhoto` (POST /v1/profile/photos).
+ * (c) `kind='profile_image'` hands over to the gallery flow (`uploadGalleryPhoto`) and returns the photo id.
  * (d) Backend 400 (ApiError thrown by presign) → `PhotoUploadError` with
  *     `code === 'presign_failed'`.
  * (e) S3 503 response → `PhotoUploadError` with `code === 's3_put_failed'`.
@@ -23,13 +23,16 @@
 // the service under test, only through the `photoPresignApi` wrappers.
 
 const mockPresignSelfie = jest.fn();
-const mockPresignPhoto = jest.fn();
+const mockUploadGalleryPhoto = jest.fn();
 
 jest.mock('@/services/api/endpoints', () => ({
   photoPresignApi: {
     presignSelfie: (...args: unknown[]) => mockPresignSelfie(...args),
-    presignPhoto: (...args: unknown[]) => mockPresignPhoto(...args),
   },
+}));
+
+jest.mock('@/services/uploads/galleryUpload', () => ({
+  uploadGalleryPhoto: (...args: unknown[]) => mockUploadGalleryPhoto(...args),
 }));
 
 const mockConvertToUploadJpeg = jest.fn();
@@ -167,7 +170,7 @@ describe('uploadPhoto', () => {
         contentType: 'image/jpeg',
         fileName: FILE_SELFIE.fileName,
       });
-      expect(mockPresignPhoto).not.toHaveBeenCalled();
+      expect(mockUploadGalleryPhoto).not.toHaveBeenCalled();
     });
 
     it('returns the objectKey on success', async () => {
@@ -185,36 +188,20 @@ describe('uploadPhoto', () => {
   });
 
   describe('given kind="profile_image"', () => {
-    it('calls photoPresignApi.presignPhoto with the correct body', async () => {
-      mockPresignPhoto.mockResolvedValue({
-        uploadUrl: UPLOAD_URL,
-        objectKey: 'male/ProfileImages/user-id/photo.jpg',
-        expiresAt: '2026-12-04T00:00:00Z',
-      });
-      setupFetchMock();
+    it('hands the picked file and the phase callback to the gallery flow', async () => {
+      mockUploadGalleryPhoto.mockResolvedValue('photo-id-1');
+      const onPhase = jest.fn();
 
-      await uploadPhoto(FILE_PROFILE, 'profile_image');
+      await uploadPhoto(FILE_PROFILE, 'profile_image', onPhase);
 
-      expect(mockPresignPhoto).toHaveBeenCalledTimes(1);
-      expect(mockPresignPhoto).toHaveBeenCalledWith({
-        contentType: 'image/jpeg',
-        fileName: FILE_PROFILE.fileName,
-      });
+      expect(mockUploadGalleryPhoto).toHaveBeenCalledWith(FILE_PROFILE, onPhase);
       expect(mockPresignSelfie).not.toHaveBeenCalled();
     });
 
-    it('returns the objectKey on success', async () => {
-      const profileKey = 'male/ProfileImages/user-id/photo.jpg';
-      mockPresignPhoto.mockResolvedValue({
-        uploadUrl: UPLOAD_URL,
-        objectKey: profileKey,
-        expiresAt: '2026-12-04T00:00:00Z',
-      });
-      setupFetchMock();
+    it('returns the photo id on success', async () => {
+      mockUploadGalleryPhoto.mockResolvedValue('photo-id-1');
 
-      const result = await uploadPhoto(FILE_PROFILE, 'profile_image');
-
-      expect(result).toBe(profileKey);
+      await expect(uploadPhoto(FILE_PROFILE, 'profile_image')).resolves.toBe('photo-id-1');
     });
   });
 
@@ -326,10 +313,10 @@ describe('uploadPhoto', () => {
     };
 
     it('given a PNG pick, when uploaded, then it is converted first and the converted file is read and PUT', async () => {
-      mockPresignPhoto.mockResolvedValue(presignOk);
+      mockPresignSelfie.mockResolvedValue(presignOk);
       const mockedFetch = setupFetchMock();
 
-      await uploadPhoto({ uri: 'file:///picked/IMG_1.png', fileName: 'IMG_1.png' }, 'profile_image');
+      await uploadPhoto({ uri: 'file:///picked/IMG_1.png', fileName: 'IMG_1.png' }, 'selfie');
 
       expect(mockConvertToUploadJpeg).toHaveBeenCalledWith('file:///picked/IMG_1.png');
       const fetchedUrls = mockedFetch.mock.calls.map(([url]) => url);
@@ -345,19 +332,19 @@ describe('uploadPhoto', () => {
       ['noextension', 'noextension.jpg'],
       ['my.holiday.photo.png', 'my.holiday.photo.jpg'],
     ])('given fileName %s, when presigning, then fileName is %s and contentType is image/jpeg', async (given, expected) => {
-      mockPresignPhoto.mockResolvedValue(presignOk);
+      mockPresignSelfie.mockResolvedValue(presignOk);
       setupFetchMock();
 
-      await uploadPhoto({ uri: 'file:///picked/x', fileName: given }, 'profile_image');
+      await uploadPhoto({ uri: 'file:///picked/x', fileName: given }, 'selfie');
 
-      expect(mockPresignPhoto).toHaveBeenCalledWith({ contentType: 'image/jpeg', fileName: expected });
+      expect(mockPresignSelfie).toHaveBeenCalledWith({ contentType: 'image/jpeg', fileName: expected });
     });
 
     it('when uploaded, then the PUT always carries Content-Type image/jpeg', async () => {
-      mockPresignPhoto.mockResolvedValue(presignOk);
+      mockPresignSelfie.mockResolvedValue(presignOk);
       const mockedFetch = setupFetchMock();
 
-      await uploadPhoto({ uri: 'file:///picked/x.png', fileName: 'x.png' }, 'profile_image');
+      await uploadPhoto({ uri: 'file:///picked/x.png', fileName: 'x.png' }, 'selfie');
 
       const s3Call = mockedFetch.mock.calls.find(([url]) => url === UPLOAD_URL) as [string, RequestInit];
       expect((s3Call[1].headers as Record<string, string>)['Content-Type']).toBe('image/jpeg');
@@ -367,19 +354,19 @@ describe('uploadPhoto', () => {
       const failure = new Error('decode error');
       mockConvertToUploadJpeg.mockRejectedValue(failure);
 
-      await expect(uploadPhoto(FILE_PROFILE, 'profile_image')).rejects.toMatchObject({
+      await expect(uploadPhoto(FILE_SELFIE, 'selfie')).rejects.toMatchObject({
         code: 'image_conversion_failed',
         cause: failure,
       });
-      expect(mockPresignPhoto).not.toHaveBeenCalled();
+      expect(mockPresignSelfie).not.toHaveBeenCalled();
     });
   });
 
   describe('presign error mapping', () => {
     it('given 400 {"error":"sex_not_configured"}, then code is sex_not_configured', async () => {
-      mockPresignPhoto.mockRejectedValue(new ApiError(400, 'UNKNOWN', 'sex_not_configured', false));
+      mockPresignSelfie.mockRejectedValue(new ApiError(400, 'UNKNOWN', 'sex_not_configured', false));
 
-      await expect(uploadPhoto(FILE_PROFILE, 'profile_image')).rejects.toMatchObject({
+      await expect(uploadPhoto(FILE_SELFIE, 'selfie')).rejects.toMatchObject({
         code: 'sex_not_configured',
       });
     });
@@ -393,9 +380,9 @@ describe('uploadPhoto', () => {
     });
 
     it('given 400 unsupported_content_type, then code is presign_failed', async () => {
-      mockPresignPhoto.mockRejectedValue(new ApiError(400, 'UNKNOWN', 'unsupported_content_type', false));
+      mockPresignSelfie.mockRejectedValue(new ApiError(400, 'UNKNOWN', 'unsupported_content_type', false));
 
-      await expect(uploadPhoto(FILE_PROFILE, 'profile_image')).rejects.toMatchObject({
+      await expect(uploadPhoto(FILE_SELFIE, 'selfie')).rejects.toMatchObject({
         code: 'presign_failed',
       });
     });
@@ -405,13 +392,13 @@ describe('uploadPhoto', () => {
 describe('uploadPhoto — S3 PUT body (regression: Expo fetch Content-Type override)', () => {
   it('sends a Uint8Array body (not a Blob) with Content-Type image/jpeg and the SSE header', async () => {
     const mockedFetch = setupFetchMock();
-    mockPresignPhoto.mockResolvedValue({
+    mockPresignSelfie.mockResolvedValue({
       uploadUrl: UPLOAD_URL,
       objectKey: 'hash/ProfileImages/photo.jpg',
       expiresAt: '2026-12-04T00:00:00Z',
     });
 
-    await uploadPhoto(FILE_PROFILE, 'profile_image');
+    await uploadPhoto(FILE_SELFIE, 'selfie');
 
     const putCall = mockedFetch.mock.calls.find(
       ([, init]) => (init as RequestInit | undefined)?.method === 'PUT',

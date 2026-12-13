@@ -21,6 +21,7 @@
 import { photoPresignApi } from '@/services/api/endpoints';
 import { ApiError } from '@/services/api/errors';
 import { convertToUploadJpeg } from './convertToJpeg';
+import { uploadGalleryPhoto, type UploadPhase } from './galleryUpload';
 import { PhotoUploadError } from '@/types/PhotoUploadError';
 
 /** The only content type the backend presign and S3 bucket policy accept. */
@@ -69,8 +70,9 @@ function toJpegFileName(fileName: string): string {
 /**
  * Discriminates between a registration selfie and a profile gallery image.
  *
- * - `'selfie'`         → `POST /v1/profile/selfie`  → `Selfie/` S3 prefix.
- * - `'profile_image'`  → `POST /v1/profile/photos`  → `ProfileImages/` S3 prefix.
+ * - `'selfie'`         → `POST /v1/profile/selfie`  → `Selfie/` S3 prefix (presigned PUT).
+ * - `'profile_image'`  → `POST /v1/profile/gallery` → presigned POST, then processing
+ *   (see {@link uploadGalleryPhoto}).
  */
 export type PhotoKind = 'selfie' | 'profile_image';
 
@@ -85,14 +87,15 @@ export type PhotoKind = 'selfie' | 'profile_image';
  * 3. PUT the bytes to `uploadUrl` with the required S3 headers.
  * 4. Return `objectKey` on success.
  *
- * @param file       - The local file descriptor (uri, fileName).
- * @param kind       - Whether this is a `'selfie'` or a `'profile_image'`.
- * @param onProgress - Optional progress callback. Stubbed — RN `fetch` does
- *   not expose upload progress reliably. The parameter is accepted so callers
- *   can be wired up without a code change once a streaming solution is
- *   available. // TODO(progress): implement once a reliable RN upload-progress
- *   API is available (e.g. via XMLHttpRequest or a native module).
- * @returns The S3 object key — persist this in the draft profile.
+ * For `'profile_image'` the gallery flow runs instead of steps 1-4 and the
+ * returned value is the new photo's id (the server already holds the photo;
+ * nothing has to be sent in a profile PATCH).
+ *
+ * @param file    - The local file descriptor (uri, fileName).
+ * @param kind    - Whether this is a `'selfie'` or a `'profile_image'`.
+ * @param onPhase - Called with `'uploading'`, then `'processing'` while the
+ *   server works on a gallery photo. Never called for a selfie.
+ * @returns The S3 object key of a selfie, or the photo id of a gallery photo.
  * @throws {PhotoUploadError} When any step of the pipeline fails:
  *   - `'image_conversion_failed'` — the image could not be decoded/re-encoded.
  *   - `'sex_not_configured'` — presign 400: the backend has no sex for the user.
@@ -104,11 +107,11 @@ export type PhotoKind = 'selfie' | 'profile_image';
 export async function uploadPhoto(
   file: PhotoFile,
   kind: PhotoKind,
-  // TODO(progress): wire up once RN exposes upload progress reliably.
-  onProgress?: (fraction: number) => void,
+  onPhase?: (phase: UploadPhase) => void,
 ): Promise<string> {
-  // Suppress unused-variable lint warning for the stubbed parameter.
-  void onProgress;
+  if (kind === 'profile_image') {
+    return uploadGalleryPhoto(file, onPhase);
+  }
 
   // ── Step 0: Convert to JPEG ──────────────────────────────────────────────
   let jpegUri: string;
@@ -131,10 +134,7 @@ export async function uploadPhoto(
       contentType: UPLOAD_CONTENT_TYPE,
       fileName: toJpegFileName(file.fileName),
     };
-    const presignResponse =
-      kind === 'selfie'
-        ? await photoPresignApi.presignSelfie(presignBody)
-        : await photoPresignApi.presignPhoto(presignBody);
+    const presignResponse = await photoPresignApi.presignSelfie(presignBody);
 
     uploadUrl = presignResponse.uploadUrl;
     objectKey = presignResponse.objectKey;

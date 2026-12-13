@@ -72,7 +72,8 @@ export function ChatListRow({ room, currentUserId, onPress }: ChatListRowProps):
   const profileQuery = useProfileQuery(counterpartUserId);
   const profile = profileQuery.data ?? null;
 
-  const photoPath = profile?.photo_url ?? '';
+  // TODO(18.F2.3): render display_photo through UserPhoto; photo_url no longer exists.
+  const photoPath = '';
   const firstName = profile?.first_name ?? '';
   const lastName = profile?.last_name ?? '';
   // Never show the raw user_id — leave the name blank while the profile

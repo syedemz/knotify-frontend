@@ -19,7 +19,7 @@ import { secureStorage } from '../auth/secureStorage';
 import { cognitoClient } from '../auth/cognitoClient';
 
 /** HTTP methods accepted by the API. */
-export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /**
  * Options accepted by {@link request}.

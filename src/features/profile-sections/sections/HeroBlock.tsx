@@ -58,7 +58,8 @@ export function HeroBlock({ profile, viewer }: HeroBlockProps): React.ReactEleme
     return null;
   }
 
-  const photoPath = profile.photos?.[0] ?? profile.photo_url ?? undefined;
+  // TODO(18.F2.3): render display_photo through UserPhoto; photo_url no longer exists.
+  const photoPath = profile.photos?.[0];
   // Fall back to the gender placeholder when no real photo exists — the user
   // hasn't uploaded yet (real photo pipeline lands in a later phase).
   const photoSource = resolvePhotoOrGenderPlaceholder(photoPath, profile.sex);

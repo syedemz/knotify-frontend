@@ -37,7 +37,7 @@ const STUB_BLOCKED_ENRICHED: BlockedUser = {
   last_name: 'Khan',
   age: 28,
   job_title: 'Software Engineer',
-  photo_url: undefined,
+  display_photo: { kind: 'default' },
   sex: 'Female',
 };
 

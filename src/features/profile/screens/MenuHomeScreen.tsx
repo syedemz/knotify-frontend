@@ -84,7 +84,8 @@ export function MenuHomeScreen(): React.ReactElement {
 
   const noop = useCallback(() => {}, []);
 
-  const avatarUri = profile?.photo_url ?? '';
+  // TODO(18.F2.3): render display_photo through UserPhoto; photo_url no longer exists.
+  const avatarUri = '';
   const firstName = profile?.first_name ?? '';
   const lastName = profile?.last_name ?? '';
   const fullName = `${firstName} ${lastName}`.trim() || t('myProfile.nameFallback');

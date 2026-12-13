@@ -511,7 +511,7 @@ describe("AppTabs — 17.F2.6 Explore tab dot", () => {
   it("given unread friend_request_accepted notification exists, when Explore tab icon renders, then dot is visible", () => {
     mockUseIncomingRequestsQuery.mockReturnValue({ data: [] });
     mockUseNotificationsQuery.mockReturnValue({
-      data: [{ notification_id: 'n1', type: 'friend_request_accepted', actor_user_id: 'u1', actor_photo_url: null, actor_first_name: 'Alice', room_id: null, created_at: '', read_at: null }],
+      data: [{ notification_id: 'n1', type: 'friend_request_accepted', actor_user_id: 'u1', actor_display_photo: { kind: 'default' }, actor_first_name: 'Alice', room_id: null, created_at: '', read_at: null }],
     });
     renderAppTabs();
     const { queryByTestId } = renderTabIcon("Explore");
@@ -529,7 +529,7 @@ describe("AppTabs — 17.F2.6 Explore tab dot", () => {
   it("given friend_request_accepted notification with read_at set, when Explore tab icon renders, then dot is NOT visible (already read)", () => {
     mockUseIncomingRequestsQuery.mockReturnValue({ data: [] });
     mockUseNotificationsQuery.mockReturnValue({
-      data: [{ notification_id: 'n1', type: 'friend_request_accepted', actor_user_id: 'u1', actor_photo_url: null, actor_first_name: 'Alice', room_id: null, created_at: '', read_at: '2026-12-03T00:00:00.000Z' }],
+      data: [{ notification_id: 'n1', type: 'friend_request_accepted', actor_user_id: 'u1', actor_display_photo: { kind: 'default' }, actor_first_name: 'Alice', room_id: null, created_at: '', read_at: '2026-12-03T00:00:00.000Z' }],
     });
     renderAppTabs();
     const { queryByTestId } = renderTabIcon("Explore");

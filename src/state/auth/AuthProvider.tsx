@@ -35,6 +35,7 @@ import type { SignInOutput } from 'aws-amplify/auth';
 import { cognitoClient, type SessionTokens } from '@/services/auth/cognitoClient';
 import type { SignInInput } from '@/services/auth/cognitoClient';
 import { registerForPushNotifications } from '@/services/push/expoPush';
+import { clearPhotoCache } from '@/services/photos/clearPhotoCache';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -259,6 +260,10 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
       queryClient.clear();
       setSession(null);
       setStatus('unauthenticated');
+      // Pictures of the signed-out account must not outlive it on the device.
+      clearPhotoCache().catch((err: unknown) => {
+        console.warn('[AuthProvider.signOut] could not clear the image cache', err);
+      });
     }
   }, [queryClient]);
 

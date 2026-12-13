@@ -19,13 +19,25 @@
  *                      or a network error occurred during the PUT.
  * - `file_too_large` — S3 returned HTTP 413 (payload exceeds the bucket policy
  *                      or the presigned-URL content-length cap).
+ * - `invalid_image`  — the server could not use the photo (not a usable image,
+ *                      or over 40 megapixels). Choose another photo.
+ * - `photo_limit_reached` — the user already has 6 photos.
+ * - `processing_failed` — the server failed unexpectedly while processing
+ *                      (`processing_failed`, `upload_missing`) or could not start
+ *                      the job (`processing_unavailable`). Trying again may work.
+ * - `processing_timeout` — still processing when the app gave up (60 s) or the
+ *                      server reported `processing_timeout`.
  */
 export type PhotoUploadErrorCode =
   | 'presign_failed'
   | 's3_put_failed'
   | 'file_too_large'
   | 'sex_not_configured'
-  | 'image_conversion_failed';
+  | 'image_conversion_failed'
+  | 'invalid_image'
+  | 'photo_limit_reached'
+  | 'processing_failed'
+  | 'processing_timeout';
 
 /**
  * Error thrown by the photo-upload service when any step of the presign →

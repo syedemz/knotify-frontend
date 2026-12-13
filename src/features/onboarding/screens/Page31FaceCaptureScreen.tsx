@@ -89,6 +89,12 @@ function selfieUploadErrorLabel(code: PhotoUploadErrorCode): string {
       return t('onboarding.faceCapture.uploadError_sex_not_configured');
     case 'image_conversion_failed':
       return t('onboarding.faceCapture.uploadError_image_conversion_failed');
+    // Gallery-only codes: the selfie still uses the presigned PUT and never raises them.
+    case 'invalid_image':
+    case 'photo_limit_reached':
+    case 'processing_failed':
+    case 'processing_timeout':
+      return t('onboarding.faceCapture.uploadError_s3_put_failed');
   }
 }
 

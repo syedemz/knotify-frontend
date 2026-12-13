@@ -81,8 +81,11 @@ const STUB_PROFILE: UserProfile = {
   religion: 'Islam',
   subsect: null,
   religious_level: null,
-  chosen_profile_avatar: null,
-  photo_url: null,
+  display_photo: { kind: 'default' },
+  public_photos_visible: false,
+  friends_photos_visible: false,
+  avatar_key: null,
+  avatar_active: false,
   college_name: null,
   current_residence_city: 'Lahore',
   current_residence_country: 'Pakistan',
@@ -193,7 +196,7 @@ describe('(c) empty/minimal profile: query resolves with sparse profile', () => 
       ...STUB_PROFILE,
       first_name: null,
       last_name: null,
-      photo_url: null,
+      display_photo: { kind: 'default' },
       current_residence_city: null,
     };
     mockGetProfileById.mockResolvedValue(minimalProfile);

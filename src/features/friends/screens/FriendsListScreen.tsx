@@ -93,7 +93,8 @@ export function FriendsListScreen(): React.ReactElement {
           label={fullName}
           leading={
             <Avatar
-              uri={item.photo_url ?? ''}
+              // TODO(18.F2.3): render item.display_photo through UserPhoto.
+              uri=""
               size="md"
               accessibilityLabel={fullName}
               fallbackSex={item.sex}

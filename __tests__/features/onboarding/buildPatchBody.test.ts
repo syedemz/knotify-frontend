@@ -175,6 +175,17 @@ describe('buildPatchBody — AC (b): client-only fields excluded', () => {
 
 // ── AC (c): retry strips immutable fields ────────────────────────────────────
 
+describe('buildPatchBody — photos are not sent through PATCH /profile/me (story 18.F2.2)', () => {
+  it.each(['profile_image_keys', 'chosen_profile_avatar', 'photo_url'])(
+    'given a draft with uploaded photos, then %s is never in body',
+    (key) => {
+      const draft = makeFullDraft({ profile_image_keys: ['photo-id-1', 'photo-id-2'] });
+      const body = buildPatchBody(draft, { isRetry: false }) as Record<string, unknown>;
+      expect(key in body).toBe(false);
+    },
+  );
+});
+
 describe('buildPatchBody — AC (c): retry strips immutable fields', () => {
   /**
    * Enumerate all UserProfileWritable keys that isImmutable() returns true for.
@@ -225,8 +236,6 @@ describe('buildPatchBody — AC (c): retry strips immutable fields', () => {
     'relation',
     'salary_range',
     'preferences',
-    'chosen_profile_avatar',
-    'photo_url',
   ];
 
   const immutableKeys = ALL_WRITABLE_KEYS.filter((k) => isImmutable(k));

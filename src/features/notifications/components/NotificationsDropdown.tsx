@@ -224,7 +224,8 @@ export function NotificationsDropdown({
                   testID={`notification-row-${notification.notification_id}`}
                 >
                   <Avatar
-                    uri={notification.actor_photo_url ?? undefined}
+                    // TODO(18.F2.3): render notification.actor_display_photo through UserPhoto.
+                    uri={undefined}
                     initials={actorName.slice(0, 1)}
                     size="md"
                     accessibilityLabel={actorName}

@@ -179,3 +179,6 @@ export type { DualThumbSliderProps } from "./catalog/DualThumbSlider";
 // Catalog — locked row for immutable profile fields (story 17.F7.4)
 export { LockedRow } from "./catalog/LockedRow";
 export type { LockedRowProps } from "./catalog/LockedRow";
+
+export { UserPhoto } from "./UserPhoto";
+export type { UserPhotoProps } from "./UserPhoto";
