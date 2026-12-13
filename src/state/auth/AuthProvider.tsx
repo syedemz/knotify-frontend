@@ -34,6 +34,7 @@ import type { SignInOutput } from 'aws-amplify/auth';
 
 import { cognitoClient, type SessionTokens } from '@/services/auth/cognitoClient';
 import type { SignInInput } from '@/services/auth/cognitoClient';
+import type { GoogleSignInOutcome } from '@/services/auth/googleSignIn';
 import { registerForPushNotifications } from '@/services/push/expoPush';
 import { clearPhotoCache } from '@/services/photos/clearPhotoCache';
 
@@ -78,6 +79,16 @@ export interface AuthContextValue {
    * @throws {AuthError} On invalid credentials or unconfirmed account.
    */
   readonly signIn: (input: SignInInput) => Promise<SignInOutput>;
+  /**
+   * Signs the user in with Google (system browser tab).
+   *
+   * Does NOT set `status` to `'loading'`: that would unmount the onboarding
+   * stack the button sits in. On success updates `session` and `status`.
+   *
+   * @returns `'signedIn'`, or `'cancelled'` when the browser was closed.
+   * @throws {GoogleSignInError} With the backend rejection `code` when known.
+   */
+  readonly signInWithGoogle: () => Promise<GoogleSignInOutcome>;
   /**
    * Signs the user out and clears the TanStack Query cache.
    *
@@ -247,6 +258,16 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
     return output;
   }, []);
 
+  const signInWithGoogle = useCallback(async (): Promise<GoogleSignInOutcome> => {
+    const outcome = await cognitoClient.signInWithGoogle();
+    if (outcome === 'signedIn') {
+      const tokens = await cognitoClient.refreshSession();
+      setSession(tokens);
+      setStatus(tokens !== null ? 'authenticated' : 'unauthenticated');
+    }
+    return outcome;
+  }, []);
+
   // ── Sign-out ──────────────────────────────────────────────────────────────
 
   const signOut = useCallback(async (): Promise<void> => {
@@ -275,10 +296,11 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
       session,
       profileComplete,
       signIn,
+      signInWithGoogle,
       signOut,
       refresh: silentRefresh,
     }),
-    [status, session, profileComplete, signIn, signOut, silentRefresh],
+    [status, session, profileComplete, signIn, signInWithGoogle, signOut, silentRefresh],
   );
 
   return (

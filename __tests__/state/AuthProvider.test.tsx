@@ -31,11 +31,13 @@ jest.mock("@/services/push/expoPush", () => ({
 const mockRefreshSession = jest.fn();
 const mockSignIn = jest.fn();
 const mockSignOut = jest.fn<Promise<void>, []>(() => Promise.resolve());
+const mockSignInWithGoogle = jest.fn();
 
 jest.mock("@/services/auth/cognitoClient", () => ({
   cognitoClient: {
     refreshSession: (...args: unknown[]) => mockRefreshSession(...args),
     signIn: (...args: unknown[]) => mockSignIn(...args),
+    signInWithGoogle: (...args: unknown[]) => mockSignInWithGoogle(...args),
     signOut: (...args: unknown[]) => mockSignOut(...(args as [])),
   },
 }));
@@ -430,5 +432,58 @@ describe("AuthProvider push-token registration", () => {
     });
 
     expect(mockRegisterForPushNotifications).not.toHaveBeenCalled();
+  });
+});
+
+// ── Google sign-in (story 18.F1.1) ─────────────────────────────────────────
+
+describe("AuthProvider signInWithGoogle", () => {
+  it("given Google sign-in succeeds, when called, then status never becomes loading and ends authenticated", async () => {
+    mockRefreshSession.mockResolvedValueOnce(null).mockResolvedValue(MOCK_TOKENS);
+    mockSignInWithGoogle.mockResolvedValue("signedIn");
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper() });
+    await waitFor(() => expect(result.current.status).toBe("unauthenticated"));
+
+    const seen: string[] = [];
+    let outcome: string | undefined;
+    await act(async () => {
+      const pending = result.current.signInWithGoogle();
+      seen.push(result.current.status);
+      outcome = await pending;
+    });
+    seen.push(result.current.status);
+
+    expect(outcome).toBe("signedIn");
+    expect(seen).toEqual(["unauthenticated", "authenticated"]);
+    expect(result.current.session).toEqual(MOCK_TOKENS);
+  });
+
+  it("given the browser is closed, when called, then the state stays unauthenticated", async () => {
+    mockRefreshSession.mockResolvedValue(null);
+    mockSignInWithGoogle.mockResolvedValue("cancelled");
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper() });
+    await waitFor(() => expect(result.current.status).toBe("unauthenticated"));
+
+    let outcome: string | undefined;
+    await act(async () => {
+      outcome = await result.current.signInWithGoogle();
+    });
+
+    expect(outcome).toBe("cancelled");
+    expect(result.current.status).toBe("unauthenticated");
+    expect(mockRefreshSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("given Google sign-in fails, when called, then the error reaches the caller and the state is unchanged", async () => {
+    mockRefreshSession.mockResolvedValue(null);
+    mockSignInWithGoogle.mockRejectedValue(new Error("rejected"));
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper() });
+    await waitFor(() => expect(result.current.status).toBe("unauthenticated"));
+
+    await act(async () => {
+      await expect(result.current.signInWithGoogle()).rejects.toThrow("rejected");
+    });
+
+    expect(result.current.status).toBe("unauthenticated");
   });
 });

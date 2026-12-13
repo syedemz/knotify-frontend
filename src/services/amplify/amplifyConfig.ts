@@ -18,6 +18,18 @@ import { Amplify } from 'aws-amplify';
 
 import { env } from '@/config/env';
 
+// ── Google sign-in OAuth values (backend: docs/GOOGLE_SIGN_IN.md) ──────────
+
+const GOOGLE_OAUTH_SCOPES = [
+  'openid',
+  'email',
+  'profile',
+  'aws.cognito.signin.user.admin',
+] as const;
+/** The `knotify` scheme comes from app.json; both URIs are registered on the app client. */
+const GOOGLE_REDIRECT_SIGN_IN = 'knotify://callback/';
+const GOOGLE_REDIRECT_SIGN_OUT = 'knotify://signout/';
+
 // ── Singleton guard ───────────────────────────────────────────────────────
 
 let _configured = false;
@@ -60,6 +72,19 @@ export function ensureAmplifyConfigured(): void {
       Cognito: {
         userPoolId: env.cognitoUserPoolId,
         userPoolClientId: env.cognitoAppClientId,
+        ...(env.cognitoDomain
+          ? {
+              loginWith: {
+                oauth: {
+                  domain: env.cognitoDomain,
+                  scopes: [...GOOGLE_OAUTH_SCOPES],
+                  redirectSignIn: [GOOGLE_REDIRECT_SIGN_IN],
+                  redirectSignOut: [GOOGLE_REDIRECT_SIGN_OUT],
+                  responseType: 'code' as const,
+                },
+              },
+            }
+          : {}),
       },
     },
     API: {

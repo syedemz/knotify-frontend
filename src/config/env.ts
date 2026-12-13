@@ -22,6 +22,8 @@ interface BackendConfig {
     userPoolId: string;
     appClientId: string;
     appClientHasSecret: boolean;
+    /** Hosted domain without scheme; empty when Google sign-in is not enabled for the environment. */
+    domain: string;
   };
   restApi: {
     baseUrl: string;
@@ -152,6 +154,9 @@ export const env = {
 
   /** Cognito App Client ID (no client secret). */
   cognitoAppClientId: config.cognito.appClientId,
+
+  /** Cognito hosted domain for Google sign-in (no scheme). Empty when not enabled. */
+  cognitoDomain: config.cognito.domain,
 
   /** Relative path for push token registration (e.g. `"/v1/push-tokens"`). */
   pushRegisterEndpoint: config.pushNotifications.registerEndpoint,

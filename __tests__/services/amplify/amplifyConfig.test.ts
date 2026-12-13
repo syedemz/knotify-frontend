@@ -43,6 +43,7 @@ jest.mock('@/config/env', () => ({
     cognitoUserPoolId: 'eu-central-1_TestPool',
     cognitoAppClientId: 'testclientid123',
     cognitoRegion: 'eu-central-1',
+    cognitoDomain: 'knotify-dev.auth.eu-central-1.amazoncognito.com',
     appsyncUrl:
       'https://26ve3dcqxbh2zgd2hf2ylbn76q.appsync-api.eu-central-1.amazonaws.com/graphql',
     appsyncRealtimeUrl:
@@ -135,6 +136,38 @@ describe('ensureAmplifyConfigured', () => {
 
       const callArg: any = mockConfigure.mock.calls[0]![0];
       expect(callArg.API.GraphQL.region).toBe('eu-central-1');
+    });
+  });
+
+  // ── Google OAuth block (story 18.F1.1) ──────────────────────────────
+
+  describe('given a Cognito domain is configured', () => {
+    it('then adds the OAuth block with code flow, scopes and the knotify redirects', () => {
+      ensureAmplifyConfigured();
+
+      const callArg: any = mockConfigure.mock.calls[0]![0];
+      expect(callArg.Auth.Cognito.loginWith.oauth).toEqual({
+        domain: 'knotify-dev.auth.eu-central-1.amazoncognito.com',
+        scopes: ['openid', 'email', 'profile', 'aws.cognito.signin.user.admin'],
+        redirectSignIn: ['knotify://callback/'],
+        redirectSignOut: ['knotify://signout/'],
+        responseType: 'code',
+      });
+    });
+  });
+
+  describe('given the Cognito domain is empty (prod until Google is enabled)', () => {
+    it('then leaves the OAuth block out', () => {
+      const envModule = require('@/config/env');
+      const savedDomain: string = (envModule.env as any).cognitoDomain;
+      (envModule.env as any).cognitoDomain = '';
+      _resetAmplifyConfiguredForTests();
+
+      ensureAmplifyConfigured();
+
+      const callArg: any = mockConfigure.mock.calls[0]![0];
+      expect(callArg.Auth.Cognito.loginWith).toBeUndefined();
+      (envModule.env as any).cognitoDomain = savedDomain;
     });
   });
 
