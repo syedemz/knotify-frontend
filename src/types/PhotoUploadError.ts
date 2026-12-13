@@ -25,6 +25,8 @@
  * - `processing_failed` — the server failed unexpectedly while processing
  *                      (`processing_failed`, `upload_missing`) or could not start
  *                      the job (`processing_unavailable`). Trying again may work.
+ * - `document_required` — selfie presign 409: the identity document is missing, so
+ *                      the user goes back to the document step.
  * - `processing_timeout` — still processing when the app gave up (60 s) or the
  *                      server reported `processing_timeout`.
  */
@@ -37,7 +39,8 @@ export type PhotoUploadErrorCode =
   | 'invalid_image'
   | 'photo_limit_reached'
   | 'processing_failed'
-  | 'processing_timeout';
+  | 'processing_timeout'
+  | 'document_required';
 
 /**
  * Error thrown by the photo-upload service when any step of the presign →

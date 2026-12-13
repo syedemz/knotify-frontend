@@ -7,9 +7,9 @@
 import { createEmptyDraft, migrateDraft } from '@/features/onboarding/draftSchema';
 
 describe('createEmptyDraft', () => {
-  it('returns a draft with schemaVersion 6', () => {
+  it('returns a draft with schemaVersion 7', () => {
     const draft = createEmptyDraft();
-    expect(draft.schemaVersion).toBe(6);
+    expect(draft.schemaVersion).toBe(7);
   });
 
   it('returns a draft with lastCheckpoint null', () => {
@@ -100,10 +100,10 @@ describe('migrateDraft', () => {
     timestamps: { createdAt: 'c', updatedAt: 'u' },
   };
 
-  it('given a v5 draft, then the photo fields are dropped and every answer is kept', () => {
+  it('given a v5 draft on page 28, then the photo fields are dropped and every answer is kept', () => {
     const draft = migrateDraft(v5) as unknown as Record<string, unknown>;
 
-    expect(draft.schemaVersion).toBe(6);
+    expect(draft.schemaVersion).toBe(7);
     expect('photoPreviewUris' in draft).toBe(false);
     expect('profile_image_keys' in draft).toBe(false);
     expect(draft.fields).toEqual({ first_name: 'Sam', sex: 'Male' });
@@ -111,7 +111,22 @@ describe('migrateDraft', () => {
     expect(draft.lastCheckpoint).toBe('firstCheckpoint');
   });
 
-  it('given a v6 draft, then it is returned unchanged', () => {
+  it('given a v6 draft saved before the identity-document page, then pages from 30 move up by one', () => {
+    const v6 = { ...v5, schemaVersion: 6 };
+    const at = (currentPage: number) => migrateDraft({ ...v6, currentPage } as { schemaVersion: number });
+
+    const onFaceIntro = at(30);
+    const onFaceCapture = at(31);
+    const onPhone = at(29);
+
+    expect(onFaceIntro.schemaVersion).toBe(7);
+    expect(onFaceIntro.currentPage).toBe(31);
+    expect(onFaceCapture.currentPage).toBe(32);
+    expect(onPhone.currentPage).toBe(29);
+    expect(onPhone.fields).toEqual({ first_name: 'Sam', sex: 'Male' });
+  });
+
+  it('given a v7 draft, then it is returned unchanged', () => {
     const current = createEmptyDraft();
 
     expect(migrateDraft(current)).toBe(current);
@@ -120,7 +135,7 @@ describe('migrateDraft', () => {
   it('given an older draft, then it is discarded for a fresh one', () => {
     const draft = migrateDraft({ ...v5, schemaVersion: 4 });
 
-    expect(draft.schemaVersion).toBe(6);
+    expect(draft.schemaVersion).toBe(7);
     expect(draft.currentPage).toBe(1);
     expect(draft.fields).toEqual({});
   });

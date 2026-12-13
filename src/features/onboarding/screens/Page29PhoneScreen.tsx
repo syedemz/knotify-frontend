@@ -13,7 +13,7 @@
  * Continue is gated by `isValidPhone(dialCode, nationalNumber)`. On tap it
  * calls `canonicalizePhone` to produce the E.164 string, writes it to the
  * draft via `update({ phone_number: ... })`, and advances to
- * `Page30FaceVerifyIntroScreen`.
+ * `PageIdDocumentScreen`.
  *
  * **SMS OTP is [Open] per §17.23** — v1 accepts the validated number without
  * requiring a confirmation code.
@@ -81,7 +81,7 @@ function dialCodeFromIso2(iso2: string | undefined | null): string {
  * Derives the default dial code from `draft.fields.resident_country_code`.
  * The user can tap the dial-code chip to open a country picker modal and
  * override the code. Continue writes the validated E.164 number to
- * `draft.phone_number` and advances to `Page30FaceVerifyIntroScreen`.
+ * `draft.phone_number` and advances to `PageIdDocumentScreen`.
  */
 export function Page29PhoneScreen({ navigation }: Props): React.JSX.Element {
   const theme = useTheme();
@@ -173,7 +173,7 @@ export function Page29PhoneScreen({ navigation }: Props): React.JSX.Element {
   /**
    * Handles a Continue tap.
    *
-   * Writes the E.164 phone number to the draft and advances to page 30.
+   * Writes the E.164 phone number to the draft and advances to page 30 (the identity document).
    * Called only when the Continue button is enabled (i.e. `isValidPhone` is
    * true), so `canonicalizePhone` is guaranteed to return a non-null string.
    */
@@ -186,7 +186,7 @@ export function Page29PhoneScreen({ navigation }: Props): React.JSX.Element {
     }
     update({ phone_number: e164 });
     advance(30);
-    navigation.navigate('Page30FaceVerifyIntroScreen');
+    navigation.navigate('PageIdDocumentScreen');
   }, [dialCode, nationalNumber, update, advance, navigation]);
 
   // ── Derived values ───────────────────────────────────────────────────────────

@@ -352,6 +352,27 @@ describe('Page31FaceCaptureScreen — AC (f): upload failure shows retry button'
   });
 });
 
+// ── document_required: the selfie step sends the user back to the document ──
+
+describe('Page31FaceCaptureScreen — document_required returns to the identity document page', () => {
+  it('given the selfie presign answers document_required, then it navigates to PageIdDocumentScreen with the notice flag and shows no retry', async () => {
+    mockUploadPhoto.mockRejectedValueOnce(
+      new PhotoUploadError('document_required', 'document required'),
+    );
+
+    const { nav } = renderScreen();
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('shutter-button'));
+    });
+
+    await waitFor(() => {
+      expect(nav.navigate).toHaveBeenCalledWith('PageIdDocumentScreen', { documentRequired: true });
+    });
+    expect(screen.queryByTestId('retry-upload-button')).toBeNull();
+  });
+});
+
 // ── AC (g): Continue disabled while uploading ────────────────────────────────
 
 describe('Page31FaceCaptureScreen — AC (g): Continue disabled while uploading', () => {

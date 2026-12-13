@@ -35,6 +35,11 @@ import type {
   PhotoSettingsPatch,
 } from '@/types/api/DisplayPhoto';
 import type { FiltersPayload } from '@/types/api/DeckFilterPreferences';
+import type {
+  IdentityDocumentSlot,
+  IdentityDocumentSlotRequest,
+  IdentityDocumentStatusResponse,
+} from '@/types/api/IdentityDocument';
 
 // ── Profile ──────────────────────────────────────────────────────────────────
 
@@ -628,6 +633,29 @@ export const galleryApi = {
     });
     return resp.photo;
   },
+} as const;
+
+/**
+ * Typed helpers for `/profile/identity-document`.
+ *
+ * Upload flow: `createSlot` -> multipart POST to S3 -> `complete`. `getStatus`
+ * can be called at any time. The backend never returns the document itself.
+ */
+export const identityDocumentApi = {
+  /** `POST /profile/identity-document` — get the presigned form for one file. */
+  createSlot: (body: IdentityDocumentSlotRequest): Promise<IdentityDocumentSlot> =>
+    request<IdentityDocumentSlot>({ method: 'POST', path: '/profile/identity-document', body }),
+
+  /** `POST /profile/identity-document/{documentId}/complete` — the server checks size and first bytes. */
+  complete: (documentId: string): Promise<IdentityDocumentStatusResponse> =>
+    request<IdentityDocumentStatusResponse>({
+      method: 'POST',
+      path: `/profile/identity-document/${documentId}/complete`,
+    }),
+
+  /** `GET /profile/identity-document` — `none`, `pending` or `uploaded`. */
+  getStatus: (): Promise<IdentityDocumentStatusResponse> =>
+    request<IdentityDocumentStatusResponse>({ method: 'GET', path: '/profile/identity-document' }),
 } as const;
 
 /** Typed helpers for `/profile/photo-settings` (visibility toggles and avatar). */

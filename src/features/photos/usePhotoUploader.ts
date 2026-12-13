@@ -41,6 +41,7 @@ export interface PendingPhoto {
 export function uploadErrorLabel(code: PhotoUploadErrorCode): string {
   switch (code) {
     case 'presign_failed':
+    case 'document_required':
       return t('onboarding.photos.uploadError_presign_failed');
     case 's3_put_failed':
       return t('onboarding.photos.uploadError_s3_put_failed');

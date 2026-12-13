@@ -55,6 +55,13 @@ function mapPresignError(err: unknown): PhotoUploadError {
         err,
       );
     }
+    if (identifiers.includes('document_required')) {
+      return new PhotoUploadError(
+        'document_required',
+        'Presign rejected: the identity document has not been uploaded yet.',
+        err,
+      );
+    }
     return new PhotoUploadError('presign_failed', `Presign request failed: ${err.message}`, err);
   }
   return new PhotoUploadError('presign_failed', 'Presign request failed with an unexpected error.', err);
@@ -99,6 +106,7 @@ export type PhotoKind = 'selfie' | 'profile_image';
  * @throws {PhotoUploadError} When any step of the pipeline fails:
  *   - `'image_conversion_failed'` — the image could not be decoded/re-encoded.
  *   - `'sex_not_configured'` — presign 400: the backend has no sex for the user.
+ *   - `'document_required'` — selfie presign 409: no identity document uploaded yet.
  *   - `'presign_failed'` — backend presign POST returned non-2xx.
  *   - `'file_too_large'` — S3 returned HTTP 413.
  *   - `'s3_put_failed'`  — S3 returned any other non-2xx, or a network error

@@ -2,16 +2,16 @@
  * Tests for src/features/onboarding/pageMap.ts
  *
  * Verifies:
- * - PAGE_MAP completeness: all 31 expected route names are present
- * - PAGE_MAP uniqueness: every page number 1..31 appears exactly once
- * - TOTAL_PAGES constant equals 31
+ * - PAGE_MAP completeness: all 32 expected route names are present
+ * - PAGE_MAP uniqueness: every page number 1..32 appears exactly once
+ * - TOTAL_PAGES constant equals 32
  * - OnboardingRouteName type (structural, via compile-time import)
  */
 
 import { PAGE_MAP, TOTAL_PAGES } from '@/features/onboarding/pageMap';
 import type { OnboardingRouteName } from '@/features/onboarding/pageMap';
 
-/** The canonical ordered list of all 31 onboarding route names. */
+/** The canonical ordered list of all 32 onboarding route names. */
 const EXPECTED_ROUTE_NAMES: readonly string[] = [
   'Page01WelcomeScreen',
   'Page02EmailScreen',
@@ -42,13 +42,14 @@ const EXPECTED_ROUTE_NAMES: readonly string[] = [
   'Page27RelationScreen',
   'Page28PhotosScreen',
   'Page29PhoneScreen',
+  'PageIdDocumentScreen',
   'Page30FaceVerifyIntroScreen',
   'Page31FaceCaptureScreen',
 ];
 
 describe('PAGE_MAP', () => {
-  it('contains exactly 31 entries', () => {
-    expect(Object.keys(PAGE_MAP)).toHaveLength(31);
+  it('contains exactly 32 entries', () => {
+    expect(Object.keys(PAGE_MAP)).toHaveLength(32);
   });
 
   it('contains every expected route name', () => {
@@ -57,17 +58,17 @@ describe('PAGE_MAP', () => {
     }
   });
 
-  it('maps each route to a unique page number in the range 1..31', () => {
+  it('maps each route to a unique page number in the range 1..32', () => {
     const values = Object.values(PAGE_MAP);
 
     // Unique check
     const uniqueValues = new Set(values);
-    expect(uniqueValues.size).toBe(31);
+    expect(uniqueValues.size).toBe(32);
 
     // Range check
     for (const v of values) {
       expect(v).toBeGreaterThanOrEqual(1);
-      expect(v).toBeLessThanOrEqual(31);
+      expect(v).toBeLessThanOrEqual(32);
     }
   });
 
@@ -86,9 +87,18 @@ describe('PAGE_MAP', () => {
   });
 });
 
+describe('identity document step', () => {
+  it('given the page map, then the identity document is step 30 between the phone page and the face intro', () => {
+    expect(PAGE_MAP.Page29PhoneScreen).toBe(29);
+    expect(PAGE_MAP.PageIdDocumentScreen).toBe(30);
+    expect(PAGE_MAP.Page30FaceVerifyIntroScreen).toBe(31);
+    expect(PAGE_MAP.Page31FaceCaptureScreen).toBe(32);
+  });
+});
+
 describe('TOTAL_PAGES', () => {
-  it('equals 31', () => {
-    expect(TOTAL_PAGES).toBe(31);
+  it('equals 32', () => {
+    expect(TOTAL_PAGES).toBe(32);
   });
 
   it('matches the number of entries in PAGE_MAP', () => {

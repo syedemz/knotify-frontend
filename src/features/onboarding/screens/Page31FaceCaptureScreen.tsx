@@ -1,5 +1,5 @@
 /**
- * Page 31 — Face capture with S3 selfie upload integration.
+ * Face capture (wizard step 32; the file and route keep the older "Page 31" name) with S3 selfie upload integration.
  *
  * Renders a full-screen camera preview with a `FaceOvalOverlay` on top. Face
  * detection is driven by `react-native-vision-camera-face-detector`'s
@@ -90,6 +90,8 @@ function selfieUploadErrorLabel(code: PhotoUploadErrorCode): string {
     case 'image_conversion_failed':
       return t('onboarding.faceCapture.uploadError_image_conversion_failed');
     // Gallery-only codes: the selfie still uses the presigned PUT and never raises them.
+    case 'document_required':
+      return t('onboarding.faceCapture.uploadError_document_required');
     case 'invalid_image':
     case 'photo_limit_reached':
     case 'processing_failed':
@@ -173,6 +175,13 @@ export function Page31FaceCaptureScreen({ navigation }: Props): React.JSX.Elemen
       } catch (err) {
         const errorCode: PhotoUploadErrorCode =
           err instanceof PhotoUploadError ? err.code : 's3_put_failed';
+
+        if (errorCode === 'document_required') {
+          // The server wants the identity document first: go back to that step.
+          setUploadState({ kind: 'idle' });
+          navigation.navigate('PageIdDocumentScreen', { documentRequired: true });
+          return;
+        }
 
         setUploadState({ kind: 'failed', localUri: uri, errorCode });
         setToastMessage(selfieUploadErrorLabel(errorCode));

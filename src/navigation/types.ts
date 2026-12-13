@@ -36,7 +36,7 @@ export type AuthStackParamList = {
 /**
  * Route params for the `OnboardingStack` navigator.
  *
- * Keys 1–31 are typed against `OnboardingRouteName` imported from
+ * Keys 1–32 are typed against `OnboardingRouteName` imported from
  * `src/features/onboarding/pageMap.ts` — the single source of truth for the
  * numbered wizard flow. Adding or renaming a numbered route in `pageMap.ts`
  * is immediately reflected here via the mapped type.
@@ -47,8 +47,13 @@ export type AuthStackParamList = {
  * carries the captured selfie's `file://` URI as a required param.
  */
 export type OnboardingStackParamList = {
-  [K in OnboardingRouteName]: undefined;
+  [K in Exclude<OnboardingRouteName, 'PageIdDocumentScreen'>]: undefined;
 } & {
+  /**
+   * Identity-document page. `documentRequired` is set when the selfie step was
+   * refused with `document_required` and sent the user back here.
+   */
+  PageIdDocumentScreen: { documentRequired?: boolean } | undefined;
   Page32ConfirmSelfieScreen: { faceSelfieUri: string };
   /**
    * Sign-in path for returning users with an existing Cognito account.

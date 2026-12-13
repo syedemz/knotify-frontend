@@ -1,7 +1,7 @@
 /**
  * Onboarding wizard navigator.
  *
- * Registers all 31 routes using the semantic names defined by `PAGE_MAP` in
+ * Registers all 32 routes using the semantic names defined by `PAGE_MAP` in
  * `src/features/onboarding/pageMap.ts` (architecture §6.3, §11.2). Pages 1-31
  * are real screens (phases 2-11, B1-B10 stories 11.1-11.2).
  * Page 26 is intentionally unused — wizard advances 25 → 27 directly.
@@ -51,6 +51,7 @@ import { Page25PersonalityTraitsScreen as Page25PersonalityTraitsScreenImpl } fr
 import { Page27RelationScreen as Page27RelationScreenImpl } from "@/features/onboarding/screens/Page27RelationScreen";
 import { Page28PhotosScreen as Page28PhotosScreenImpl } from "@/features/onboarding/screens/Page28PhotosScreen";
 import { Page29PhoneScreen as Page29PhoneScreenImpl } from "@/features/onboarding/screens/Page29PhoneScreen";
+import { PageIdDocumentScreen as PageIdDocumentScreenImpl } from "@/features/onboarding/screens/PageIdDocumentScreen";
 import { Page30FaceIntroScreen as Page30FaceIntroScreenImpl } from "@/features/onboarding/screens/Page30FaceIntroScreen";
 import { Page31FaceCaptureScreen as Page31FaceCaptureScreenImpl } from "@/features/onboarding/screens/Page31FaceCaptureScreen";
 import { Page32ConfirmSelfieScreen as Page32ConfirmSelfieScreenImpl } from "@/features/onboarding/screens/Page32ConfirmSelfieScreen";
@@ -130,9 +131,11 @@ const Page27RelationScreen = Page27RelationScreenImpl;
 const Page28PhotosScreen = Page28PhotosScreenImpl;
 // Page 29: stub from story 10.1; real screen lands in phase 10 story 10.2.
 const Page29PhoneScreen = Page29PhoneScreenImpl;
-// Page 30: real screen landed in phase 11 (B10, story 11.1).
+// Page 30 (step 30): identity document, phase 18 story 18.F3.1.
+const PageIdDocumentScreen = PageIdDocumentScreenImpl;
+// Face intro (step 31): real screen landed in phase 11 (B10, story 11.1).
 const Page30FaceVerifyIntroScreen = Page30FaceIntroScreenImpl;
-// Page 31: real screen landed in phase 11 (B10, story 11.2).
+// Face capture (step 32): real screen landed in phase 11 (B10, story 11.2).
 const Page31FaceCaptureScreen = Page31FaceCaptureScreenImpl;
 // Page 32: post-capture confirmation screen — owns Continue (submit) / Retake.
 // Not part of the numbered wizard flow (not in PAGE_MAP / TOTAL_PAGES).
@@ -143,7 +146,7 @@ const Page32ConfirmSelfieScreen = Page32ConfirmSelfieScreenImpl;
 // ---------------------------------------------------------------------------
 
 /**
- * Native-stack navigator for the 31-page onboarding wizard.
+ * Native-stack navigator for the 32-page onboarding wizard.
  *
  * Auth-gate mapping (managed by `RootNavigator`):
  * - `status === 'unauthenticated'` → this stack (new sign-up flow, starts at page 1).
@@ -155,7 +158,7 @@ const Page32ConfirmSelfieScreen = Page32ConfirmSelfieScreenImpl;
  * - `'firstCheckpoint'`  → `Page09ReligionSubsectScreen`
  * - `null`               → `Page01WelcomeScreen`
  *
- * Pages 1-31 use real screens (phases 2-11, stories 11.1-11.2). Page 26 is
+ * Pages 1-32 use real screens (phases 2-11, stories 11.1-11.2). Page 26 is
  * intentionally unused (wizard advances 25 → 27 directly).
  *
  * @see {@link OnboardingStackParamList} for typed navigation.
@@ -220,6 +223,7 @@ function OnboardingStackNavigator(): React.JSX.Element | null {
       <Stack.Screen name="Page27RelationScreen" component={Page27RelationScreen} />
       <Stack.Screen name="Page28PhotosScreen" component={Page28PhotosScreen} />
       <Stack.Screen name="Page29PhoneScreen" component={Page29PhoneScreen} />
+      <Stack.Screen name="PageIdDocumentScreen" component={PageIdDocumentScreen} />
       <Stack.Screen name="Page30FaceVerifyIntroScreen" component={Page30FaceVerifyIntroScreen} />
       <Stack.Screen name="Page31FaceCaptureScreen" component={Page31FaceCaptureScreen} />
       <Stack.Screen name="Page32ConfirmSelfieScreen" component={Page32ConfirmSelfieScreen} />

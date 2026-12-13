@@ -90,3 +90,29 @@ describe('photo rules — nothing persists a photo on the device', () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe('identity document — nothing about the document stays on the device (story 18.F3.1)', () => {
+  const DOCUMENT_FILES = FILES.filter(
+    (file) =>
+      file.name.startsWith('src/features/identityDocument/') ||
+      file.name === 'src/services/uploads/documentUpload.ts' ||
+      file.name === 'src/features/onboarding/screens/PageIdDocumentScreen.tsx',
+  );
+
+  it('given the document modules, then they exist and none writes to device storage or the draft', () => {
+    expect(DOCUMENT_FILES.length).toBeGreaterThanOrEqual(4);
+
+    const offenders = DOCUMENT_FILES.filter((file) =>
+      /AsyncStorage|SecureStore|setSecureItem\(|\bupdate\(|setFaceSelfieUri|setSelfieKey/.test(file.text),
+    ).map((file) => file.name);
+
+    expect(offenders).toEqual([]);
+  });
+
+  it('given the onboarding draft, then it has no field for the document', () => {
+    const draft = FILES.find((file) => file.name === 'src/features/onboarding/draftSchema.ts');
+
+    expect(draft?.text).toBeDefined();
+    expect(draft?.text).not.toMatch(/identity_?document|id_?document/i);
+  });
+});

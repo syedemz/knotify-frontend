@@ -241,16 +241,16 @@ describe("OnboardingStack — basic render", () => {
 // ── 2. PAGE_MAP equality guard ────────────────────────────────────────────────
 
 describe("OnboardingStack — PAGE_MAP equality guard", () => {
-  it("given PAGE_MAP from pageMap.ts, then OnboardingStack registers exactly those 31 routes", () => {
+  it("given PAGE_MAP from pageMap.ts, then OnboardingStack registers exactly those 32 routes", () => {
     // Capture the routes registered by React Navigation by inspecting the
     // JSX structure. We verify indirectly: render the stack, then confirm
-    // all 31 route names from PAGE_MAP map to screens that can be navigated to.
-    // The authoritative assertion is that PAGE_MAP has exactly 31 entries and
+    // all 32 route names from PAGE_MAP map to screens that can be navigated to.
+    // The authoritative assertion is that PAGE_MAP has exactly 32 entries and
     // the names match the semantic names passed to Stack.Screen `name` props
     // in OnboardingStack.tsx.
     const registeredRoutes = Object.keys(PAGE_MAP);
 
-    // Assert the canonical 31 names in order.
+    // Assert the canonical 32 names in order.
     const expected = [
       "Page01WelcomeScreen",
       "Page02EmailScreen",
@@ -281,20 +281,21 @@ describe("OnboardingStack — PAGE_MAP equality guard", () => {
       "Page27RelationScreen",
       "Page28PhotosScreen",
       "Page29PhoneScreen",
+      "PageIdDocumentScreen",
       "Page30FaceVerifyIntroScreen",
       "Page31FaceCaptureScreen",
     ];
 
     expect(registeredRoutes).toEqual(expected);
-    expect(registeredRoutes).toHaveLength(31);
+    expect(registeredRoutes).toHaveLength(32);
   });
 
-  it("given PAGE_MAP, then every entry maps to a unique page number 1..31", () => {
+  it("given PAGE_MAP, then every entry maps to a unique page number 1..32", () => {
     const values = Object.values(PAGE_MAP);
     const unique = new Set(values);
-    expect(unique.size).toBe(31);
+    expect(unique.size).toBe(32);
     expect(Math.min(...values)).toBe(1);
-    expect(Math.max(...values)).toBe(31);
+    expect(Math.max(...values)).toBe(32);
   });
 });
 

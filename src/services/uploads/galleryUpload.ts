@@ -25,6 +25,7 @@ import type {
 import { PhotoUploadError } from '@/types/PhotoUploadError';
 import type { PhotoUploadErrorCode } from '@/types/PhotoUploadError';
 import { convertToUploadJpeg } from './convertToJpeg';
+import { postFileToS3, S3PostError, type S3UploadForm } from './s3FormPost';
 
 /** How often the photo status is requested. */
 export const POLL_INTERVAL_MS = 1000;
@@ -69,32 +70,18 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function postToS3(
-  upload: { readonly url: string; readonly fields: Readonly<Record<string, string>> },
-  jpegUri: string,
-): Promise<void> {
-  const form = new FormData();
-  for (const [name, value] of Object.entries(upload.fields)) {
-    form.append(name, value);
-  }
-  // React Native's file descriptor; expo's fetch reads the file from `uri`.
-  form.append('file', {
-    uri: jpegUri,
-    name: 'photo.jpg',
-    type: UPLOAD_CONTENT_TYPE,
-  } as unknown as Blob);
-
-  let response: Response;
+async function postToS3(upload: S3UploadForm, jpegUri: string): Promise<void> {
   try {
-    response = await fetch(upload.url, { method: 'POST', body: form });
+    await postFileToS3(upload, { uri: jpegUri, name: 'photo.jpg', type: UPLOAD_CONTENT_TYPE });
   } catch (err) {
-    throw new PhotoUploadError('s3_put_failed', 'Network error during S3 upload.', err);
-  }
-  if (!response.ok) {
-    throw new PhotoUploadError(
-      response.status === 413 ? 'file_too_large' : 's3_put_failed',
-      `S3 upload failed with HTTP ${response.status}.`,
-    );
+    if (err instanceof S3PostError) {
+      throw new PhotoUploadError(
+        err.failure === 'too_large' ? 'file_too_large' : 's3_put_failed',
+        err.message,
+        err.cause,
+      );
+    }
+    throw err;
   }
 }
 

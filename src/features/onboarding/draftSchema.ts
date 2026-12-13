@@ -1,10 +1,11 @@
 /**
- * Onboarding wizard draft schema (schemaVersion 6).
+ * Onboarding wizard draft schema (schemaVersion 7).
  *
- * Migration policy: a stored version-5 draft is migrated to 6 by dropping the
- * two photo fields (see {@link migrateDraft}); any other version is discarded
- * and onboarding starts fresh. Photos now live on the server, so the draft
- * never stores picture paths or keys.
+ * Migration policy: stored version-5 and version-6 drafts are migrated (photo
+ * fields dropped, saved page shifted past the new identity-document page; see
+ * {@link migrateDraft}); any other version is discarded and onboarding starts
+ * fresh. Photos live on the server and the identity document is never kept
+ * on the device, so the draft stores no picture paths, keys or document data.
  *
  * Version history:
  * - v1: initial schema
@@ -14,6 +15,8 @@
  * - v5: added `selfie_key`, `profile_image_keys` (story 17.F8.4 / 17.F8.5)
  * - v6: removed `photoPreviewUris` and `profile_image_keys`; the registration
  *   photo page reads the gallery and avatar from the server (story 18.F2.4)
+ * - v7: no new field; `currentPage` values from 30 up moved by one because the
+ *   identity-document page became step 30 (story 18.F3.1)
  *
  * @module features/onboarding/draftSchema
  */
@@ -85,10 +88,10 @@ export interface SiblingDraft {
  */
 export interface OnboardingDraft {
   /**
-   * Schema version. Always `6` for the current draft shape.
+   * Schema version. Always `7` for the current draft shape.
    * Increment this number when the shape changes in a breaking way.
    */
-  readonly schemaVersion: 6;
+  readonly schemaVersion: 7;
 
   /**
    * The furthest checkpoint the user has reached.
@@ -102,7 +105,7 @@ export interface OnboardingDraft {
   lastCheckpoint: 'firstCheckpoint' | 'secondCheckpoint' | null;
 
   /**
-   * The wizard page the user is currently on (1–31).
+   * The wizard page the user is currently on (1–32).
    * Updated on every navigate() call so the app can highlight the right step.
    */
   currentPage: number;
@@ -193,12 +196,12 @@ export interface OnboardingDraft {
 /**
  * Returns a fresh, empty draft for a new onboarding session.
  *
- * @returns A default {@link OnboardingDraft} with schemaVersion 6.
+ * @returns A default {@link OnboardingDraft} with schemaVersion 7.
  */
 export function createEmptyDraft(): OnboardingDraft {
   const now = new Date().toISOString();
   return {
-    schemaVersion: 6,
+    schemaVersion: 7,
     lastCheckpoint: null,
     currentPage: 1,
     fields: {},
@@ -215,24 +218,32 @@ export function createEmptyDraft(): OnboardingDraft {
   };
 }
 
+/** First page whose number moved up by one when the identity-document page was inserted at 30. */
+const FIRST_SHIFTED_PAGE = 30;
+
 /**
  * Brings a stored draft to the current schema.
  *
- * - version 6: returned unchanged.
+ * - version 7: returned unchanged.
+ * - version 6: the identity-document page was inserted at step 30, so a saved
+ *   `currentPage` of 30 or more moves up by one (face intro 30 -> 31, face
+ *   capture 31 -> 32). Every answer is kept.
  * - version 5: the photo fields are dropped (photos are kept on the server
- *   now) and every other answer is kept.
+ *   now), the page shift of version 6 applies, every other answer is kept.
  * - any other version: discarded, onboarding starts fresh.
  *
  * @param stored - The parsed JSON read from secure storage.
  * @returns A draft of the current schema.
  */
 export function migrateDraft(stored: { readonly schemaVersion: number }): OnboardingDraft {
-  if (stored.schemaVersion === 6) {
+  if (stored.schemaVersion === 7) {
     return stored as OnboardingDraft;
   }
-  if (stored.schemaVersion === 5) {
+  if (stored.schemaVersion === 6 || stored.schemaVersion === 5) {
     const { photoPreviewUris: _uris, profile_image_keys: _keys, ...kept } = stored as unknown as Record<string, unknown>;
-    return { ...kept, schemaVersion: 6 } as unknown as OnboardingDraft;
+    const savedPage = typeof kept['currentPage'] === 'number' ? kept['currentPage'] : 1;
+    const currentPage = savedPage >= FIRST_SHIFTED_PAGE ? savedPage + 1 : savedPage;
+    return { ...kept, currentPage, schemaVersion: 7 } as unknown as OnboardingDraft;
   }
   return createEmptyDraft();
 }

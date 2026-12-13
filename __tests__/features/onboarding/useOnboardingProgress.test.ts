@@ -27,13 +27,13 @@ describe('useOnboardingProgress', () => {
       expect(result.checkpoint).toBe('firstCheckpoint');
     });
 
-    it('returns current=31 for Page31FaceCaptureScreen', () => {
+    it('returns current=32 for Page31FaceCaptureScreen', () => {
       const result = useOnboardingProgress(
         'Page31FaceCaptureScreen',
         'secondCheckpoint',
       );
-      expect(result.current).toBe(31);
-      expect(result.total).toBe(31);
+      expect(result.current).toBe(32);
+      expect(result.total).toBe(32);
       expect(result.checkpoint).toBe('secondCheckpoint');
     });
 

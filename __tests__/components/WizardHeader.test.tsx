@@ -34,12 +34,12 @@ describe("WizardHeader", () => {
 
     it("then renders the WizardProgress bar", () => {
       renderWithTheme(<WizardHeader currentPage={5} onBack={() => {}} />);
-      expect(screen.getByLabelText("Step 5 of 31")).toBeTruthy();
+      expect(screen.getByLabelText("Step 5 of 32")).toBeTruthy();
     });
 
     it("then progress bar reflects currentPage", () => {
       renderWithTheme(<WizardHeader currentPage={10} onBack={() => {}} />);
-      const bar = screen.getByLabelText("Step 10 of 31");
+      const bar = screen.getByLabelText("Step 10 of 32");
       expect(bar.props.accessibilityValue.now).toBe(10);
     });
 
@@ -63,14 +63,14 @@ describe("WizardHeader", () => {
       renderWithTheme(
         <WizardHeader currentPage={9} onBack={() => {}} canGoBack={false} />,
       );
-      expect(screen.getByLabelText("Step 9 of 31")).toBeTruthy();
+      expect(screen.getByLabelText("Step 9 of 32")).toBeTruthy();
     });
   });
 
   describe("given hideProgress={true}", () => {
     it("then does not render the progress bar", () => {
       renderWithTheme(<WizardHeader hideProgress onBack={() => {}} />);
-      expect(screen.queryByLabelText("Step 1 of 31")).toBeNull();
+      expect(screen.queryByLabelText("Step 1 of 32")).toBeNull();
     });
 
     it("then still renders the back button", () => {
@@ -141,7 +141,7 @@ describe("WizardHeader", () => {
           <WizardHeader currentPage={5} onBack={() => {}} />
         </ThemeProvider>,
       );
-      expect(screen.getByLabelText("Step 5 of 31")).toBeTruthy();
+      expect(screen.getByLabelText("Step 5 of 32")).toBeTruthy();
     });
 
     it("then hideProgress=true hides progress bar in dark theme", () => {
@@ -153,7 +153,7 @@ describe("WizardHeader", () => {
           <WizardHeader hideProgress onBack={() => {}} />
         </ThemeProvider>,
       );
-      expect(screen.queryByLabelText("Step 1 of 31")).toBeNull();
+      expect(screen.queryByLabelText("Step 1 of 32")).toBeNull();
     });
   });
 });

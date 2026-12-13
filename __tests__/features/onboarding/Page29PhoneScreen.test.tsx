@@ -8,7 +8,7 @@
  * (iii) Continue is disabled when nationalNumber + dialCode produce an invalid
  *       phone number; enabled only when `isValidPhone` returns true.
  * (iv)  Continue tap writes E.164 to `draft.phone_number` via `update()` and
- *       calls `advance(30)` and `navigation.navigate('Page30FaceVerifyIntroScreen')`.
+ *       calls `advance(30)` and `navigation.navigate('PageIdDocumentScreen')`.
  * (v)   Tapping the dial-code chip opens the country picker modal; selecting a
  *       country from the picker updates the displayed dial code.
  */
@@ -288,13 +288,13 @@ describe('Page29PhoneScreen — AC (iv): Continue writes E.164 and advances', ()
     expect(mockAdvance).toHaveBeenCalledWith(30);
   });
 
-  it('given a valid Indian number, when Continue is tapped, then navigation advances to Page30FaceVerifyIntroScreen', () => {
+  it('given a valid Indian number, when Continue is tapped, then navigation advances to PageIdDocumentScreen', () => {
     const nav = mockNavigation();
     renderScreen('IN', null, nav);
     const input = screen.getByLabelText(t('onboarding.phone.inputAccessibility'));
     fireEvent.changeText(input, '9812345678');
     fireEvent.press(screen.getByText(t('onboarding.phone.continueLabel')));
-    expect(nav.navigate).toHaveBeenCalledWith('Page30FaceVerifyIntroScreen');
+    expect(nav.navigate).toHaveBeenCalledWith('PageIdDocumentScreen');
   });
 });
 
