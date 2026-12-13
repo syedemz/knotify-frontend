@@ -1,6 +1,6 @@
 phase: 18
 title: Major features — Google sign-in, real photos with blur/avatar privacy, ID document page, Social tab (news + reels)
-last_updated: 2026-12-13 (created 2026-12-11; 2026-12-13 order follows backend deployment groups, async photo processing, Instagram hand-picked; not started)
+last_updated: 2026-12-13 (18.F1.1/18.F1.2/18.F6.3 aligned with the backend as built: Cognito domain value, all six pre-sign-up error codes, first-login retry text not yet confirmed (match loosely, record it), Instagram placeholder title/author hidden; created 2026-12-11; 2026-12-13 order follows backend deployment groups, async photo processing, Instagram hand-picked; not started)
 
 context_summary: |
   Phase 18 is the last large phase. Source of requirements:
@@ -102,10 +102,12 @@ stories:
     depends_on: [18.F6.3, backend:16.F1.3]
     acceptance_criteria:
       - Uses the native modules and the `knotify` scheme installed in 18.F2.1. No new native dependency, so no extra rebuild.
-      - `backendConfig.*.json` and `env.ts` gain the Cognito domain. `amplifyConfig.ts` adds the OAuth block (code flow, `knotify://callback/`, `knotify://signout/`).
+      - `backendConfig.*.json` and `env.ts` gain the Cognito domain (dev: `knotify-dev.auth.eu-central-1.amazoncognito.com`, the backend Terraform output `cognito_domain`; prod: empty until the backend enables Google there). `amplifyConfig.ts` adds the OAuth block (code flow, scopes `openid email profile aws.cognito.signin.user.admin`, `knotify://callback/`, `knotify://signout/`). Values and error codes: section "Google sign-in" of `knotify-backend/docs/architecture/api-phase-16.md`.
       - `cognitoClient.signInWithGoogle()` wraps `signInWithRedirect({ provider: 'Google' })` and stores tokens the same way `signIn` does. Mock-auth mode returns mock tokens.
       - `AuthProvider` gains `signInWithGoogle`. It does NOT set `status` to `loading`, because that unmounts the onboarding stack.
-      - The backend's account-linking step makes the very first login fail once with "Already found an entry for username". That one error is retried automatically, once. Any other error, or a second failure, is shown.
+      - The backend's account-linking step makes the very first login fail once. The text is reported as "Already found an entry for username" but is NOT yet confirmed on a real run, so match it loosely (case-insensitive substring `already found an entry`). That one error is retried automatically, once. Any other error, or a second failure, is shown.
+      - On the first real dev test of linking, log the exact error text received and record it in `context.md` (frontend and backend) and in the backend handler docstring (`cognito_pre_sign_up/handler.py`); tighten the match if needed.
+      - Google sign-in rejections come back to the callback with `PreSignUp failed with error <CODE>.` in `error_description`; the code is parsed out and passed to the screens (18.F1.2). Record on the first real test how it actually arrives.
       - Closing the browser is treated as cancel, with no error message.
       - Sign-out works for Google accounts and allows choosing a different account next time.
       - React Navigation does not react to `knotify://callback/`. `linking.ts` is otherwise untouched; phase 19 owns deep links.
@@ -124,9 +126,10 @@ stories:
       - The saved draft is tied to the signed-in account (`ownerSub`). A different account on the same phone starts with an empty draft. `schemaVersion` is bumped.
       - Email sign-up error `EMAIL_USES_GOOGLE` (the email already belongs to a Google account) shows "This email is registered with Google. Continue with Google." on Page 2.
       - LoginScreen offers Google and keeps email + password. Error `EMAIL_USES_GOOGLE` shows "This email is registered with Google. Continue with Google."
+      - The other pre-sign-up codes from the backend each get a message (codes arrive as `PreSignUp failed with error <CODE>.`; match on the code): `GOOGLE_EMAIL_NOT_VERIFIED` (verify the address with Google or sign up with email), `GOOGLE_EMAIL_INVALID` (Google sign-in failed, try email), `EMAIL_ACCOUNT_NOT_LINKABLE` (an account with this email exists, log in with the password), `SIGN_UP_UNAVAILABLE` (temporary problem, try again; retry is safe), `UNSUPPORTED_SIGN_UP` (generic error). Final wording from the owner; the backend doc suggests texts.
       - Page 6 (name) starts empty. The Google display name is not prefilled, because names cannot be changed once saved.
       - The progress bar does not jump backwards for users who skip Pages 2 and 3.
-      - Tests — new Google user, new email user (unchanged flow), returning complete user, returning incomplete user, account switch.
+      - Tests — new Google user, new email user (unchanged flow), returning complete user, returning incomplete user, account switch, and one test per sign-up error code.
     notes: ""
 
   # ─── F2: REAL PHOTOS, BLUR AND AVATARS ────────────────────────────────────
@@ -326,6 +329,7 @@ stories:
       - Instagram embeds do not start by themselves, so the page shows Instagram's own play button. This difference is accepted.
       - If the embed shows a login wall on the test phone, the item becomes a preview card that opens the Instagram app.
       - The feed works unchanged when the backend switches Instagram off.
+      - Instagram's public embed gives no title or author, so most hand-picked items arrive with the placeholders `title: "Instagram reel"`, `author_name: "Instagram"`, `author_url: "https://www.instagram.com/"`. Treat those as absent: show no title or channel line, only the "Instagram" label and "Open in Instagram". Real values (when the owner supplied them) are shown as usual.
     notes: "Uses the backend's hand-picked list (16.F6.3). Automatic Instagram discovery comes in a later phase."
 
   # ─── F7: VERIFICATION ─────────────────────────────────────────────────────
