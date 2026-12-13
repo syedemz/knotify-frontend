@@ -124,12 +124,6 @@ describe('buildPatchBody — AC (a): first-submit allowlist', () => {
 // ── AC (b): client-only fields are never included ────────────────────────────
 
 describe('buildPatchBody — AC (b): client-only fields excluded', () => {
-  it('given any draft, then photoPreviewUris is never in body', () => {
-    const draft = makeFullDraft({ photoPreviewUris: ['file://photo1.jpg'] });
-    const body = buildPatchBody(draft, { isRetry: false }) as Record<string, unknown>;
-    expect('photoPreviewUris' in body).toBe(false);
-  });
-
   it('given any draft, then faceSelfieUri is never in body', () => {
     const draft = makeFullDraft({ faceSelfieUri: 'mock://selfie.jpg' });
     const body = buildPatchBody(draft, { isRetry: false }) as Record<string, unknown>;
@@ -177,9 +171,9 @@ describe('buildPatchBody — AC (b): client-only fields excluded', () => {
 
 describe('buildPatchBody — photos are not sent through PATCH /profile/me (story 18.F2.2)', () => {
   it.each(['profile_image_keys', 'chosen_profile_avatar', 'photo_url'])(
-    'given a draft with uploaded photos, then %s is never in body',
+    'given a draft, then %s is never in body',
     (key) => {
-      const draft = makeFullDraft({ profile_image_keys: ['photo-id-1', 'photo-id-2'] });
+      const draft = makeFullDraft();
       const body = buildPatchBody(draft, { isRetry: false }) as Record<string, unknown>;
       expect(key in body).toBe(false);
     },

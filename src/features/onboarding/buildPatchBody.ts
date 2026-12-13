@@ -6,7 +6,7 @@
  * draft, never performs I/O, and never reads from React state.
  *
  * **Allowlist semantics.** Only the keys listed in `WRITABLE_DRAFT_FIELDS` are
- * included in the body. Client-only fields (`photoPreviewUris`, `faceSelfieUri`,
+ * included in the body. Client-only fields (`faceSelfieUri`,
  * `notificationPermissionStatus`, `locationPermissionStatus`, `lastCheckpoint`,
  * `currentPage`, `timestamps`, `schemaVersion`) are never included.
  *

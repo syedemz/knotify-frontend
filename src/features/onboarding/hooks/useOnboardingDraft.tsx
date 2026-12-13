@@ -24,6 +24,7 @@ import React, {
 import { secureStorage } from '@/services/auth/secureStorage';
 import {
   createEmptyDraft,
+  migrateDraft,
   type OnboardingDraft,
   type SiblingDraft,
   type DraftFields,
@@ -119,17 +120,6 @@ export interface UseOnboardingDraftReturn {
   ) => void;
 
   /**
-   * Replaces the photo preview URIs list on the top-level draft (not inside
-   * `fields`) and schedules a debounced write to secure-store.
-   *
-   * Modelled on `setSiblings` — writes directly to
-   * `OnboardingDraft.photoPreviewUris`.
-   *
-   * @param uris - The new complete photo URIs array.
-   */
-  setPhotoPreviewUris: (uris: string[]) => void;
-
-  /**
    * Records the local device URI of the face selfie captured on page 31.
    *
    * Writes directly to `OnboardingDraft.faceSelfieUri` and schedules a
@@ -148,17 +138,6 @@ export interface UseOnboardingDraftReturn {
    * @param key - The S3 object key returned by `uploadPhoto`.
    */
   setSelfieKey: (key: string) => void;
-
-  /**
-   * Replaces the profile-image S3 object-key list.
-   *
-   * Called by `Page28PhotosScreen` after each successful upload (append) or
-   * removal (remove). Writes directly to `OnboardingDraft.profile_image_keys`
-   * and schedules a debounced write to secure-store.
-   *
-   * @param keys - The updated complete list of S3 object keys.
-   */
-  setProfileImageKeys: (keys: string[]) => void;
 
   /**
    * Records that `sex` has been persisted to the backend. Written by
@@ -246,10 +225,7 @@ function useOnboardingDraftState(): UseOnboardingDraftReturn {
       if (raw !== null) {
         try {
           const parsed = JSON.parse(raw) as OnboardingDraft;
-          // schemaVersion-5 DISCARD policy (pre-launch): if the stored draft is
-          // not version 5, discard it and start fresh. There are no real users
-          // with persisted data before launch, so migration is unnecessary.
-          const next = parsed.schemaVersion === 5 ? parsed : createEmptyDraft();
+          const next = migrateDraft(parsed);
           if (!cancelled) {
             draftRef.current = next;
             setDraft(next);
@@ -434,25 +410,6 @@ function useOnboardingDraftState(): UseOnboardingDraftReturn {
     [scheduleWrite],
   );
 
-  const setPhotoPreviewUris = useCallback(
-    (uris: string[]): void => {
-      setDraft((prev) => {
-        const next: OnboardingDraft = {
-          ...prev,
-          photoPreviewUris: uris,
-          timestamps: {
-            ...prev.timestamps,
-            updatedAt: new Date().toISOString(),
-          },
-        };
-        draftRef.current = next;
-        scheduleWrite();
-        return next;
-      });
-    },
-    [scheduleWrite],
-  );
-
   const setFaceSelfieUri = useCallback(
     (uri: string): void => {
       setDraft((prev) => {
@@ -478,25 +435,6 @@ function useOnboardingDraftState(): UseOnboardingDraftReturn {
         const next: OnboardingDraft = {
           ...prev,
           selfie_key: key,
-          timestamps: {
-            ...prev.timestamps,
-            updatedAt: new Date().toISOString(),
-          },
-        };
-        draftRef.current = next;
-        scheduleWrite();
-        return next;
-      });
-    },
-    [scheduleWrite],
-  );
-
-  const setProfileImageKeys = useCallback(
-    (keys: string[]): void => {
-      setDraft((prev) => {
-        const next: OnboardingDraft = {
-          ...prev,
-          profile_image_keys: keys,
           timestamps: {
             ...prev.timestamps,
             updatedAt: new Date().toISOString(),
@@ -541,10 +479,8 @@ function useOnboardingDraftState(): UseOnboardingDraftReturn {
     setSiblings,
     setNotificationPermissionStatus,
     setLocationPermissionStatus,
-    setPhotoPreviewUris,
     setFaceSelfieUri,
     setSelfieKey,
-    setProfileImageKeys,
     markSexSavedToBackend,
     sexSavedToBackend: draft.sexSavedToBackend ?? null,
     isLoading,

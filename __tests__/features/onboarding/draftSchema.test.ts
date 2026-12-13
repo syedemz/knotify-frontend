@@ -4,12 +4,12 @@
  * Verifies the shape and defaults of createEmptyDraft().
  */
 
-import { createEmptyDraft } from '@/features/onboarding/draftSchema';
+import { createEmptyDraft, migrateDraft } from '@/features/onboarding/draftSchema';
 
 describe('createEmptyDraft', () => {
-  it('returns a draft with schemaVersion 5', () => {
+  it('returns a draft with schemaVersion 6', () => {
     const draft = createEmptyDraft();
-    expect(draft.schemaVersion).toBe(5);
+    expect(draft.schemaVersion).toBe(6);
   });
 
   it('returns a draft with lastCheckpoint null', () => {
@@ -32,9 +32,10 @@ describe('createEmptyDraft', () => {
     expect(draft.siblings).toEqual([]);
   });
 
-  it('returns a draft with empty photoPreviewUris array', () => {
-    const draft = createEmptyDraft();
-    expect(draft.photoPreviewUris).toEqual([]);
+  it('returns a draft with no photo fields (photos live on the server)', () => {
+    const draft = createEmptyDraft() as unknown as Record<string, unknown>;
+    expect('photoPreviewUris' in draft).toBe(false);
+    expect('profile_image_keys' in draft).toBe(false);
   });
 
   it('returns a draft with null permission statuses', () => {
@@ -58,11 +59,6 @@ describe('createEmptyDraft', () => {
     expect(draft.selfie_key).toBeNull();
   });
 
-  it('returns a draft with empty profile_image_keys array', () => {
-    const draft = createEmptyDraft();
-    expect(draft.profile_image_keys).toEqual([]);
-  });
-
   it('returns a draft with createdAt and updatedAt ISO strings', () => {
     const before = Date.now();
     const draft = createEmptyDraft();
@@ -84,5 +80,48 @@ describe('createEmptyDraft', () => {
     draft1.siblings.push({ name: 'Ali', age: 25, maritalStatus: null, gender: null, profession: null });
 
     expect(draft2.siblings).toHaveLength(0);
+  });
+});
+
+describe('migrateDraft', () => {
+  const v5 = {
+    schemaVersion: 5,
+    lastCheckpoint: 'firstCheckpoint',
+    currentPage: 28,
+    fields: { first_name: 'Sam', sex: 'Male' },
+    siblings: [],
+    photoPreviewUris: ['file://a.jpg'],
+    notificationPermissionStatus: null,
+    locationPermissionStatus: null,
+    phone_number: null,
+    faceSelfieUri: null,
+    selfie_key: null,
+    profile_image_keys: ['photo-1'],
+    timestamps: { createdAt: 'c', updatedAt: 'u' },
+  };
+
+  it('given a v5 draft, then the photo fields are dropped and every answer is kept', () => {
+    const draft = migrateDraft(v5) as unknown as Record<string, unknown>;
+
+    expect(draft.schemaVersion).toBe(6);
+    expect('photoPreviewUris' in draft).toBe(false);
+    expect('profile_image_keys' in draft).toBe(false);
+    expect(draft.fields).toEqual({ first_name: 'Sam', sex: 'Male' });
+    expect(draft.currentPage).toBe(28);
+    expect(draft.lastCheckpoint).toBe('firstCheckpoint');
+  });
+
+  it('given a v6 draft, then it is returned unchanged', () => {
+    const current = createEmptyDraft();
+
+    expect(migrateDraft(current)).toBe(current);
+  });
+
+  it('given an older draft, then it is discarded for a fresh one', () => {
+    const draft = migrateDraft({ ...v5, schemaVersion: 4 });
+
+    expect(draft.schemaVersion).toBe(6);
+    expect(draft.currentPage).toBe(1);
+    expect(draft.fields).toEqual({});
   });
 });

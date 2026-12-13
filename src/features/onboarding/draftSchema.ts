@@ -1,10 +1,10 @@
 /**
- * Onboarding wizard draft schema (schemaVersion 5).
+ * Onboarding wizard draft schema (schemaVersion 6).
  *
- * Migration policy: DISCARD on version mismatch (pre-launch).
- * When the loaded draft's `schemaVersion !== 5`, discard it and start fresh.
- * This is safe pre-launch because there are no real users with persisted data.
- * On post-launch bumps, migrate or prompt before discarding.
+ * Migration policy: a stored version-5 draft is migrated to 6 by dropping the
+ * two photo fields (see {@link migrateDraft}); any other version is discarded
+ * and onboarding starts fresh. Photos now live on the server, so the draft
+ * never stores picture paths or keys.
  *
  * Version history:
  * - v1: initial schema
@@ -12,6 +12,8 @@
  * - v3: added `phone_number` (story 10.2)
  * - v4: added `faceSelfieUri` (story 11.2)
  * - v5: added `selfie_key`, `profile_image_keys` (story 17.F8.4 / 17.F8.5)
+ * - v6: removed `photoPreviewUris` and `profile_image_keys`; the registration
+ *   photo page reads the gallery and avatar from the server (story 18.F2.4)
  *
  * @module features/onboarding/draftSchema
  */
@@ -83,10 +85,10 @@ export interface SiblingDraft {
  */
 export interface OnboardingDraft {
   /**
-   * Schema version. Always `5` for the current draft shape.
+   * Schema version. Always `6` for the current draft shape.
    * Increment this number when the shape changes in a breaking way.
    */
-  readonly schemaVersion: 5;
+  readonly schemaVersion: 6;
 
   /**
    * The furthest checkpoint the user has reached.
@@ -119,13 +121,6 @@ export interface OnboardingDraft {
    * Sibling records captured on page 19. Empty array before page 19.
    */
   siblings: SiblingDraft[];
-
-  /**
-   * Local URIs of the user's chosen profile photos, captured on page 28.
-   * These are client-only device paths — they are NOT sent to the backend
-   * as-is (the photo upload pipeline is deferred per phase-12 placeholder).
-   */
-  photoPreviewUris: string[];
 
   /**
    * Notification permission status at the time the user responded to the
@@ -175,16 +170,6 @@ export interface OnboardingDraft {
   selfie_key: string | null;
 
   /**
-   * S3 object keys for the user's profile gallery images.
-   *
-   * Grows as the user picks images on Page 28 and each upload succeeds.
-   * Written by `Page28PhotosScreen` via `setProfileImageKeys()`.
-   * Included in the final PATCH body by `buildPatchBody`.
-   * Defaults to an empty array — empty arrays are never sent to the backend.
-   */
-  profile_image_keys: string[];
-
-  /**
    * The `sex` value already persisted to the backend by the early
    * `PATCH /v1/profile/me` (see `useEnsureSexSaved`), or absent when it has
    * not been saved yet.
@@ -208,26 +193,46 @@ export interface OnboardingDraft {
 /**
  * Returns a fresh, empty draft for a new onboarding session.
  *
- * @returns A default {@link OnboardingDraft} with schemaVersion 4.
+ * @returns A default {@link OnboardingDraft} with schemaVersion 6.
  */
 export function createEmptyDraft(): OnboardingDraft {
   const now = new Date().toISOString();
   return {
-    schemaVersion: 5,
+    schemaVersion: 6,
     lastCheckpoint: null,
     currentPage: 1,
     fields: {},
     siblings: [],
-    photoPreviewUris: [],
     notificationPermissionStatus: null,
     locationPermissionStatus: null,
     phone_number: null,
     faceSelfieUri: null,
     selfie_key: null,
-    profile_image_keys: [],
     timestamps: {
       createdAt: now,
       updatedAt: now,
     },
   };
+}
+
+/**
+ * Brings a stored draft to the current schema.
+ *
+ * - version 6: returned unchanged.
+ * - version 5: the photo fields are dropped (photos are kept on the server
+ *   now) and every other answer is kept.
+ * - any other version: discarded, onboarding starts fresh.
+ *
+ * @param stored - The parsed JSON read from secure storage.
+ * @returns A draft of the current schema.
+ */
+export function migrateDraft(stored: { readonly schemaVersion: number }): OnboardingDraft {
+  if (stored.schemaVersion === 6) {
+    return stored as OnboardingDraft;
+  }
+  if (stored.schemaVersion === 5) {
+    const { photoPreviewUris: _uris, profile_image_keys: _keys, ...kept } = stored as unknown as Record<string, unknown>;
+    return { ...kept, schemaVersion: 6 } as unknown as OnboardingDraft;
+  }
+  return createEmptyDraft();
 }

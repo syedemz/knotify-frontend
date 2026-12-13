@@ -1,27 +1,26 @@
 /**
- * Wiring tests for Page28PhotosScreen (story 17.F8.4).
+ * Page 28 — registration photo page (story 18.F2.4).
  *
- * AC coverage:
- * (i)    image pick triggers `uploadPhoto`.
- * (ii)   upload success pushes `objectKey` into `draft.profile_image_keys`.
- * (iii)  upload failure shows toast with error code + retry button on tile.
- * (iv)   Continue disabled while any tile is uploading or in an error state.
- * (v)    Continue disabled until at least one tile is `uploaded`.
- * (vi)   remove drops the objectKey from draft (via `setProfileImageKeys`).
- * (vii)  permission-grant + valid selection triggers upload and shows spinner.
- * (viii) permission-granted + picker-cancel leaves tile empty.
- * (ix)   permission-denied shows grant-access hint; Continue stays disabled.
- * (x)    tile-body tap after upload re-opens picker and replaces the entry.
- * (xi)   Continue label reads "Add photos" at 0 uploaded, "Continue" at >= 1.
- * (xii)  Continue advances to Page29PhoneScreen when every picked tile is uploaded.
+ * The page is driven entirely by the server, so the tests run it against a
+ * small in-memory fake of `/profile/gallery` and `/profile/photo-settings`
+ * that follows the backend's registration rules (choosing an avatar deletes
+ * the photos, completing an upload clears the avatar).
+ *
+ * Rules covered: 6-slot grid with one main photo, two visibility toggles and
+ * their dependency, collapsed avatar section, confirm-then-delete when
+ * switching to an avatar (including a failed switch), adding a photo while an
+ * avatar is chosen, hidden avatar link while photos exist, Continue gating,
+ * state restored from the server, sex saved first.
  */
 
 import React from 'react';
+import { Alert } from 'react-native';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
 
 // ── Native module mocks ───────────────────────────────────────────────────────
+
 
 jest.mock('expo-image', () => {
   const Rct = require('react');
@@ -122,857 +121,573 @@ jest.mock('react-native-reanimated', () => ({
   },
 }));
 
-// ── expo-image-picker mock ───────────────────────────────────────────────────
+// ── Device mocks ──────────────────────────────────────────────────────────────
 
 const mockLaunchImageLibraryAsync = jest.fn();
-
 jest.mock('expo-image-picker', () => ({
   launchImageLibraryAsync: (...args: any[]) => mockLaunchImageLibraryAsync(...args),
   MediaType: { Images: 'images' },
 }));
 
-// ── permissions service mock ─────────────────────────────────────────────────
-
 const mockRequestMediaLibraryPermission = jest.fn();
-
 jest.mock('@/services/permissions', () => ({
-  requestMediaLibraryPermission: (...args: any[]) =>
-    mockRequestMediaLibraryPermission(...args),
+  requestMediaLibraryPermission: (...args: any[]) => mockRequestMediaLibraryPermission(...args),
   requestNotificationPermission: jest.fn(),
   requestLocationPermission: jest.fn(),
 }));
-
-// ── uploadPhoto mock ─────────────────────────────────────────────────────────
-
-const mockUploadPhoto = jest.fn();
-
-jest.mock('@/services/uploads/photoUpload', () => ({
-  uploadPhoto: (...args: any[]) => mockUploadPhoto(...args),
-}));
-
-// ── useEnsureSexSaved mock ────────────────────────────────────────────────────
 
 const mockSexSave = {
   status: 'saved' as 'saving' | 'saved' | 'error',
   errorMessage: null as string | null,
   retry: jest.fn(),
 };
-
 jest.mock('@/features/onboarding/hooks/useEnsureSexSaved', () => ({
   useEnsureSexSaved: () => mockSexSave,
 }));
 
-// ── useOnboardingDraft mock ───────────────────────────────────────────────────
-
 const mockAdvance = jest.fn();
-const mockGetDraft = jest.fn();
-const mockSetPhotoPreviewUris = jest.fn();
-const mockSetProfileImageKeys = jest.fn();
-
+let mockSex: 'Male' | 'Female' | undefined = 'Male';
 jest.mock('@/features/onboarding/hooks/useOnboardingDraft', () => ({
-  OnboardingDraftProvider: ({ children }: any) => children,
   useOnboardingDraft: () => ({
-    update: jest.fn(),
     advance: mockAdvance,
-    advanceWithCheckpoint: jest.fn(),
-    reset: jest.fn(),
-    getDraft: mockGetDraft,
-    setSiblings: jest.fn(),
-    setNotificationPermissionStatus: jest.fn(),
-    setLocationPermissionStatus: jest.fn(),
-    setPhotoPreviewUris: mockSetPhotoPreviewUris,
-    setFaceSelfieUri: jest.fn(),
-    setSelfieKey: jest.fn(),
-    setProfileImageKeys: mockSetProfileImageKeys,
-    isLoading: false,
+    getDraft: () => ({ fields: { sex: mockSex } }),
   }),
 }));
 
-/* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
+jest.mock('@/state/ownProfile/OwnProfileProvider', () => ({
+  useOwnProfile: () => ({ refresh: jest.fn().mockResolvedValue(undefined) }),
+}));
+jest.mock('@/features/friends/api', () => ({ FRIENDS_QUERY_KEY: ['friends'] }));
+jest.mock('@/features/profile/api', () => ({ profileQueryKey: (id: string) => ['profile', id] }));
+
+// ── In-memory fake of the backend (registration rules) ───────────────────────
+
+interface FakePhoto { photoId: string; isMain: boolean; createdAt: string; urls: { thumb: string; card: string; full: string } }
+interface FakeSettings { public_photos_visible: boolean; friends_photos_visible: boolean; avatar_key: string | null; avatar_active: boolean }
+
+const mockServer = {
+  photos: [] as FakePhoto[],
+  settings: { public_photos_visible: false, friends_photos_visible: false, avatar_key: null, avatar_active: false } as FakeSettings,
+  nextPhoto: 0,
+  /** When true, a new first photo is NOT flagged main (the app must fix that). */
+  firstPhotoIsNotMain: false,
+  failSettingsUpdate: false,
+};
+const mockSettingsUpdate = jest.fn();
+const mockRemove = jest.fn();
+const mockSetMain = jest.fn();
+
+function mockMakePhoto(isMain: boolean): FakePhoto {
+  mockServer.nextPhoto += 1;
+  const id = `photo-${mockServer.nextPhoto}`;
+  return { photoId: id, isMain, createdAt: '', urls: { thumb: `t-${id}`, card: `c-${id}`, full: `f-${id}` } };
+}
+
+function mockMainFirst(): FakePhoto[] {
+  return [...mockServer.photos].sort((a, b) => Number(b.isMain) - Number(a.isMain));
+}
+
+jest.mock('@/services/api/endpoints', () => ({
+  friendsApi: {},
+  galleryApi: {
+    list: async () => mockMainFirst().map((p) => ({ ...p })),
+    remove: async (id: string) => {
+      mockRemove(id);
+      const wasMain = mockServer.photos.find((p) => p.photoId === id)?.isMain === true;
+      mockServer.photos = mockServer.photos.filter((p) => p.photoId !== id);
+      if (wasMain && mockServer.photos[0] !== undefined) mockServer.photos[0] = { ...mockServer.photos[0], isMain: true };
+    },
+    setMain: async (id: string) => {
+      mockSetMain(id);
+      mockServer.photos = mockServer.photos.map((p) => ({ ...p, isMain: p.photoId === id }));
+      return mockServer.photos.find((p) => p.photoId === id);
+    },
+  },
+  photoSettingsApi: {
+    get: async () => ({ ...mockServer.settings }),
+    update: async (patch: Partial<FakeSettings>) => {
+      mockSettingsUpdate(patch);
+      if (mockServer.failSettingsUpdate) throw new Error('network');
+      if (patch.avatar_key !== undefined) {
+        mockServer.settings = { ...mockServer.settings, avatar_key: patch.avatar_key, avatar_active: true };
+        mockServer.photos = [];
+      }
+      if (patch.avatar_active !== undefined && patch.avatar_key === undefined) {
+        mockServer.settings = { ...mockServer.settings, avatar_active: patch.avatar_active };
+        if (patch.avatar_active) mockServer.photos = [];
+      }
+      if (patch.public_photos_visible !== undefined) mockServer.settings.public_photos_visible = patch.public_photos_visible;
+      if (patch.friends_photos_visible !== undefined) mockServer.settings.friends_photos_visible = patch.friends_photos_visible;
+      return { ...mockServer.settings };
+    },
+  },
+}));
+
+type UploadControl = { resolve: () => void; reject: (error: Error) => void };
+let uploadControl: UploadControl | null = null;
+let holdUploads = false;
+const mockUploadGalleryPhoto = jest.fn();
+jest.mock('@/services/uploads/galleryUpload', () => ({
+  uploadGalleryPhoto: (...args: any[]) => mockUploadGalleryPhoto(...args),
+}));
+
+async function fakeUpload(): Promise<string> {
+  const finish = (): string => {
+    const photo = mockMakePhoto(mockServer.photos.length === 0 && !mockServer.firstPhotoIsNotMain);
+    mockServer.photos = [...mockServer.photos, photo];
+    mockServer.settings = { ...mockServer.settings, avatar_active: false };
+    return photo.photoId;
+  };
+  if (!holdUploads) return finish();
+  return new Promise<string>((resolve, reject) => {
+    uploadControl = { resolve: () => resolve(finish()), reject };
+  });
+}
 
 // ── Imports under test ────────────────────────────────────────────────────────
 
 import { ThemeProvider } from '@/theme';
 import { t } from '@/labels';
+import { avatarsForSex } from '@/config/avatars';
 import { PhotoUploadError } from '@/types/PhotoUploadError';
 import { Page28PhotosScreen } from '@/features/onboarding/screens/Page28PhotosScreen';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function mockNavigation() {
-  return {
-    navigate: jest.fn(),
-    goBack: jest.fn(),
-    canGoBack: jest.fn().mockReturnValue(true),
-  };
-}
-
-function mockRoute() {
-  return {
-    key: 'Page28PhotosScreen',
-    name: 'Page28PhotosScreen' as const,
-    params: undefined,
-  };
-}
-
-function makeDraft(
-  photoPreviewUris: string[] = [],
-  profile_image_keys: string[] = [],
-) {
-  return {
-    schemaVersion: 5 as const,
-    lastCheckpoint: null,
-    currentPage: 28,
-    fields: {},
-    siblings: [],
-    photoPreviewUris,
-    notificationPermissionStatus: null,
-    locationPermissionStatus: null,
-    phone_number: null,
-    faceSelfieUri: null,
-    selfie_key: null,
-    profile_image_keys,
-    timestamps: { createdAt: '', updatedAt: '' },
-  };
-}
-
-function renderScreen(
-  photoPreviewUris: string[] = [],
-  profile_image_keys: string[] = [],
-  nav = mockNavigation(),
-) {
-  mockGetDraft.mockReturnValue(makeDraft(photoPreviewUris, profile_image_keys));
-  return {
-    nav,
-    ...render(
+function renderScreen() {
+  const nav = { navigate: jest.fn(), goBack: jest.fn(), canGoBack: jest.fn().mockReturnValue(true) };
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  render(
+    <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-        <Page28PhotosScreen navigation={nav as any} route={mockRoute() as any} />
-      </ThemeProvider>,
-    ),
-  };
+        <Page28PhotosScreen navigation={nav as any} route={{ key: 'k', name: 'Page28PhotosScreen', params: undefined } as any} />
+      </ThemeProvider>
+    </QueryClientProvider>,
+  );
+  return { nav, queryClient };
 }
 
-const TILE_EMPTY_LABEL = t('onboarding.photos.tileAccessibilityEmpty');
-const TILE_REMOVE_LABEL = t('onboarding.photos.removePhotoAccessibility');
-const ADD_PHOTOS_LABEL = t('onboarding.photos.addPhotosLabel');
-const CONTINUE_LABEL = t('onboarding.photos.continueLabel');
-const RETRY_LABEL = t('onboarding.photos.retryLabel');
+const EMPTY_TILE = t('onboarding.photos.tileAccessibilityEmpty');
+const REMOVE = t('onboarding.photos.removePhotoAccessibility');
+const CONTINUE = t('onboarding.photos.continueLabel');
+const EVERYONE = t('onboarding.photos.toggleEveryone');
+const FRIENDS = t('onboarding.photos.toggleFriends');
+const AVATAR_TITLE = t('onboarding.photos.avatarSectionTitle');
+const AVATAR_LINK = t('onboarding.photos.avatarUseInstead');
+const PHOTOS_LINK = t('onboarding.photos.avatarUsePhotos');
+const NONE_HINT = t('onboarding.photos.noneHint');
+const mainBox = (i: number) =>
+  screen.getByLabelText(t('onboarding.photos.mainPhotoAccessibility').replace('{{index}}', String(i)));
+
+function seedPhotos(count: number): void {
+  mockServer.photos = Array.from({ length: count }, (_, i) => mockMakePhoto(i === 0));
+}
+
+
+async function addPhoto(): Promise<void> {
+  fireEvent.press(screen.getAllByLabelText(EMPTY_TILE)[0] as never);
+  await act(async () => { await Promise.resolve(); });
+}
+
+function pressContinue() {
+  fireEvent.press(screen.getByLabelText(CONTINUE));
+}
+
+function continueDisabled(): boolean {
+  const node = screen.getByLabelText(CONTINUE);
+  return node.props.accessibilityState?.disabled === true || node.props['aria-disabled'] === true;
+}
+
+let alertSpy: jest.SpyInstance;
 
 beforeEach(() => {
+  jest.clearAllMocks();
+  mockServer.photos = [];
+  mockServer.settings = { public_photos_visible: false, friends_photos_visible: false, avatar_key: null, avatar_active: false };
+  mockServer.nextPhoto = 0;
+  mockServer.firstPhotoIsNotMain = false;
+  mockServer.failSettingsUpdate = false;
+  holdUploads = false;
+  uploadControl = null;
+  mockSex = 'Male';
   mockSexSave.status = 'saved';
-  mockSexSave.errorMessage = null;
-  mockSexSave.retry.mockClear();
-  mockAdvance.mockClear();
-  mockGetDraft.mockClear();
-  mockSetPhotoPreviewUris.mockClear();
-  mockSetProfileImageKeys.mockClear();
-  mockLaunchImageLibraryAsync.mockClear();
-  mockRequestMediaLibraryPermission.mockClear();
-  mockUploadPhoto.mockClear();
+  mockRequestMediaLibraryPermission.mockResolvedValue('granted');
+  mockLaunchImageLibraryAsync.mockResolvedValue({ canceled: false, assets: [{ uri: 'file://picked.jpg' }] });
+  mockUploadGalleryPhoto.mockImplementation(() => fakeUpload());
+  alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 });
 
+afterEach(() => alertSpy.mockRestore());
+
 // ═════════════════════════════════════════════════════════════════════════════
-// General render
-// ═════════════════════════════════════════════════════════════════════════════
 
-describe('Page28PhotosScreen — general render', () => {
-  it('given a fresh mount, then renders the page title', () => {
+describe('Page28PhotosScreen — empty state', () => {
+  it('given a new user, then six empty tiles, both toggles off, a collapsed avatar section and the default-picture hint show', async () => {
     renderScreen();
-    expect(screen.getByText(t('onboarding.photos.title'))).toBeTruthy();
+
+    expect(await screen.findAllByLabelText(EMPTY_TILE)).toHaveLength(6);
+    expect(screen.getByLabelText(EVERYONE).props.accessibilityState.checked).toBe(false);
+    expect(screen.getByLabelText(FRIENDS).props.accessibilityState.checked).toBe(false);
+    expect(screen.getByText(t('onboarding.photos.toggleExplanation'))).toBeTruthy();
+    expect(screen.getByText(AVATAR_TITLE)).toBeTruthy();
+    expect(screen.queryByTestId('avatar-grid')).toBeNull();
+    expect(screen.getByText(NONE_HINT)).toBeTruthy();
   });
 
-  it('given a fresh mount, then renders 6 empty tiles', () => {
-    renderScreen();
-    const emptyTiles = screen.getAllByLabelText(TILE_EMPTY_LABEL);
-    expect(emptyTiles).toHaveLength(6);
-  });
-
-  it('given 2 object keys pre-populated, then renders 2 filled tiles and 4 empty tiles', async () => {
-    renderScreen([], ['s3://key-1', 's3://key-2']);
-    const filledTile1 = await screen.findByLabelText(
-      t('onboarding.photos.tileAccessibilityFilled').replace('{{index}}', '1'),
-    );
-    expect(filledTile1).toBeTruthy();
-    const emptyTiles = screen.getAllByLabelText(TILE_EMPTY_LABEL);
-    expect(emptyTiles).toHaveLength(4);
-  });
-
-  it('given a fresh mount, then advance is NOT called', () => {
-    renderScreen();
-    expect(mockAdvance).not.toHaveBeenCalled();
-  });
-
-  it('given a fresh mount, then navigate is NOT called', () => {
+  it('given neither photos nor an avatar, then Continue is allowed and moves on', async () => {
     const { nav } = renderScreen();
-    expect(nav.navigate).not.toHaveBeenCalled();
-  });
-});
+    await screen.findAllByLabelText(EMPTY_TILE);
 
-// ═════════════════════════════════════════════════════════════════════════════
-// AC (xi): Continue label
-// ═════════════════════════════════════════════════════════════════════════════
+    expect(continueDisabled()).toBe(false);
+    pressContinue();
 
-describe('Page28PhotosScreen — AC (xi): Continue label', () => {
-  it('given 0 uploaded tiles, then Continue label reads "Add photos"', () => {
-    renderScreen();
-    expect(screen.getByText(ADD_PHOTOS_LABEL)).toBeTruthy();
-  });
-
-  it('given 1 key pre-populated in draft, then Continue label reads "Continue"', async () => {
-    renderScreen([], ['s3://object-key-1']);
-    expect(await screen.findByText(CONTINUE_LABEL)).toBeTruthy();
-  });
-});
-
-// ═════════════════════════════════════════════════════════════════════════════
-// AC (iv) + (v): Continue disabled states
-// ═════════════════════════════════════════════════════════════════════════════
-
-describe('Page28PhotosScreen — AC (iv) + (v): Continue enabled state', () => {
-  it('given 0 tiles uploaded, then Continue button is disabled', () => {
-    renderScreen();
-    const btn = screen.getByLabelText(ADD_PHOTOS_LABEL);
-    expect(btn.props.accessibilityState?.disabled).toBe(true);
-  });
-
-  it('given 1 key pre-populated in draft, then Continue button is enabled', async () => {
-    renderScreen([], ['s3://object-key-1']);
-    const btn = await screen.findByLabelText(CONTINUE_LABEL);
-    expect(btn.props.accessibilityState?.disabled).not.toBe(true);
-  });
-
-  it('given upload in-flight, then Continue button is disabled', async () => {
-    // uploadPhoto never resolves — simulates in-flight state.
-    mockUploadPhoto.mockReturnValue(new Promise(() => {}));
-    mockRequestMediaLibraryPermission.mockResolvedValueOnce('granted');
-    mockLaunchImageLibraryAsync.mockResolvedValueOnce({
-      canceled: false,
-      assets: [{ uri: 'content://photo/new', mimeType: 'image/jpeg', fileName: 'photo.jpg', width: 100, height: 100, type: 'image', base64: null, exif: null }],
-    });
-
-    renderScreen();
-
-    const tiles = screen.getAllByLabelText(TILE_EMPTY_LABEL);
-    const firstTile = tiles[0];
-    if (firstTile === undefined) throw new Error('No tiles found');
-    await act(async () => {
-      fireEvent.press(firstTile);
-    });
-
-    // Continue should be disabled while uploading.
-    const btn = screen.getByLabelText(ADD_PHOTOS_LABEL);
-    expect(btn.props.accessibilityState?.disabled).toBe(true);
-  });
-
-  it('given a failed upload, then Continue button remains disabled', async () => {
-    mockUploadPhoto.mockRejectedValueOnce(
-      new PhotoUploadError('s3_put_failed', 'S3 PUT failed'),
-    );
-    mockRequestMediaLibraryPermission.mockResolvedValueOnce('granted');
-    mockLaunchImageLibraryAsync.mockResolvedValueOnce({
-      canceled: false,
-      assets: [{ uri: 'content://photo/new', mimeType: 'image/jpeg', fileName: 'photo.jpg', width: 100, height: 100, type: 'image', base64: null, exif: null }],
-    });
-
-    renderScreen();
-
-    const tiles = screen.getAllByLabelText(TILE_EMPTY_LABEL);
-    const firstTile = tiles[0];
-    if (firstTile === undefined) throw new Error('No tiles found');
-    await act(async () => {
-      fireEvent.press(firstTile);
-    });
-
-    // After failure, button remains disabled.
-    const btn = screen.getByLabelText(ADD_PHOTOS_LABEL);
-    expect(btn.props.accessibilityState?.disabled).toBe(true);
-  });
-});
-
-// ═════════════════════════════════════════════════════════════════════════════
-// AC (xii): Continue advances to Page29PhoneScreen
-// ═════════════════════════════════════════════════════════════════════════════
-
-describe('Page28PhotosScreen — AC (xii): Continue advances to Page29', () => {
-  it('given 1 key pre-populated, when Continue is tapped, then navigate to Page29PhoneScreen', async () => {
-    const { nav } = renderScreen([], ['s3://object-key-1']);
-    const btn = await screen.findByText(CONTINUE_LABEL);
-    fireEvent.press(btn);
     expect(mockAdvance).toHaveBeenCalledWith(29);
     expect(nav.navigate).toHaveBeenCalledWith('Page29PhoneScreen');
   });
 });
 
-// ═════════════════════════════════════════════════════════════════════════════
-// AC (i) + (ii): image pick triggers upload; success writes profile_image_keys
-// ═════════════════════════════════════════════════════════════════════════════
-
-describe('Page28PhotosScreen — AC (i) + (ii): image pick triggers upload', () => {
-  it('given permission granted and valid selection, then uploadPhoto is called with profile_image kind', async () => {
-    mockRequestMediaLibraryPermission.mockResolvedValueOnce('granted');
-    mockLaunchImageLibraryAsync.mockResolvedValueOnce({
-      canceled: false,
-      assets: [{ uri: 'content://photo/new', mimeType: 'image/jpeg', fileName: 'photo.jpg', width: 100, height: 100, type: 'image', base64: null, exif: null }],
-    });
-    mockUploadPhoto.mockResolvedValueOnce('profile-images/user-123/photo.jpg');
-
+describe('Page28PhotosScreen — photos and the main photo', () => {
+  it('given the server holds 2 photos, then they show with 4 empty tiles, the first marked main, and the hint is gone', async () => {
+    seedPhotos(2);
     renderScreen();
 
-    const tiles = screen.getAllByLabelText(TILE_EMPTY_LABEL);
-    const firstTile = tiles[0];
-    if (firstTile === undefined) throw new Error('No tiles found');
-    await act(async () => {
-      fireEvent.press(firstTile);
-    });
-
-    expect(mockUploadPhoto).toHaveBeenCalledTimes(1);
-    expect(mockUploadPhoto).toHaveBeenCalledWith(
-      expect.objectContaining({ uri: 'content://photo/new' }),
-      'profile_image',
-      expect.any(Function),
-    );
+    expect(await screen.findAllByLabelText(EMPTY_TILE)).toHaveLength(4);
+    expect(mainBox(1).props.accessibilityState.checked).toBe(true);
+    expect(mainBox(2).props.accessibilityState.checked).toBe(false);
+    expect(screen.getAllByText(t('onboarding.photos.mainPhotoLabel'))).toHaveLength(2);
+    expect(screen.queryByText(NONE_HINT)).toBeNull();
   });
 
-  it('given the server is processing the photo, then the tile shows the processing label', async () => {
-    mockRequestMediaLibraryPermission.mockResolvedValueOnce('granted');
-    mockLaunchImageLibraryAsync.mockResolvedValueOnce({
-      canceled: false,
-      assets: [{ uri: 'content://photo/new', mimeType: 'image/jpeg', fileName: 'photo.jpg', width: 100, height: 100, type: 'image', base64: null, exif: null }],
-    });
-    mockUploadPhoto.mockImplementationOnce(
-      (_file: unknown, _kind: unknown, onPhase: (phase: string) => void) => {
-        onPhase('processing');
-        return new Promise<string>(() => undefined);
-      },
-    );
-
+  it('given the first upload finishes, then it is checked as the main photo', async () => {
     renderScreen();
+    await screen.findAllByLabelText(EMPTY_TILE);
 
-    const tiles = screen.getAllByLabelText(TILE_EMPTY_LABEL);
-    const firstTile = tiles[0];
-    if (firstTile === undefined) throw new Error('No tiles found');
-    await act(async () => {
-      fireEvent.press(firstTile);
-    });
+    await addPhoto();
 
-    expect(screen.getByText(t('onboarding.photos.processingLabel'))).toBeTruthy();
+    await waitFor(() => expect(mainBox(1).props.accessibilityState.checked).toBe(true));
+    expect(mockUploadGalleryPhoto).toHaveBeenCalledWith({ uri: 'file://picked.jpg' }, expect.any(Function));
   });
 
-  it('given upload succeeds, then setProfileImageKeys is called with the objectKey', async () => {
-    mockRequestMediaLibraryPermission.mockResolvedValueOnce('granted');
-    mockLaunchImageLibraryAsync.mockResolvedValueOnce({
-      canceled: false,
-      assets: [{ uri: 'content://photo/new', mimeType: 'image/jpeg', fileName: 'photo.jpg', width: 100, height: 100, type: 'image', base64: null, exif: null }],
-    });
-    mockUploadPhoto.mockResolvedValueOnce('profile-images/user-123/photo.jpg');
-
+  it('given the server returns a first photo without a main flag, then the app makes it main', async () => {
+    mockServer.firstPhotoIsNotMain = true;
     renderScreen();
+    await screen.findAllByLabelText(EMPTY_TILE);
 
-    const tiles = screen.getAllByLabelText(TILE_EMPTY_LABEL);
-    const firstTile = tiles[0];
-    if (firstTile === undefined) throw new Error('No tiles found');
-    await act(async () => {
-      fireEvent.press(firstTile);
-    });
+    await addPhoto();
 
-    expect(mockSetProfileImageKeys).toHaveBeenCalledWith(
-      expect.arrayContaining(['profile-images/user-123/photo.jpg']),
-    );
+    await waitFor(() => expect(mockSetMain).toHaveBeenCalledWith('photo-1'));
+    await waitFor(() => expect(mainBox(1).props.accessibilityState.checked).toBe(true));
   });
 
-  it('given upload succeeds, then Continue label switches to "Continue"', async () => {
-    mockRequestMediaLibraryPermission.mockResolvedValueOnce('granted');
-    mockLaunchImageLibraryAsync.mockResolvedValueOnce({
-      canceled: false,
-      assets: [{ uri: 'content://photo/new', mimeType: 'image/jpeg', fileName: 'photo.jpg', width: 100, height: 100, type: 'image', base64: null, exif: null }],
-    });
-    mockUploadPhoto.mockResolvedValueOnce('profile-images/user-123/photo.jpg');
-
+  it('given a second photo is checked as main, then exactly one box stays checked', async () => {
+    seedPhotos(2);
     renderScreen();
+    await screen.findAllByLabelText(EMPTY_TILE);
 
-    const tiles = screen.getAllByLabelText(TILE_EMPTY_LABEL);
-    const firstTile = tiles[0];
-    if (firstTile === undefined) throw new Error('No tiles found');
-    await act(async () => {
-      fireEvent.press(firstTile);
-    });
+    fireEvent.press(mainBox(2));
 
-    expect(await screen.findByText(CONTINUE_LABEL)).toBeTruthy();
+    await waitFor(() => expect(mockSetMain).toHaveBeenCalledWith('photo-2'));
+    // The server lists the main photo first, so the chosen photo moves to slot 1.
+    await waitFor(() => expect(mainBox(1).props.accessibilityState.checked).toBe(true));
+    const checked = screen.getAllByRole('checkbox').filter((box) => box.props.accessibilityState.checked);
+    expect(checked).toHaveLength(1);
   });
 
-  it('given permission granted and picker cancelled, then uploadPhoto NOT called', async () => {
-    mockRequestMediaLibraryPermission.mockResolvedValueOnce('granted');
-    mockLaunchImageLibraryAsync.mockResolvedValueOnce({ canceled: true, assets: [] });
-
+  it('given the main photo box is pressed again, then nothing changes', async () => {
+    seedPhotos(2);
     renderScreen();
+    await screen.findAllByLabelText(EMPTY_TILE);
 
-    const tiles = screen.getAllByLabelText(TILE_EMPTY_LABEL);
-    const firstTile = tiles[0];
-    if (firstTile === undefined) throw new Error('No tiles found');
-    await act(async () => {
-      fireEvent.press(firstTile);
-    });
+    fireEvent.press(mainBox(1));
 
-    expect(mockUploadPhoto).not.toHaveBeenCalled();
-    expect(mockSetProfileImageKeys).not.toHaveBeenCalled();
+    expect(mockSetMain).not.toHaveBeenCalled();
+    expect(mainBox(1).props.accessibilityState.checked).toBe(true);
   });
-});
 
-// ═════════════════════════════════════════════════════════════════════════════
-// AC (iii): upload failure shows toast + retry button
-// ═════════════════════════════════════════════════════════════════════════════
-
-describe('Page28PhotosScreen — AC (iii): upload failure shows toast + retry', () => {
-  it('given s3_put_failed error, then toast with error message is shown', async () => {
-    mockRequestMediaLibraryPermission.mockResolvedValueOnce('granted');
-    mockLaunchImageLibraryAsync.mockResolvedValueOnce({
-      canceled: false,
-      assets: [{ uri: 'content://photo/fail', mimeType: 'image/jpeg', fileName: 'photo.jpg', width: 100, height: 100, type: 'image', base64: null, exif: null }],
-    });
-    mockUploadPhoto.mockRejectedValueOnce(
-      new PhotoUploadError('s3_put_failed', 'S3 PUT failed with HTTP 503'),
-    );
-
+  it('given the main photo is removed, then the next photo becomes main', async () => {
+    seedPhotos(2);
     renderScreen();
+    await screen.findAllByLabelText(EMPTY_TILE);
 
-    const tiles = screen.getAllByLabelText(TILE_EMPTY_LABEL);
-    const firstTile = tiles[0];
-    if (firstTile === undefined) throw new Error('No tiles found');
-    await act(async () => {
-      fireEvent.press(firstTile);
-    });
+    fireEvent.press(screen.getAllByLabelText(REMOVE)[0] as never);
 
-    await waitFor(() => {
-      expect(
-        screen.getByText(t('onboarding.photos.uploadError_s3_put_failed')),
-      ).toBeTruthy();
-    });
+    await waitFor(() => expect(mockRemove).toHaveBeenCalledWith('photo-1'));
+    await waitFor(() => expect(screen.getAllByLabelText(EMPTY_TILE)).toHaveLength(5));
+    expect(mainBox(1).props.accessibilityState.checked).toBe(true);
   });
 
-  it('given presign_failed error, then toast with presign error message is shown', async () => {
-    mockRequestMediaLibraryPermission.mockResolvedValueOnce('granted');
-    mockLaunchImageLibraryAsync.mockResolvedValueOnce({
-      canceled: false,
-      assets: [{ uri: 'content://photo/fail', mimeType: 'image/jpeg', fileName: 'photo.jpg', width: 100, height: 100, type: 'image', base64: null, exif: null }],
-    });
-    mockUploadPhoto.mockRejectedValueOnce(
-      new PhotoUploadError('presign_failed', 'Presign failed'),
-    );
-
+  it('given removing a photo fails, then the photo stays and a message shows', async () => {
+    seedPhotos(1);
+    mockRemove.mockImplementationOnce(() => { throw new Error('x'); });
     renderScreen();
+    await screen.findAllByLabelText(EMPTY_TILE);
+    const original = jest.requireMock('@/services/api/endpoints').galleryApi.remove;
+    jest.requireMock('@/services/api/endpoints').galleryApi.remove = async () => { throw new Error('network'); };
 
-    const tiles = screen.getAllByLabelText(TILE_EMPTY_LABEL);
-    const firstTile = tiles[0];
-    if (firstTile === undefined) throw new Error('No tiles found');
-    await act(async () => {
-      fireEvent.press(firstTile);
-    });
+    fireEvent.press(screen.getAllByLabelText(REMOVE)[0] as never);
 
-    await waitFor(() => {
-      expect(
-        screen.getByText(t('onboarding.photos.uploadError_presign_failed')),
-      ).toBeTruthy();
-    });
+    expect(await screen.findByText(t('onboarding.photos.deleteFailed'))).toBeTruthy();
+    expect(screen.getAllByLabelText(EMPTY_TILE)).toHaveLength(5);
+    jest.requireMock('@/services/api/endpoints').galleryApi.remove = original;
   });
 
-  it('given upload failure, then setProfileImageKeys is NOT called with the failed URI', async () => {
-    mockRequestMediaLibraryPermission.mockResolvedValueOnce('granted');
-    mockLaunchImageLibraryAsync.mockResolvedValueOnce({
-      canceled: false,
-      assets: [{ uri: 'content://photo/fail', mimeType: 'image/jpeg', fileName: 'photo.jpg', width: 100, height: 100, type: 'image', base64: null, exif: null }],
-    });
-    mockUploadPhoto.mockRejectedValueOnce(
-      new PhotoUploadError('s3_put_failed', 'S3 PUT failed'),
-    );
-
-    renderScreen();
-
-    const tiles = screen.getAllByLabelText(TILE_EMPTY_LABEL);
-    const firstTile = tiles[0];
-    if (firstTile === undefined) throw new Error('No tiles found');
-    await act(async () => {
-      fireEvent.press(firstTile);
-    });
-
-    // setProfileImageKeys may be called but must NOT contain an objectKey for the failed tile.
-    // The failed tile has no objectKey — draft keys array should be empty (no uploads succeeded).
-    if (mockSetProfileImageKeys.mock.calls.length > 0) {
-      const lastCall = mockSetProfileImageKeys.mock.calls[mockSetProfileImageKeys.mock.calls.length - 1];
-      expect(lastCall[0]).toEqual([]);
-    }
-  });
-
-  it('given upload failure, then retry button appears on the failed tile', async () => {
-    mockRequestMediaLibraryPermission.mockResolvedValueOnce('granted');
-    mockLaunchImageLibraryAsync.mockResolvedValueOnce({
-      canceled: false,
-      assets: [{ uri: 'content://photo/fail', mimeType: 'image/jpeg', fileName: 'photo.jpg', width: 100, height: 100, type: 'image', base64: null, exif: null }],
-    });
-    mockUploadPhoto.mockRejectedValueOnce(
-      new PhotoUploadError('s3_put_failed', 'S3 PUT failed'),
-    );
-
-    renderScreen();
-
-    const tiles = screen.getAllByLabelText(TILE_EMPTY_LABEL);
-    const firstTile = tiles[0];
-    if (firstTile === undefined) throw new Error('No tiles found');
-    await act(async () => {
-      fireEvent.press(firstTile);
-    });
-
-    await waitFor(() => {
-      expect(screen.getByTestId('tile-retry-0')).toBeTruthy();
-    });
-  });
-
-  it('given retry button tapped, then uploadPhoto is called again', async () => {
-    // First attempt fails.
-    mockRequestMediaLibraryPermission.mockResolvedValueOnce('granted');
-    mockLaunchImageLibraryAsync.mockResolvedValueOnce({
-      canceled: false,
-      assets: [{ uri: 'content://photo/retry', mimeType: 'image/jpeg', fileName: 'photo.jpg', width: 100, height: 100, type: 'image', base64: null, exif: null }],
-    });
-    mockUploadPhoto.mockRejectedValueOnce(
-      new PhotoUploadError('s3_put_failed', 'First attempt failed'),
-    );
-
-    renderScreen();
-
-    const tiles = screen.getAllByLabelText(TILE_EMPTY_LABEL);
-    const firstTile = tiles[0];
-    if (firstTile === undefined) throw new Error('No tiles found');
-    await act(async () => {
-      fireEvent.press(firstTile);
-    });
-
-    // Second attempt succeeds.
-    mockUploadPhoto.mockResolvedValueOnce('profile-images/user-123/retried.jpg');
-
-    const retryBtn = await screen.findByTestId('tile-retry-0');
-    await act(async () => {
-      fireEvent.press(retryBtn);
-    });
-
-    expect(mockUploadPhoto).toHaveBeenCalledTimes(2);
-  });
-
-  it('given retry succeeds, then objectKey is pushed into draft profile_image_keys', async () => {
-    mockRequestMediaLibraryPermission.mockResolvedValueOnce('granted');
-    mockLaunchImageLibraryAsync.mockResolvedValueOnce({
-      canceled: false,
-      assets: [{ uri: 'content://photo/retry', mimeType: 'image/jpeg', fileName: 'photo.jpg', width: 100, height: 100, type: 'image', base64: null, exif: null }],
-    });
-    mockUploadPhoto.mockRejectedValueOnce(
-      new PhotoUploadError('s3_put_failed', 'First attempt failed'),
-    );
-
-    renderScreen();
-
-    const tiles = screen.getAllByLabelText(TILE_EMPTY_LABEL);
-    const firstTile = tiles[0];
-    if (firstTile === undefined) throw new Error('No tiles found');
-    await act(async () => {
-      fireEvent.press(firstTile);
-    });
-
-    mockUploadPhoto.mockResolvedValueOnce('profile-images/user-123/retried.jpg');
-
-    const retryBtn = await screen.findByTestId('tile-retry-0');
-    await act(async () => {
-      fireEvent.press(retryBtn);
-    });
-
-    await waitFor(() => {
-      expect(mockSetProfileImageKeys).toHaveBeenCalledWith(
-        expect.arrayContaining(['profile-images/user-123/retried.jpg']),
-      );
-    });
-  });
-});
-
-// ═════════════════════════════════════════════════════════════════════════════
-// AC (vii): spinner shown while uploading
-// ═════════════════════════════════════════════════════════════════════════════
-
-describe('Page28PhotosScreen — AC (vii): spinner overlay while uploading', () => {
-  it('given upload in-flight, then spinner overlay is rendered on the tile', async () => {
-    // uploadPhoto never resolves — simulates in-flight state.
-    mockUploadPhoto.mockReturnValue(new Promise(() => {}));
-    mockRequestMediaLibraryPermission.mockResolvedValueOnce('granted');
-    mockLaunchImageLibraryAsync.mockResolvedValueOnce({
-      canceled: false,
-      assets: [{ uri: 'content://photo/new', mimeType: 'image/jpeg', fileName: 'photo.jpg', width: 100, height: 100, type: 'image', base64: null, exif: null }],
-    });
-
-    renderScreen();
-
-    const tiles = screen.getAllByLabelText(TILE_EMPTY_LABEL);
-    const firstTile = tiles[0];
-    if (firstTile === undefined) throw new Error('No tiles found');
-    await act(async () => {
-      fireEvent.press(firstTile);
-    });
-
-    expect(screen.getByTestId('tile-uploading-0')).toBeTruthy();
-  });
-
-  it('given upload completes, then spinner overlay is removed', async () => {
-    mockRequestMediaLibraryPermission.mockResolvedValueOnce('granted');
-    mockLaunchImageLibraryAsync.mockResolvedValueOnce({
-      canceled: false,
-      assets: [{ uri: 'content://photo/new', mimeType: 'image/jpeg', fileName: 'photo.jpg', width: 100, height: 100, type: 'image', base64: null, exif: null }],
-    });
-    mockUploadPhoto.mockResolvedValueOnce('profile-images/done.jpg');
-
-    renderScreen();
-
-    const tiles = screen.getAllByLabelText(TILE_EMPTY_LABEL);
-    const firstTile = tiles[0];
-    if (firstTile === undefined) throw new Error('No tiles found');
-    await act(async () => {
-      fireEvent.press(firstTile);
-    });
-
-    await waitFor(() => {
-      expect(screen.queryByTestId('tile-uploading-0')).toBeNull();
-    });
-  });
-});
-
-// ═════════════════════════════════════════════════════════════════════════════
-// AC (vi): remove drops the objectKey from draft
-// ═════════════════════════════════════════════════════════════════════════════
-
-describe('Page28PhotosScreen — AC (vi): remove drops objectKey from draft', () => {
-  it('given 1 pre-populated objectKey, when "x" is tapped, then setProfileImageKeys called with empty array', async () => {
-    renderScreen([], ['s3://photo-key-1']);
-
-    const removeBadge = await screen.findByLabelText(TILE_REMOVE_LABEL);
-    await act(async () => {
-      fireEvent.press(removeBadge);
-    });
-
-    expect(mockSetProfileImageKeys).toHaveBeenCalledWith([]);
-  });
-
-  it('given 2 pre-populated objectKeys, when first "x" is tapped, then second key remains', async () => {
-    renderScreen([], ['s3://photo-key-1', 's3://photo-key-2']);
-
-    const removeBadges = await screen.findAllByLabelText(TILE_REMOVE_LABEL);
-    const firstBadge = removeBadges[0];
-    if (firstBadge === undefined) throw new Error('No remove badges found');
-    await act(async () => {
-      fireEvent.press(firstBadge);
-    });
-
-    expect(mockSetProfileImageKeys).toHaveBeenCalledWith(['s3://photo-key-2']);
-  });
-
-  it('given 1 pre-populated key, after removal Continue label reverts to "Add photos"', async () => {
-    renderScreen([], ['s3://photo-key-1']);
-
-    const removeBadge = await screen.findByLabelText(TILE_REMOVE_LABEL);
-    await act(async () => {
-      fireEvent.press(removeBadge);
-    });
-
-    expect(await screen.findByText(ADD_PHOTOS_LABEL)).toBeTruthy();
-  });
-});
-
-// ═════════════════════════════════════════════════════════════════════════════
-// AC (ix): permission-denied → hint shown, Continue disabled
-// ═════════════════════════════════════════════════════════════════════════════
-
-describe('Page28PhotosScreen — AC (ix): permission denied', () => {
-  it('given permission denied, then grant-access hint is shown on the empty tiles', async () => {
-    mockRequestMediaLibraryPermission.mockResolvedValueOnce('denied');
-
-    renderScreen();
-
-    const tiles = screen.getAllByLabelText(TILE_EMPTY_LABEL);
-    const firstTile = tiles[0];
-    if (firstTile === undefined) throw new Error('No tiles found');
-    fireEvent.press(firstTile);
-
-    await waitFor(() => {
-      const hints = screen.getAllByText(t('onboarding.photos.grantAccessHint'));
-      expect(hints.length).toBeGreaterThanOrEqual(1);
-    });
-  });
-
-  it('given permission denied, then Continue button label is "Add photos" and stays disabled', async () => {
-    mockRequestMediaLibraryPermission.mockResolvedValueOnce('denied');
-
-    renderScreen();
-
-    const tiles = screen.getAllByLabelText(TILE_EMPTY_LABEL);
-    const firstTile = tiles[0];
-    if (firstTile === undefined) throw new Error('No tiles found');
-    fireEvent.press(firstTile);
-
-    const btn = await screen.findByLabelText(ADD_PHOTOS_LABEL);
-    await waitFor(() => {
-      expect(btn.props.accessibilityState?.disabled).toBe(true);
-    });
-  });
-
-  it('given permission denied, then uploadPhoto is NOT called', async () => {
-    mockRequestMediaLibraryPermission.mockResolvedValueOnce('denied');
-
-    renderScreen();
-
-    const tiles = screen.getAllByLabelText(TILE_EMPTY_LABEL);
-    const firstTile = tiles[0];
-    if (firstTile === undefined) throw new Error('No tiles found');
-    await act(async () => {
-      fireEvent.press(firstTile);
-    });
-
-    expect(mockUploadPhoto).not.toHaveBeenCalled();
-  });
-});
-
-// ═════════════════════════════════════════════════════════════════════════════
-// AC (x): tile-body tap after upload re-opens picker and replaces entry
-// ═════════════════════════════════════════════════════════════════════════════
-
-describe('Page28PhotosScreen — AC (x): tile-body tap on uploaded tile replaces entry', () => {
-  it('given 1 pre-populated key, when tile body tapped and picker returns new asset, then upload is re-triggered', async () => {
-    mockLaunchImageLibraryAsync.mockResolvedValueOnce({
-      canceled: false,
-      assets: [{ uri: 'content://photo/replaced', mimeType: 'image/jpeg', fileName: 'replaced.jpg', width: 100, height: 100, type: 'image', base64: null, exif: null }],
-    });
-    mockUploadPhoto.mockResolvedValueOnce('profile-images/replaced.jpg');
-
-    renderScreen([], ['s3://original-key']);
-
-    const filledTileLabel = t('onboarding.photos.tileAccessibilityFilled').replace('{{index}}', '1');
-    const filledTile = await screen.findByLabelText(filledTileLabel);
-
-    await act(async () => {
-      fireEvent.press(filledTile);
-    });
-
-    expect(mockRequestMediaLibraryPermission).not.toHaveBeenCalled();
-    expect(mockUploadPhoto).toHaveBeenCalledTimes(1);
-  });
-
-  it('given 1 pre-populated key, when tile body tapped and picker cancelled, then key unchanged', async () => {
-    mockLaunchImageLibraryAsync.mockResolvedValueOnce({ canceled: true, assets: [] });
-
-    renderScreen([], ['s3://original-key']);
-
-    const filledTileLabel = t('onboarding.photos.tileAccessibilityFilled').replace('{{index}}', '1');
-    const filledTile = await screen.findByLabelText(filledTileLabel);
-
-    await act(async () => {
-      fireEvent.press(filledTile);
-    });
-
-    expect(mockUploadPhoto).not.toHaveBeenCalled();
-    expect(mockSetProfileImageKeys).not.toHaveBeenCalled();
-  });
-});
-
-// ═════════════════════════════════════════════════════════════════════════════
-// RETRY label displayed on failed tile
-// ═════════════════════════════════════════════════════════════════════════════
-
-describe('Page28PhotosScreen — retry button label', () => {
-  it('given upload failure, retry button shows the retry label', async () => {
-    mockRequestMediaLibraryPermission.mockResolvedValueOnce('granted');
-    mockLaunchImageLibraryAsync.mockResolvedValueOnce({
-      canceled: false,
-      assets: [{ uri: 'content://photo/fail', mimeType: 'image/jpeg', fileName: 'photo.jpg', width: 100, height: 100, type: 'image', base64: null, exif: null }],
-    });
-    mockUploadPhoto.mockRejectedValueOnce(
-      new PhotoUploadError('presign_failed', 'Presign failed'),
-    );
-
-    renderScreen();
-
-    const tiles = screen.getAllByLabelText(TILE_EMPTY_LABEL);
-    const firstTile = tiles[0];
-    if (firstTile === undefined) throw new Error('No tiles found');
-    await act(async () => {
-      fireEvent.press(firstTile);
-    });
-
-    await waitFor(() => {
-      expect(screen.getByText(RETRY_LABEL)).toBeTruthy();
-    });
-  });
-});
-
-// ═════════════════════════════════════════════════════════════════════════════
-// Early sex save gate: uploads are blocked until the backend holds the sex
-// ═════════════════════════════════════════════════════════════════════════════
-
-describe('Page28PhotosScreen — uploads gated on the early sex save', () => {
-  it('given the sex save is in flight, then a saving indicator shows and tapping a tile does not open the picker', async () => {
+  it('given the sex is not saved yet, then photos cannot be added and the avatar section is hidden', async () => {
     mockSexSave.status = 'saving';
     renderScreen();
 
-    expect(screen.getByTestId('sex-save-saving')).toBeTruthy();
-
-    const firstTile = screen.getAllByLabelText(TILE_EMPTY_LABEL)[0];
-    if (firstTile === undefined) throw new Error('No tiles found');
-    await act(async () => {
-      fireEvent.press(firstTile);
-    });
+    const tiles = await screen.findAllByLabelText(EMPTY_TILE);
+    fireEvent.press(tiles[0] as never);
 
     expect(mockRequestMediaLibraryPermission).not.toHaveBeenCalled();
+    expect(screen.queryByText(AVATAR_TITLE)).toBeNull();
+  });
+});
+
+describe('Page28PhotosScreen — visibility toggles', () => {
+  it('given "Show my photos to everyone" is switched on, then friends shows on and disabled with a caption, and the server is told', async () => {
+    renderScreen();
+    await screen.findAllByLabelText(EMPTY_TILE);
+
+    fireEvent(screen.getByLabelText(EVERYONE), 'valueChange', true);
+
+    await waitFor(() => expect(mockSettingsUpdate).toHaveBeenCalledWith({ public_photos_visible: true }));
+    await waitFor(() => expect(screen.getByLabelText(FRIENDS).props.accessibilityState.checked).toBe(true));
+    expect(screen.getByLabelText(FRIENDS).props.accessibilityState.disabled).toBe(true);
+    expect(screen.getByText(t('onboarding.photos.toggleEveryoneCaption'))).toBeTruthy();
+  });
+
+  it('given everyone is switched off again, then the stored friends value returns and can be changed', async () => {
+    mockServer.settings.public_photos_visible = true;
+    renderScreen();
+    await screen.findAllByLabelText(EMPTY_TILE);
+    await waitFor(() => expect(screen.getByLabelText(EVERYONE).props.accessibilityState.checked).toBe(true));
+
+    fireEvent(screen.getByLabelText(EVERYONE), 'valueChange', false);
+
+    await waitFor(() => expect(screen.getByLabelText(FRIENDS).props.accessibilityState.checked).toBe(false));
+    expect(screen.getByLabelText(FRIENDS).props.accessibilityState.disabled).toBe(false);
+    expect(screen.queryByText(t('onboarding.photos.toggleEveryoneCaption'))).toBeNull();
+  });
+
+  it('given friends is switched on, then the server is told', async () => {
+    renderScreen();
+    await screen.findAllByLabelText(EMPTY_TILE);
+
+    fireEvent(screen.getByLabelText(FRIENDS), 'valueChange', true);
+
+    await waitFor(() => expect(mockSettingsUpdate).toHaveBeenCalledWith({ friends_photos_visible: true }));
+  });
+});
+
+describe('Page28PhotosScreen — avatar', () => {
+  it('given the avatar section is opened, then a scrolling grid shows the avatars for the user\'s sex', async () => {
+    renderScreen();
+    await screen.findAllByLabelText(EMPTY_TILE);
+
+    fireEvent.press(screen.getByText(AVATAR_TITLE));
+
+    expect(await screen.findByTestId('avatar-grid')).toBeTruthy();
+    expect(avatarsForSex('Male')).toHaveLength(17);
+    expect(screen.getAllByTestId(/^avatar-male/)).toHaveLength(17);
+    expect(screen.queryByTestId('avatar-female1')).toBeNull();
+  });
+
+  it('given a female user, then the female avatars show', async () => {
+    mockSex = 'Female';
+    renderScreen();
+    await screen.findAllByLabelText(EMPTY_TILE);
+
+    fireEvent.press(screen.getByText(AVATAR_TITLE));
+
+    expect(await screen.findAllByTestId(/^avatar-female/)).toHaveLength(12);
+  });
+
+  it('given no photos, when an avatar is chosen, then it is saved without asking and the grid and toggles disappear', async () => {
+    renderScreen();
+    await screen.findAllByLabelText(EMPTY_TILE);
+    fireEvent.press(screen.getByText(AVATAR_TITLE));
+
+    fireEvent.press(await screen.findByTestId('avatar-male3'));
+
+    await waitFor(() => expect(mockSettingsUpdate).toHaveBeenCalledWith({ avatar_key: 'male3', avatar_active: true }));
+    expect(alertSpy).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryAllByLabelText(EMPTY_TILE)).toHaveLength(0));
+    expect(screen.queryByLabelText(EVERYONE)).toBeNull();
+    expect(screen.getByTestId('avatar-male3').props.accessibilityState.selected).toBe(true);
+    expect(screen.queryByText(NONE_HINT)).toBeNull();
+  });
+
+  it('given an avatar is chosen on the server, then reopening the page restores it', async () => {
+    mockServer.settings = { ...mockServer.settings, avatar_key: 'male5', avatar_active: true };
+    renderScreen();
+
+    expect(await screen.findByTestId('avatar-male5')).toBeTruthy();
+    expect(screen.getByTestId('avatar-male5').props.accessibilityState.selected).toBe(true);
+    expect(screen.queryAllByLabelText(EMPTY_TILE)).toHaveLength(0);
+  });
+
+  it('given photos exist, then the avatar section hides behind a small link', async () => {
+    seedPhotos(1);
+    renderScreen();
+    await screen.findAllByLabelText(EMPTY_TILE);
+
+    expect(screen.getByText(AVATAR_LINK)).toBeTruthy();
+    expect(screen.queryByText(AVATAR_TITLE)).toBeNull();
+    expect(screen.queryByTestId('avatar-grid')).toBeNull();
+
+    fireEvent.press(screen.getByText(AVATAR_LINK));
+
+    expect(await screen.findByTestId('avatar-grid')).toBeTruthy();
+  });
+
+  it('given photos exist, when an avatar is chosen, then it asks first and Cancel changes nothing', async () => {
+    seedPhotos(2);
+    renderScreen();
+    await screen.findAllByLabelText(EMPTY_TILE);
+    fireEvent.press(screen.getByText(AVATAR_LINK));
+
+    fireEvent.press(await screen.findByTestId('avatar-male2'));
+
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    const buttons = alertSpy.mock.calls[0][2] as { text: string; onPress?: () => void }[];
+    expect(buttons.map((b) => b.text)).toEqual([t('onboarding.photos.cancel'), t('onboarding.photos.avatarConfirmAction')]);
+    expect(mockSettingsUpdate).not.toHaveBeenCalled();
+    expect(screen.getAllByLabelText(EMPTY_TILE)).toHaveLength(4);
+  });
+
+  it('given photos exist, when the choice is confirmed, then the photos are deleted on the server and the grid and toggles hide', async () => {
+    seedPhotos(2);
+    renderScreen();
+    await screen.findAllByLabelText(EMPTY_TILE);
+    fireEvent.press(screen.getByText(AVATAR_LINK));
+    fireEvent.press(await screen.findByTestId('avatar-male2'));
+    const buttons = alertSpy.mock.calls[0][2] as { text: string; onPress?: () => void }[];
+
+    await act(async () => { buttons[1]?.onPress?.(); });
+
+    await waitFor(() => expect(mockSettingsUpdate).toHaveBeenCalledWith({ avatar_key: 'male2', avatar_active: true }));
+    await waitFor(() => expect(screen.queryAllByLabelText(EMPTY_TILE)).toHaveLength(0));
+    expect(mockServer.photos).toEqual([]);
+    expect(screen.queryByLabelText(EVERYONE)).toBeNull();
+    expect(screen.getByTestId('avatar-male2').props.accessibilityState.selected).toBe(true);
+  });
+
+  it('given the delete fails when switching to an avatar, then nothing changes and a message shows', async () => {
+    seedPhotos(2);
+    mockServer.failSettingsUpdate = true;
+    renderScreen();
+    await screen.findAllByLabelText(EMPTY_TILE);
+    fireEvent.press(screen.getByText(AVATAR_LINK));
+    fireEvent.press(await screen.findByTestId('avatar-male2'));
+    const buttons = alertSpy.mock.calls[0][2] as { text: string; onPress?: () => void }[];
+
+    await act(async () => { buttons[1]?.onPress?.(); });
+
+    expect(await screen.findByText(t('onboarding.photos.avatarFailed'))).toBeTruthy();
+    expect(mockServer.photos).toHaveLength(2);
+    expect(screen.getAllByLabelText(EMPTY_TILE)).toHaveLength(4);
+    expect(screen.getByLabelText(EVERYONE)).toBeTruthy();
+    expect(screen.getByTestId('avatar-male2').props.accessibilityState.selected).toBe(false);
+  });
+
+  it('given an avatar is chosen, when photos are added instead, then the avatar is cleared and the grid and toggles return', async () => {
+    mockServer.settings = { ...mockServer.settings, avatar_key: 'male5', avatar_active: true };
+    renderScreen();
+    await screen.findByTestId('avatar-male5');
+
+    fireEvent.press(screen.getByText(PHOTOS_LINK));
+    await addPhoto();
+
+    await waitFor(() => expect(mainBox(1).props.accessibilityState.checked).toBe(true));
+    expect(mockServer.settings.avatar_active).toBe(false);
+    expect(screen.getByLabelText(EVERYONE)).toBeTruthy();
+    await waitFor(() => expect(screen.getByText(AVATAR_LINK)).toBeTruthy());
+    expect(screen.queryByText(PHOTOS_LINK)).toBeNull();
+  });
+});
+
+describe('Page28PhotosScreen — Continue gating', () => {
+  it('given photos exist, then Continue is allowed', async () => {
+    seedPhotos(1);
+    renderScreen();
+    await screen.findAllByLabelText(EMPTY_TILE);
+
+    expect(continueDisabled()).toBe(false);
+  });
+
+  it('given an avatar is chosen, then Continue is allowed', async () => {
+    mockServer.settings = { ...mockServer.settings, avatar_key: 'male5', avatar_active: true };
+    renderScreen();
+    await screen.findByTestId('avatar-male5');
+
+    expect(continueDisabled()).toBe(false);
+  });
+
+  it('given an upload is running, then Continue is blocked until it finishes', async () => {
+    holdUploads = true;
+    renderScreen();
+    await screen.findAllByLabelText(EMPTY_TILE);
+
+    await addPhoto();
+    await waitFor(() => expect(continueDisabled()).toBe(true));
+    expect(screen.queryByText(NONE_HINT)).toBeNull();
+
+    await act(async () => { uploadControl?.resolve(); });
+
+    await waitFor(() => expect(continueDisabled()).toBe(false));
+  });
+
+  it('given an upload fails, then a message and Retry show and Continue stays blocked until it is retried or removed', async () => {
+    mockUploadGalleryPhoto.mockRejectedValueOnce(new PhotoUploadError('invalid_image', 'bad'));
+    renderScreen();
+    await screen.findAllByLabelText(EMPTY_TILE);
+
+    await addPhoto();
+
+    expect(await screen.findByText(t('onboarding.photos.uploadError_invalid_image'))).toBeTruthy();
+    expect(continueDisabled()).toBe(true);
+
+    fireEvent.press(await screen.findByText(t('onboarding.photos.retryLabel')));
+
+    await waitFor(() => expect(mainBox(1).props.accessibilityState.checked).toBe(true));
+    expect(continueDisabled()).toBe(false);
+  });
+
+  it('given a failed upload is removed, then Continue is allowed again', async () => {
+    mockUploadGalleryPhoto.mockRejectedValueOnce(new PhotoUploadError('processing_failed', 'bad'));
+    renderScreen();
+    await screen.findAllByLabelText(EMPTY_TILE);
+    await addPhoto();
+    await screen.findByText(t('onboarding.photos.retryLabel'));
+
+    fireEvent.press(screen.getAllByLabelText(REMOVE)[0] as never);
+
+    await waitFor(() => expect(continueDisabled()).toBe(false));
+    expect(screen.getAllByLabelText(EMPTY_TILE)).toHaveLength(6);
+  });
+});
+
+describe('Page28PhotosScreen — library permission', () => {
+  it('given access is denied, then the empty tiles show the hint and Open Settings appears', async () => {
+    mockRequestMediaLibraryPermission.mockResolvedValue('denied');
+    renderScreen();
+    await screen.findAllByLabelText(EMPTY_TILE);
+
+    await addPhoto();
+
+    expect((await screen.findAllByText(t('onboarding.photos.grantAccessHint'))).length).toBeGreaterThan(0);
+    expect(screen.getByText(t('onboarding.photos.openSettings'))).toBeTruthy();
     expect(mockLaunchImageLibraryAsync).not.toHaveBeenCalled();
-    expect(mockUploadPhoto).not.toHaveBeenCalled();
   });
 
-  it('given the sex save failed, then the error and a Retry button show, and Retry calls the hook retry', async () => {
-    mockSexSave.status = 'error';
-    mockSexSave.errorMessage = t('onboarding.sexSave.failed');
+  it('given the picker is cancelled, then nothing is uploaded', async () => {
+    mockLaunchImageLibraryAsync.mockResolvedValue({ canceled: true, assets: [] });
     renderScreen();
+    await screen.findAllByLabelText(EMPTY_TILE);
 
-    expect(screen.getByText(t('onboarding.sexSave.failed'))).toBeTruthy();
-    fireEvent.press(screen.getByTestId('sex-save-retry'));
-    expect(mockSexSave.retry).toHaveBeenCalledTimes(1);
+    await addPhoto();
 
-    const firstTile = screen.getAllByLabelText(TILE_EMPTY_LABEL)[0];
-    if (firstTile === undefined) throw new Error('No tiles found');
-    await act(async () => {
-      fireEvent.press(firstTile);
-    });
-    expect(mockUploadPhoto).not.toHaveBeenCalled();
-  });
-
-  it('given the sex is saved, then no status block is shown', () => {
-    renderScreen();
-
-    expect(screen.queryByTestId('sex-save-saving')).toBeNull();
-    expect(screen.queryByTestId('sex-save-error')).toBeNull();
-  });
-
-  it('given upload fails with sex_not_configured, then the dedicated toast message is shown', async () => {
-    mockRequestMediaLibraryPermission.mockResolvedValueOnce('granted');
-    mockLaunchImageLibraryAsync.mockResolvedValueOnce({
-      canceled: false,
-      assets: [{ uri: 'content://photo/new', fileName: 'photo.png', width: 100, height: 100, type: 'image', base64: null, exif: null }],
-    });
-    mockUploadPhoto.mockRejectedValueOnce(new PhotoUploadError('sex_not_configured', 'x'));
-    renderScreen();
-
-    const firstTile = screen.getAllByLabelText(TILE_EMPTY_LABEL)[0];
-    if (firstTile === undefined) throw new Error('No tiles found');
-    await act(async () => {
-      fireEvent.press(firstTile);
-    });
-
-    expect(screen.getByText(t('onboarding.photos.uploadError_sex_not_configured'))).toBeTruthy();
-    expect(mockUploadPhoto).toHaveBeenCalledWith(
-      { uri: 'content://photo/new', fileName: 'photo.png' },
-      'profile_image',
-      expect.any(Function),
-    );
+    expect(mockUploadGalleryPhoto).not.toHaveBeenCalled();
+    expect(screen.getAllByLabelText(EMPTY_TILE)).toHaveLength(6);
   });
 });

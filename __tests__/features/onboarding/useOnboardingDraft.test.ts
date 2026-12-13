@@ -81,18 +81,16 @@ describe('useOnboardingDraft — initial load', () => {
 
   it('loads a previously persisted draft from secure-store', async () => {
     const stored = JSON.stringify({
-      schemaVersion: 5,
+      schemaVersion: 6,
       lastCheckpoint: 'firstCheckpoint',
       currentPage: 9,
       fields: { email: 'test@example.com' },
       siblings: [],
-      photoPreviewUris: [],
       notificationPermissionStatus: null,
       locationPermissionStatus: null,
       phone_number: null,
       faceSelfieUri: null,
       selfie_key: null,
-      profile_image_keys: [],
       timestamps: { createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-02T00:00:00Z' },
     });
     mockSecureStorage.getOnboardingDraft.mockResolvedValue(stored);
@@ -111,7 +109,7 @@ describe('useOnboardingDraft — initial load', () => {
     const { result } = await renderDraftHook();
 
     const draft = result.current.getDraft();
-    expect(draft.schemaVersion).toBe(5);
+    expect(draft.schemaVersion).toBe(6);
     expect(draft.currentPage).toBe(1);
     expect(draft.lastCheckpoint).toBeNull();
   });
@@ -136,7 +134,7 @@ describe('useOnboardingDraft — schemaVersion discard policy', () => {
 
     const draft = result.current.getDraft();
     // Must be a fresh empty draft — the v1 data is discarded
-    expect(draft.schemaVersion).toBe(5);
+    expect(draft.schemaVersion).toBe(6);
     expect(draft.currentPage).toBe(1);
     expect(draft.lastCheckpoint).toBeNull();
     expect(draft.fields).toEqual({});
@@ -159,38 +157,65 @@ describe('useOnboardingDraft — schemaVersion discard policy', () => {
     const { result } = await renderDraftHook();
 
     const draft = result.current.getDraft();
-    // Must be a fresh empty draft — v2 is discarded in favour of v5
-    expect(draft.schemaVersion).toBe(5);
+    // Must be a fresh empty draft — v2 is discarded in favour of v6
+    expect(draft.schemaVersion).toBe(6);
     expect(draft.currentPage).toBe(1);
     expect(draft.lastCheckpoint).toBeNull();
     expect(draft.fields).toEqual({});
   });
 
-  it('given a v5 draft on disk, then it is loaded as-is', async () => {
-    const v5Draft = JSON.stringify({
-      schemaVersion: 5,
+  it('given a v6 draft on disk, then it is loaded as-is', async () => {
+    const v6Draft = JSON.stringify({
+      schemaVersion: 6,
       lastCheckpoint: 'secondCheckpoint',
       currentPage: 18,
       fields: { first_name: 'CurrentUser' },
       siblings: [],
-      photoPreviewUris: [],
       notificationPermissionStatus: null,
       locationPermissionStatus: null,
       phone_number: null,
       faceSelfieUri: null,
       selfie_key: null,
-      profile_image_keys: [],
       timestamps: { createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-02T00:00:00Z' },
     });
-    mockSecureStorage.getOnboardingDraft.mockResolvedValue(v5Draft);
+    mockSecureStorage.getOnboardingDraft.mockResolvedValue(v6Draft);
 
     const { result } = await renderDraftHook();
 
     const draft = result.current.getDraft();
-    expect(draft.schemaVersion).toBe(5);
+    expect(draft.schemaVersion).toBe(6);
     expect(draft.currentPage).toBe(18);
     expect(draft.lastCheckpoint).toBe('secondCheckpoint');
     expect(draft.fields.first_name).toBe('CurrentUser');
+  });
+
+  it('given a v5 draft with photo fields on disk, then its answers are kept and the photo fields are dropped', async () => {
+    mockSecureStorage.getOnboardingDraft.mockResolvedValue(
+      JSON.stringify({
+        schemaVersion: 5,
+        lastCheckpoint: 'secondCheckpoint',
+        currentPage: 28,
+        fields: { first_name: 'Sam' },
+        siblings: [],
+        photoPreviewUris: ['file://a.jpg'],
+        notificationPermissionStatus: null,
+        locationPermissionStatus: null,
+        phone_number: null,
+        faceSelfieUri: null,
+        selfie_key: null,
+        profile_image_keys: ['photo-1'],
+        timestamps: { createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-02T00:00:00Z' },
+      }),
+    );
+
+    const { result } = await renderDraftHook();
+
+    const draft = result.current.getDraft() as unknown as Record<string, unknown>;
+    expect(draft.schemaVersion).toBe(6);
+    expect(draft.currentPage).toBe(28);
+    expect((draft.fields as { first_name?: string }).first_name).toBe('Sam');
+    expect('photoPreviewUris' in draft).toBe(false);
+    expect('profile_image_keys' in draft).toBe(false);
   });
 
   it('given a missing draft (null from secure-store), then a fresh empty draft is returned', async () => {
@@ -199,7 +224,7 @@ describe('useOnboardingDraft — schemaVersion discard policy', () => {
     const { result } = await renderDraftHook();
 
     const draft = result.current.getDraft();
-    expect(draft.schemaVersion).toBe(5);
+    expect(draft.schemaVersion).toBe(6);
     expect(draft.currentPage).toBe(1);
     expect(draft.lastCheckpoint).toBeNull();
     expect(draft.fields).toEqual({});
@@ -211,7 +236,7 @@ describe('useOnboardingDraft — schemaVersion discard policy', () => {
     const { result } = await renderDraftHook();
 
     const draft = result.current.getDraft();
-    expect(draft.schemaVersion).toBe(5);
+    expect(draft.schemaVersion).toBe(6);
     expect(draft.currentPage).toBe(1);
     expect(draft.lastCheckpoint).toBeNull();
   });
