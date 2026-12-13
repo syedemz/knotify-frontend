@@ -295,7 +295,10 @@ export function OtherProfileScreen(): React.ReactElement {
               here directly, matching the MarriageLandingScreen pattern.
               UserProfile satisfies CandidateHeroProfile structurally (all
               shared fields are present); the cast via unknown is safe. */}
-          <CandidateHero profile={profile as unknown as CandidateHeroProfile} />
+          <CandidateHero
+            profile={profile as unknown as CandidateHeroProfile}
+            onPhotoExpired={profileQuery.refetch}
+          />
 
           {/* Full profile — 14-section catalog.
               contactVisible is true for 'friend' and 'request' so the

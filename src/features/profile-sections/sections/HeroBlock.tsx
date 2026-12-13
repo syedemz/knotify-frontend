@@ -26,7 +26,6 @@ import {
   Text as RNText,
   View,
 } from 'react-native';
-import { Image as ExpoImage } from 'expo-image';
 import { CheckCircle } from 'lucide-react-native';
 
 import { useTheme } from '@/theme';
@@ -35,7 +34,8 @@ import type { Theme } from '@/theme/theme';
 import type { PublicProfile } from '@/types/api/UserProfile';
 import type { DummyOverlay, ProfileViewer } from '@/types/DummyOverlay';
 import { hasNumber, hasText } from '../hasValue';
-import { resolvePhotoOrGenderPlaceholder } from '@/assets/dummyPhotoRegistry';
+import { UserPhoto } from '@/components/UserPhoto';
+import { heroPhotoSize, ownDisplayPhoto } from '@/Helper/photoSource';
 import { CountryFlag } from '@/components/CountryFlag';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -58,11 +58,8 @@ export function HeroBlock({ profile, viewer }: HeroBlockProps): React.ReactEleme
     return null;
   }
 
-  // TODO(18.F2.3): render display_photo through UserPhoto; photo_url no longer exists.
-  const photoPath = profile.photos?.[0];
-  // Fall back to the gender placeholder when no real photo exists — the user
-  // hasn't uploaded yet (real photo pipeline lands in a later phase).
-  const photoSource = resolvePhotoOrGenderPlaceholder(photoPath, profile.sex);
+  // Own surface: the owner's clear photo, or the active avatar.
+  const displayPhoto = ownDisplayPhoto(profile);
   const city = hasText(profile.current_residence_city)
     ? profile.current_residence_city.trim().toUpperCase()
     : null;
@@ -76,16 +73,14 @@ export function HeroBlock({ profile, viewer }: HeroBlockProps): React.ReactEleme
 
   return (
     <View style={styles.container} testID="hero-block">
-      {photoSource !== undefined ? (
-        <ExpoImage
-          source={photoSource}
-          style={styles.image}
-          contentFit="cover"
+      <View style={styles.image} testID="hero-image">
+        <UserPhoto
+          displayPhoto={displayPhoto}
+          sex={profile.sex}
+          size={heroPhotoSize(displayPhoto)}
           accessibilityLabel={`${profile.first_name ?? 'Profile'} photo`}
         />
-      ) : (
-        <View style={[styles.image, styles.imagePlaceholder]} />
-      )}
+      </View>
 
       {/* Single uniform scrim behind the bottom overlay. Previously a
           three-band fake gradient, which read as three visibly distinct
@@ -163,9 +158,6 @@ function createStyles(theme: Theme) {
     image: {
       width: '100%',
       height: '100%',
-    },
-    imagePlaceholder: {
-      backgroundColor: theme.colors.bg.input,
     },
     scrim: {
       position: 'absolute',

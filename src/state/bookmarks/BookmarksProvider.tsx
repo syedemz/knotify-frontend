@@ -1,23 +1,20 @@
 /**
- * In-memory mirror of the persisted bookmarks state, exposed via
- * `useBookmarks()`.
+ * Bookmarks state, exposed via `useBookmarks()`.
  *
- * TODO(mock-only): replace in-memory mirror with real useQuery(['bookmarks'])
+ * **What is stored.** Only the bookmarked user ids are persisted on the device
+ * (see `bookmarksStorage`). Names, ages and pictures are never stored: they
+ * come from a fresh `GET /v1/bookmarks` response (PUBLIC tier `display_photo`),
+ * so an old clear photo cannot survive on the device and a photo the owner has
+ * since hidden shows blurred.
  *
- * **Why in-memory?** AsyncStorage reads are async; React render bodies are
- * synchronous. Holding a mirror allows `isBookmarked` and `getBookmark` to
- * be called directly in render bodies and `useMemo` dependency arrays without
- * awaiting storage on every call.
+ * **Why ids in memory.** AsyncStorage reads are async; render bodies are
+ * synchronous. The id list is mirrored in state so `isBookmarked` can be
+ * called directly in render bodies without awaiting storage.
  *
- * **Freshness guarantee.** Every mutation (`addBookmark`, `removeBookmark`)
- * updates the mirror in the same tick as the storage write resolves, so
- * consumers always see consistent state.
- *
- * **Provider order.** `BookmarksProvider` sits AFTER `FriendshipProvider` in
- * `App.tsx`. A future `BookmarkDeckViewScreen` may want to read friendship
- * state for the bookmarked user (e.g. to hide the send-request FAB when
- * already a friend). Phase 14 does not wire that dependency yet, but the tree
- * order costs nothing and forward-compatibility is free.
+ * **Session profiles.** A profile bookmarked from the deck is kept in memory
+ * only, so the card shows at once and keeps the deck-only fields the
+ * bookmarks endpoint does not return. A server row, when it arrives,
+ * replaces its photo.
  *
  * @module state/bookmarks/BookmarksProvider
  */
@@ -27,72 +24,57 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
+  useRef,
   useState,
 } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { DummyDeckProfile } from '@/types/DummyDeckProfile';
+import { bookmarksApi } from '@/services/api/endpoints';
+import { useAuth } from '@/state/auth/AuthProvider';
+import { BOOKMARKS_QUERY_KEY } from '@/features/bookmarks/queryKey';
 import * as bookmarksStorage from '@/features/bookmarks/storage/bookmarksStorage';
+import { toUiDeck } from '@/features/landing/toUiDeck';
+import type { DeckRow } from '@/types/api/DeckProfile';
+import type { DummyDeckProfile } from '@/types/DummyDeckProfile';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-/**
- * The value exposed by `useBookmarks()`.
- *
- * TODO(mock-only): retire when real bookmark backend ships; replace mirror
- * with React Query cache.
- */
+/** The value exposed by `useBookmarks()`. */
 export interface BookmarksContextValue {
-  /** The current in-memory bookmarks array. Reflects persisted state. */
+  /**
+   * The bookmarked profiles, in the order they were bookmarked. A bookmark
+   * whose profile has not arrived yet (cold start, before the first
+   * response) is left out.
+   */
   readonly bookmarks: DummyDeckProfile[];
 
-  /**
-   * `true` while the initial AsyncStorage hydration is in-flight.
-   *
-   * Consumers that render unconditionally (e.g. a grid that shows an
-   * empty-state placeholder until loaded) should gate on this flag.
-   */
+  /** `true` while the stored ids are being read. */
   readonly loading: boolean;
 
   /**
-   * Adds a profile to bookmarks.
-   *
-   * Writes to AsyncStorage, then updates the in-memory mirror with the
-   * returned array. Idempotent: calling twice with the same profile leaves
-   * the array unchanged.
-   *
-   * @param profile - The full deck profile to bookmark.
+   * Bookmarks a profile: stores its id, keeps the profile for this session
+   * and tells the server. Idempotent.
    */
   readonly addBookmark: (profile: DummyDeckProfile) => Promise<void>;
 
-  /**
-   * Removes the profile matching `userId` from bookmarks.
-   *
-   * Writes to AsyncStorage, then updates the in-memory mirror. Idempotent:
-   * removing a non-bookmarked user is a no-op.
-   *
-   * @param userId - The `user_id` of the profile to remove.
-   */
+  /** Removes the bookmark for `userId` and tells the server. Idempotent. */
   readonly removeBookmark: (userId: string) => Promise<void>;
 
-  /**
-   * Synchronous check: returns `true` if `userId` is currently bookmarked.
-   *
-   * Reads from the in-memory mirror — safe to call in render bodies and
-   * `useMemo` dependency arrays without triggering AsyncStorage I/O.
-   *
-   * @param userId - The `user_id` to check.
-   */
+  /** Synchronous check: `true` if `userId` is currently bookmarked. */
   readonly isBookmarked: (userId: string) => boolean;
 
   /**
-   * Synchronous lookup: returns the bookmarked `DummyDeckProfile` for
-   * `userId`, or `undefined` if not bookmarked.
-   *
-   * Reads from the in-memory mirror — safe to call in render bodies.
-   *
-   * @param userId - The `user_id` to look up.
+   * Synchronous lookup: the bookmarked profile for `userId`, or `undefined`
+   * if it is not bookmarked or has not arrived yet.
    */
   readonly getBookmark: (userId: string) => DummyDeckProfile | undefined;
+
+  /**
+   * Called once when a bookmark's signed photo URL no longer loads: fetches
+   * a fresh list.
+   */
+  readonly refreshBookmarks: () => Promise<unknown>;
 }
 
 // ── Context ───────────────────────────────────────────────────────────────────
@@ -107,61 +89,132 @@ interface BookmarksProviderProps {
 }
 
 /**
- * Provider for the bookmarks in-memory mirror.
- *
- * Hydrates once on mount by reading `dummy.bookmarks` from AsyncStorage via
- * {@link bookmarksStorage.getBookmarks}. Sets `loading: false` after the
- * first read resolves, whether or not any bookmarks exist.
- *
- * Insert between `FriendshipProvider` and `NavigationContainer` in `App.tsx`.
- *
- * TODO(mock-only): remove when real bookmark backend ships
+ * Provider for the bookmarks state. Insert between `OnboardingCompletionProvider`
+ * and `NavigationContainer` in `App.tsx` (it needs `AuthProvider` and the
+ * query client above it).
  *
  * @param props - {@link BookmarksProviderProps}
  */
 export function BookmarksProvider({ children }: BookmarksProviderProps): React.JSX.Element {
-  // TODO(mock-only): replace in-memory mirror with real useQuery(['bookmarks'])
-  const [bookmarks, setBookmarks] = useState<DummyDeckProfile[]>([]);
+  const { status } = useAuth();
+  const queryClient = useQueryClient();
+  const [ids, setIds] = useState<string[]>([]);
+  const [sessionProfiles, setSessionProfiles] = useState<Record<string, DummyDeckProfile>>({});
   const [loading, setLoading] = useState<boolean>(true);
+  const legacyIdsRef = useRef<string[]>([]);
 
-  // Hydrate once on mount.
+  // Read the stored ids once. Ids from the old whole-profile format are held
+  // back until the user is signed in, then sent to the server.
   useEffect(() => {
     let cancelled = false;
-
     const hydrate = async (): Promise<void> => {
-      const stored = await bookmarksStorage.getBookmarks();
+      const stored = await bookmarksStorage.getBookmarkIds();
       if (!cancelled) {
-        setBookmarks(stored);
+        legacyIdsRef.current = stored.legacyIds;
+        setIds(stored.ids);
         setLoading(false);
       }
     };
-
     void hydrate();
-
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const addBookmark = useCallback(async (profile: DummyDeckProfile): Promise<void> => {
-    const updated = await bookmarksStorage.addBookmark(profile);
-    setBookmarks(updated);
-  }, []);
+  const signedIn = status === 'authenticated';
 
-  const removeBookmark = useCallback(async (userId: string): Promise<void> => {
-    const updated = await bookmarksStorage.removeBookmark(userId);
-    setBookmarks(updated);
-  }, []);
+  const listQuery = useQuery<readonly DeckRow[], Error>({
+    queryKey: BOOKMARKS_QUERY_KEY,
+    queryFn: () => bookmarksApi.list(),
+    enabled: signedIn,
+  });
 
-  const isBookmarked = useCallback(
-    (userId: string): boolean => bookmarks.some((b) => b.user_id === userId),
-    [bookmarks],
+  // Send migrated legacy bookmarks to the server once.
+  useEffect(() => {
+    if (!signedIn || loading || legacyIdsRef.current.length === 0) return;
+    const legacy = legacyIdsRef.current;
+    legacyIdsRef.current = [];
+    void Promise.allSettled(legacy.map((id) => bookmarksApi.add(id))).then((results) => {
+      results.forEach((result, index) => {
+        if (result.status === 'rejected') {
+          console.warn(
+            `[BookmarksProvider] could not send migrated bookmark ${legacy[index]}`,
+            result.reason,
+          );
+        }
+      });
+      void queryClient.invalidateQueries({ queryKey: BOOKMARKS_QUERY_KEY });
+    });
+  }, [signedIn, loading, queryClient]);
+
+  // A signed-out device keeps no bookmark of the previous account. Waits for
+  // the stored ids to be read so they cannot be set back afterwards.
+  useEffect(() => {
+    if (status !== 'unauthenticated' || loading) return;
+    setIds([]);
+    setSessionProfiles({});
+    bookmarksStorage.clearBookmarks().catch((err: unknown) => {
+      console.warn('[BookmarksProvider] could not clear the stored bookmarks', err);
+    });
+  }, [status, loading]);
+
+  const addBookmark = useCallback(
+    async (profile: DummyDeckProfile): Promise<void> => {
+      const next = ids.includes(profile.user_id) ? ids : [...ids, profile.user_id];
+      setIds(next);
+      setSessionProfiles((prev) => ({ ...prev, [profile.user_id]: profile }));
+      await bookmarksStorage.saveBookmarkIds(next);
+      await bookmarksApi.add(profile.user_id);
+      await queryClient.invalidateQueries({ queryKey: BOOKMARKS_QUERY_KEY });
+    },
+    [ids, queryClient],
   );
+
+  const removeBookmark = useCallback(
+    async (userId: string): Promise<void> => {
+      const next = ids.filter((id) => id !== userId);
+      setIds(next);
+      setSessionProfiles((prev) => {
+        const { [userId]: _removed, ...rest } = prev;
+        return rest;
+      });
+      await bookmarksStorage.saveBookmarkIds(next);
+      await bookmarksApi.remove(userId);
+      await queryClient.invalidateQueries({ queryKey: BOOKMARKS_QUERY_KEY });
+    },
+    [ids, queryClient],
+  );
+
+  const bookmarks = useMemo<DummyDeckProfile[]>(() => {
+    const serverRows = new Map<string, DeckRow>(
+      (listQuery.data ?? []).map((row) => [row.user_id, row]),
+    );
+    const result: DummyDeckProfile[] = [];
+    for (const id of ids) {
+      const session = sessionProfiles[id];
+      const row = serverRows.get(id);
+      if (row !== undefined) {
+        // Server row over the session profile: a fresh photo wins, deck-only
+        // fields the endpoint does not return are kept.
+        result.push(toUiDeck({ ...session, ...row } as DeckRow));
+      } else if (session !== undefined) {
+        result.push(session);
+      }
+    }
+    return result;
+  }, [ids, sessionProfiles, listQuery.data]);
+
+  const isBookmarked = useCallback((userId: string): boolean => ids.includes(userId), [ids]);
 
   const getBookmark = useCallback(
     (userId: string): DummyDeckProfile | undefined =>
       bookmarks.find((b) => b.user_id === userId),
     [bookmarks],
+  );
+
+  const refreshBookmarks = useCallback(
+    () => queryClient.invalidateQueries({ queryKey: BOOKMARKS_QUERY_KEY }),
+    [queryClient],
   );
 
   const value: BookmarksContextValue = {
@@ -171,13 +224,10 @@ export function BookmarksProvider({ children }: BookmarksProviderProps): React.J
     removeBookmark,
     isBookmarked,
     getBookmark,
+    refreshBookmarks,
   };
 
-  return (
-    <BookmarksContext.Provider value={value}>
-      {children}
-    </BookmarksContext.Provider>
-  );
+  return <BookmarksContext.Provider value={value}>{children}</BookmarksContext.Provider>;
 }
 
 // ── Hook ──────────────────────────────────────────────────────────────────────
@@ -186,10 +236,7 @@ export function BookmarksProvider({ children }: BookmarksProviderProps): React.J
  * Returns the bookmarks state and actions from the nearest
  * {@link BookmarksProvider}.
  *
- * @returns The current {@link BookmarksContextValue}.
  * @throws {Error} When called outside a `BookmarksProvider`.
- *
- * TODO(mock-only): remove when real bookmark backend ships
  */
 export function useBookmarks(): BookmarksContextValue {
   const ctx = useContext(BookmarksContext);

@@ -10,6 +10,10 @@ import type { DummyDeckProfile } from '@/types/DummyDeckProfile';
 import { DECK_FIXTURES } from '@/features/discover/data/deckFixtures';
 import { resolveDummyPhoto } from '@/assets/dummyPhotoRegistry';
 
+/** The mock fixtures still carry the legacy `photo_url` for their mock gallery. */
+const photoUrlOf = (profile: DummyDeckProfile): string =>
+  (profile as unknown as { photo_url: string }).photo_url;
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function isValidDeckProfile(p: unknown): p is DummyDeckProfile {
@@ -73,7 +77,7 @@ describe('DECK_FIXTURES uniqueness', () => {
 describe('DECK_FIXTURES photo resolution', () => {
   test('all photo_url values resolve via resolveDummyPhoto()', () => {
     DECK_FIXTURES.forEach((profile) => {
-      const resolved = resolveDummyPhoto(profile.photo_url);
+      const resolved = resolveDummyPhoto(photoUrlOf(profile));
       expect(resolved).toBeDefined();
     });
   });
@@ -93,13 +97,13 @@ describe('DECK_FIXTURES photo resolution', () => {
       'assets/female/Female4.png',
     ]);
     DECK_FIXTURES.forEach((profile) => {
-      expect(allowed.has(profile.photo_url)).toBe(true);
+      expect(allowed.has(photoUrlOf(profile))).toBe(true);
       expect(allowed.has(profile.photos[0] ?? '')).toBe(true);
     });
 
     // Alternate: odd indices use Female3, even use Female4 (or vice versa).
     // Just verify both values appear across the deck.
-    const photoUrls = DECK_FIXTURES.map((p) => p.photo_url);
+    const photoUrls = DECK_FIXTURES.map((p) => photoUrlOf(p));
     expect(photoUrls).toContain('assets/female/Female3.png');
     expect(photoUrls).toContain('assets/female/Female4.png');
   });
@@ -239,7 +243,7 @@ describe('DECK_FIXTURES backend deck_view fields', () => {
       expect(typeof profile.age).toBe('number');
       // chosen_profile_avatar may be null per backend
       expect('chosen_profile_avatar' in profile).toBe(true);
-      expect(typeof profile.photo_url).toBe('string');
+      expect(typeof photoUrlOf(profile)).toBe('string');
       expect(typeof profile.current_residence_city).toBe('string');
       expect(typeof profile.current_residence_country).toBe('string');
       expect(typeof profile.resident_country_code).toBe('string');

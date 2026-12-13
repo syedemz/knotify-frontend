@@ -19,11 +19,12 @@ import { render, screen, fireEvent } from '@testing-library/react-native';
 
 // ── OwnProfileProvider mock ───────────────────────────────────────────────────
 
+let mockCurrentProfile: unknown = require('../../../assets/dummyprofile.json');
+
 jest.mock('@/state/ownProfile/OwnProfileProvider', () => {
-  const mockOwnProfile = require('../../../assets/dummyprofile.json');
   return {
     useOwnProfile: () => ({
-      profile: mockOwnProfile,
+      profile: mockCurrentProfile,
       status: 'ready' as const,
       error: null,
       refresh: jest.fn(),
@@ -51,18 +52,7 @@ jest.mock('react-native-safe-area-context', () => {
   };
 });
 
-jest.mock('expo-image', () => {
-  const Rct = require('react') as typeof import('react');
-  const RN = require('react-native') as typeof import('react-native');
-  return {
-    Image: function (props: any) {
-      return Rct.createElement(RN.View, {
-        testID: props.testID,
-        accessibilityLabel: props.accessibilityLabel,
-      });
-    },
-  };
-});
+jest.mock('expo-image', () => require('../../../test-utils/photoCases').expoImageMock());
 
 // ── Navigation mock ───────────────────────────────────────────────────────────
 
@@ -81,6 +71,12 @@ jest.mock('@react-navigation/native', () => {
 
 import { ThemeProvider } from '@/theme';
 import { MenuHomeScreen } from '@/features/profile/screens/MenuHomeScreen';
+import {
+  PHOTO_CASES,
+  PHOTO_CASE_NAMES,
+  expectPhotoDrawn,
+  resetRenderedImages,
+} from '../../../test-utils/photoCases';
 
 // ── Helper ────────────────────────────────────────────────────────────────────
 
@@ -172,5 +168,36 @@ describe('(e) engagement cards render hard-coded numbers', () => {
   it('renders 1 (Profile Boost)', () => {
     renderScreen();
     expect(screen.getByText('1')).toBeTruthy();
+  });
+});
+
+// ── Own picture: avatar, blurred, clear, default (story 18.F2.3) ──────────────
+
+describe('own picture follows display_photo (SELF tier)', () => {
+  const ownProfile = require('../../../assets/dummyprofile.json');
+
+  beforeEach(() => {
+    resetRenderedImages();
+    mockCurrentProfile = ownProfile;
+  });
+  afterAll(() => {
+    mockCurrentProfile = ownProfile;
+  });
+
+  it.each(PHOTO_CASE_NAMES)('given a %s display_photo, then the Menu row draws it at thumb size', (name) => {
+    mockCurrentProfile = { ...ownProfile, sex: 'Male', display_photo: PHOTO_CASES[name] };
+    renderScreen();
+    expectPhotoDrawn(name, { sex: 'Male', sizes: ['thumb'] });
+  });
+
+  it('given the avatar is active, then the avatar is drawn instead of the own clear photo', () => {
+    mockCurrentProfile = {
+      ...ownProfile,
+      display_photo: PHOTO_CASES.clear,
+      avatar_active: true,
+      avatar_key: 'female3',
+    };
+    renderScreen();
+    expectPhotoDrawn('avatar');
   });
 });

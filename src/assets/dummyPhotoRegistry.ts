@@ -68,7 +68,7 @@ export function resolveDummyPhoto(
 // Real photo upload is not yet wired (deferred to a later phase). Until then,
 // every user profile displayed in the UI — deck candidates, profile view,
 // chat thumbnails / headers, self profile — needs a photo to render. Rather
-// than show a blank circle when `photo_url` is null, each profile falls back
+// than show a blank circle, each profile without a photo falls back
 // to a gender-appropriate placeholder image: `Male1.png` for male users,
 // `Female3.png` for female users.
 //
@@ -78,9 +78,7 @@ export function resolveDummyPhoto(
 // ---------------------------------------------------------------------------
 
 /**
- * Normalised sex values accepted by {@link resolveGenderPlaceholder} and
- * {@link resolvePhotoOrGenderPlaceholder}. Matches the enum on
- * `UserProfile.sex` and `DummyDeckProfile.sex`.
+ * Normalised sex values accepted by {@link resolveGenderPlaceholder}. Matches the enum on `UserProfile.sex`.
  */
 export type Sex = 'Male' | 'Female';
 
@@ -98,21 +96,4 @@ export function resolveGenderPlaceholder(
   if (sex === 'Male') return REGISTRY['assets/male/Male1.png'];
   if (sex === 'Female') return REGISTRY['assets/female/Female3.png'];
   return undefined;
-}
-
-/**
- * Convenience wrapper: resolve `path` through {@link resolveDummyPhoto} and,
- * on miss, fall back to {@link resolveGenderPlaceholder}.
- *
- * Returns `undefined` only when both paths fail — real callers should always
- * pass a known `sex` so they never see the undefined branch until real photo
- * upload lands and `sex` becomes optional.
- */
-export function resolvePhotoOrGenderPlaceholder(
-  path: string | null | undefined,
-  sex: Sex | null | undefined,
-): number | { uri: string } | undefined {
-  const photo = resolveDummyPhoto(path);
-  if (photo !== undefined) return photo;
-  return resolveGenderPlaceholder(sex);
 }

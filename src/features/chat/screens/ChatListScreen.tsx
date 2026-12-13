@@ -30,6 +30,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Heading, EmptyState, LoadingState, ErrorState } from '@/components';
 import { t } from '@/labels';
 import { ROOMS_QUERY_KEY, useRoomsQuery } from '@/features/chat/api';
+import { PROFILES_QUERY_KEY } from '@/features/profile/api';
 import { useOwnProfile } from '@/state/ownProfile/OwnProfileProvider';
 import type { ChatRoom } from '@/services/graphql/types';
 import type { ChatStackParamList } from '@/navigation/types';
@@ -61,6 +62,10 @@ export function ChatListScreen(): React.ReactElement {
   const { profile: ownProfile } = useOwnProfile();
   const currentUserId = ownProfile?.user_id ?? '';
 
+  // Every row reads its friend through `useProfileQuery` (FRIEND tier), so the
+  // focus refetch below also invalidates those: a photo permission granted or
+  // removed since the last visit then shows up here.
+  //
   // Refetch rooms every time this screen focuses. The counterpart may have
   // unfriended or blocked us while we were on another tab; the only way
   // we'll see their row drop (or flip to read-only) without a dedicated
@@ -68,6 +73,7 @@ export function ChatListScreen(): React.ReactElement {
   useFocusEffect(
     useCallback(() => {
       void queryClient.invalidateQueries({ queryKey: ROOMS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: PROFILES_QUERY_KEY });
     }, [queryClient]),
   );
 

@@ -68,11 +68,12 @@ import {
   useSetTypingMutation,
 } from '@/features/chat/api';
 import { TypingIndicatorRow } from '@/features/chat/components/TypingIndicatorRow';
-import { useProfileQuery } from '@/features/profile/api';
+import { profileQueryKey, useProfileQuery } from '@/features/profile/api';
 import { useOwnProfile } from '@/state/ownProfile/OwnProfileProvider';
 import { useBlockUserMutation } from '@/features/blocks/api';
 import { useUnfriendMutation } from '@/features/friends/api';
 import { adaptMessageToChatMessage } from '@/features/chat/shapeAdapters';
+import { DEFAULT_DISPLAY_PHOTO } from '@/Helper/photoSource';
 import { ProfileThumbnailCircle } from '@/features/profile/components/ProfileThumbnailCircle';
 import { MessageBubble } from '@/features/chat/components/MessageBubble';
 import { UnfriendedBanner } from '@/features/chat/components/UnfriendedBanner';
@@ -662,7 +663,9 @@ export function ChatRoomScreen(): React.ReactElement {
   useFocusEffect(
     useCallback(() => {
       void queryClient.invalidateQueries({ queryKey: ['rooms'] });
-    }, [queryClient]),
+      // The header picture follows the friend's photo permission; re-read it.
+      void queryClient.invalidateQueries({ queryKey: profileQueryKey(counterpartUserId) });
+    }, [queryClient, counterpartUserId]),
   );
 
   const keyExtractor = useCallback((item: ChatMessage) => item.id, []);
@@ -713,8 +716,6 @@ export function ChatRoomScreen(): React.ReactElement {
 
   // ── Derived values from resolved profile ───────────────────────────────────
 
-  // TODO(18.F2.3): render display_photo through UserPhoto; photo_url no longer exists.
-  const photoPath = '';
   const fullName = `${profile.first_name} ${profile.last_name}`;
   const hasText = composerText.trim().length > 0;
 
@@ -762,10 +763,11 @@ export function ChatRoomScreen(): React.ReactElement {
 
         {/* Avatar */}
         <ProfileThumbnailCircle
-          uri={photoPath}
+          displayPhoto={profile.display_photo ?? DEFAULT_DISPLAY_PHOTO}
           size={32}
           accessibilityLabel={fullName}
-          fallbackSex={profile.sex}
+          sex={profile.sex}
+          onExpired={profileQuery.refetch}
         />
 
         {/* Name column — grows to fill space */}

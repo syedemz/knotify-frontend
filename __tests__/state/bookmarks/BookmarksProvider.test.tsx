@@ -1,275 +1,241 @@
 /**
- * Tests for BookmarksProvider and useBookmarks (story 14.1).
+ * Tests for BookmarksProvider and useBookmarks (stories 14.1, 18.F2.3).
  *
- * Uses the official `@react-native-async-storage/async-storage` jest mock,
- * already wired in `jest.config.js` via `moduleNameMapper`.
+ * Only ids are persisted on the device; names and pictures always come from a
+ * fresh `GET /bookmarks` response.
  *
  * AC coverage:
- * (a) Renders with empty seed; `bookmarks` is `[]`, `loading` starts `true`
- *     then flips to `false` after hydration.
- * (b) `addBookmark(mehvish)` mutates in-memory state; a sibling component
- *     reading via `useBookmarks()` re-renders with the new array.
- * (c) `removeBookmark(mehvish.user_id)` mirrors the reverse.
- * (d) `isBookmarked(mehvish.user_id)` returns `true` after add, `false` after remove.
- * (e) Idempotency: calling `addBookmark(mehvish)` twice leaves array length 1.
- * (f) Cold-start hydration: seed AsyncStorage with a fixture array before
- *     mount; `bookmarks` reflects the seed after the initial `loading` flip.
- *
- * TODO(mock-only): remove when real bookmark backend ships
+ * (a) Cold start: stored ids make `isBookmarked` true at once, but no card is
+ *     shown until the server list arrives, and the picture comes from it.
+ * (b) `addBookmark` stores the id only (no photo field in storage) and tells
+ *     the server; the server row's picture replaces the session one.
+ * (c) `removeBookmark` mirrors the reverse.
+ * (d) Idempotency: adding twice keeps one id.
+ * (e) Ids written by an earlier build as whole profiles are sent to the
+ *     server once and storage is rewritten without photo fields.
+ * (f) Signing out clears the stored ids.
  */
 
 import React from 'react';
-import { renderHook, act } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-import {
-  BookmarksProvider,
-  useBookmarks,
-} from '@/state/bookmarks/BookmarksProvider';
+import { BookmarksProvider, useBookmarks } from '@/state/bookmarks/BookmarksProvider';
 import { BOOKMARKS_STORAGE_KEY } from '@/features/bookmarks/storage/bookmarksStorage';
+import type { DeckRow } from '@/types/api/DeckProfile';
+import type { DisplayPhoto } from '@/types/api/DisplayPhoto';
 import type { DummyDeckProfile } from '@/types/DummyDeckProfile';
 
-// ── Fixture ───────────────────────────────────────────────────────────────────
+// ── Mocks ─────────────────────────────────────────────────────────────────────
 
-const mehvish: DummyDeckProfile = {
-  user_id: 'mehvish-uuid-0001',
-  first_name: 'Mehvish',
-  last_name: 'Hayat',
-  sex: 'Female',
-  age: 26,
-  chosen_profile_avatar: null,
-  photo_url: 'Female3.png',
-  current_residence_city: 'Hamburg',
-  current_residence_country: 'Germany',
-  resident_country_code: 'DE',
-  religion: 'Islam',
-  job_title: 'Biomedical Engineer',
-  username: 'mehvish',
-  profile_complete_verified: true,
-  photos: ['Female3.png'],
-  faceSelfieUri: null,
-  marital_status: 'Never Married',
-  has_children: false,
-  marriage_time: 'Within 1 year',
-  meet_time: 'As soon as possible',
-  professional_category: 'Healthcare',
-  employer_name: null,
-  employment_type: 'Full-time',
-  office_address: null,
-  salary_range: null,
-  highest_degree: 'MSc Biomedical Engineering',
-  education_level: 'Masters',
-  college_name: 'University of Hamburg',
-  graduation_year: 2022,
-  higher_secondary: null,
-  higher_secondary_passing_year: null,
-  high_school: null,
-  high_school_passing_year: null,
-  __dummy_display_only: {
-    is_active_today: true,
-    membership_tier: 'silver',
-    has_unread_notifications: false,
+let mockAuthStatus: 'authenticated' | 'unauthenticated' | 'loading' = 'authenticated';
+jest.mock('@/state/auth/AuthProvider', () => ({
+  useAuth: () => ({ status: mockAuthStatus }),
+}));
+
+const mockList = jest.fn<Promise<readonly DeckRow[]>, []>();
+const mockAdd = jest.fn<Promise<unknown>, [string]>();
+const mockRemove = jest.fn<Promise<unknown>, [string]>();
+jest.mock('@/services/api/endpoints', () => ({
+  bookmarksApi: {
+    list: () => mockList(),
+    add: (id: string) => mockAdd(id),
+    remove: (id: string) => mockRemove(id),
   },
+}));
+
+// ── Fixtures ──────────────────────────────────────────────────────────────────
+
+const CLEAR_SESSION_PHOTO: DisplayPhoto = {
+  kind: 'photo',
+  photo_id: 'photo-1',
+  blurred: false,
+  urls: { thumb: 'https://cdn/t', card: 'https://cdn/c', full: 'https://cdn/f' },
+  expires_at: '2026-12-13T14:45:00Z',
+};
+const BLURRED_SERVER_PHOTO: DisplayPhoto = {
+  kind: 'photo',
+  photo_id: 'photo-1',
+  blurred: true,
+  urls: { thumb: 'https://cdn/bt', card: 'https://cdn/bc' },
+  expires_at: '2026-12-13T14:45:00Z',
 };
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-function renderBookmarksHook() {
-  return renderHook(() => useBookmarks(), {
-    wrapper: ({ children }: { children: React.ReactNode }) => (
-      <BookmarksProvider>{children}</BookmarksProvider>
-    ),
-  });
+function deckRow(userId: string, displayPhoto: DisplayPhoto): DeckRow {
+  return {
+    user_id: userId,
+    first_name: 'Mehvish',
+    last_name: 'Hayat',
+    sex: 'Female',
+    age: 26,
+    display_photo: displayPhoto,
+    current_residence_city: 'Hamburg',
+    current_residence_country: 'Germany',
+    resident_country_code: 'DE',
+    job_title: 'Engineer',
+    username: 'mehvish',
+    profile_complete_verified: true,
+  };
 }
 
-// ── Setup ─────────────────────────────────────────────────────────────────────
+const MEHVISH: DummyDeckProfile = {
+  ...(deckRow('mehvish-uuid', CLEAR_SESSION_PHOTO) as unknown as DummyDeckProfile),
+  marital_status: 'Never Married',
+};
+
+function renderBookmarksHook() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const wrapper = ({ children }: { children: React.ReactNode }) => (
+    <QueryClientProvider client={client}>
+      <BookmarksProvider>{children}</BookmarksProvider>
+    </QueryClientProvider>
+  );
+  return renderHook(() => useBookmarks(), { wrapper });
+}
+
+async function storedValue(): Promise<unknown> {
+  const raw = await AsyncStorage.getItem(BOOKMARKS_STORAGE_KEY);
+  return raw === null ? null : JSON.parse(raw);
+}
 
 beforeEach(async () => {
   await AsyncStorage.clear();
   jest.clearAllMocks();
+  mockAuthStatus = 'authenticated';
+  mockList.mockResolvedValue([]);
+  mockAdd.mockResolvedValue({ bookmarked: true });
+  mockRemove.mockResolvedValue({ deleted: true });
 });
 
-// ── AC (a): initial state ──────────────────────────────────────────────────────
+// ── (a) cold start ────────────────────────────────────────────────────────────
 
-describe('BookmarksProvider — AC (a): initial empty state', () => {
-  it('given empty storage, when provider mounts, then bookmarks is [] and loading starts true then flips false', async () => {
+describe('BookmarksProvider — (a) cold start', () => {
+  it('given stored ids, when the provider mounts, then isBookmarked is true but no card shows until the server list arrives', async () => {
+    await AsyncStorage.setItem(BOOKMARKS_STORAGE_KEY, JSON.stringify(['mehvish-uuid']));
+    let release: (rows: readonly DeckRow[]) => void = () => undefined;
+    mockList.mockReturnValue(new Promise((resolve) => { release = resolve; }));
+
+    const { result } = renderBookmarksHook();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(result.current.isBookmarked('mehvish-uuid')).toBe(true);
+    expect(result.current.bookmarks).toEqual([]);
+
+    await act(async () => release([deckRow('mehvish-uuid', BLURRED_SERVER_PHOTO)]));
+    await waitFor(() => expect(result.current.bookmarks).toHaveLength(1));
+
+    expect(result.current.bookmarks[0]?.display_photo).toEqual(BLURRED_SERVER_PHOTO);
+  });
+
+  it('given empty storage, when the provider mounts, then loading flips to false and the list is empty', async () => {
     const { result } = renderBookmarksHook();
 
-    // loading should start true before hydration resolves
     expect(result.current.loading).toBe(true);
-    expect(result.current.bookmarks).toEqual([]);
-
-    // Wait for the useEffect hydration to complete
-    await act(async () => {
-      // allow promises to flush
-    });
-
-    expect(result.current.loading).toBe(false);
+    await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.bookmarks).toEqual([]);
   });
 });
 
-// ── AC (b): addBookmark mutates in-memory state ───────────────────────────────
+// ── (b) add ───────────────────────────────────────────────────────────────────
 
-describe('BookmarksProvider — AC (b): addBookmark', () => {
-  it('given empty bookmarks, when addBookmark is called, then bookmarks array contains the profile', async () => {
+describe('BookmarksProvider — (b) addBookmark', () => {
+  it('given a profile with a clear photo, when added, then storage holds the id only and the server is told', async () => {
     const { result } = renderBookmarksHook();
+    await waitFor(() => expect(result.current.loading).toBe(false));
 
     await act(async () => {
-      // wait for hydration
+      await result.current.addBookmark(MEHVISH);
     });
+
+    expect(await storedValue()).toEqual(['mehvish-uuid']);
+    expect(await AsyncStorage.getItem(BOOKMARKS_STORAGE_KEY)).not.toContain('https://cdn');
+    expect(mockAdd).toHaveBeenCalledWith('mehvish-uuid');
+    expect(result.current.isBookmarked('mehvish-uuid')).toBe(true);
+    expect(result.current.bookmarks[0]?.user_id).toBe('mehvish-uuid');
+  });
+
+  it('given a server row with a blurred photo, when the list arrives, then the picture comes from the server and deck-only fields are kept', async () => {
+    mockList.mockResolvedValue([deckRow('mehvish-uuid', BLURRED_SERVER_PHOTO)]);
+    const { result } = renderBookmarksHook();
+    await waitFor(() => expect(result.current.loading).toBe(false));
 
     await act(async () => {
-      await result.current.addBookmark(mehvish);
+      await result.current.addBookmark(MEHVISH);
+    });
+    await waitFor(() =>
+      expect(result.current.getBookmark('mehvish-uuid')?.display_photo).toEqual(BLURRED_SERVER_PHOTO),
+    );
+
+    expect(result.current.getBookmark('mehvish-uuid')?.marital_status).toBe('Never Married');
+  });
+
+  it('given the same profile added twice, then one id is kept', async () => {
+    const { result } = renderBookmarksHook();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    await act(async () => {
+      await result.current.addBookmark(MEHVISH);
+    });
+    await act(async () => {
+      await result.current.addBookmark(MEHVISH);
     });
 
-    expect(result.current.bookmarks).toHaveLength(1);
-    expect(result.current.bookmarks[0]?.user_id).toBe(mehvish.user_id);
+    expect(await storedValue()).toEqual(['mehvish-uuid']);
   });
 });
 
-// ── AC (c): removeBookmark mutates in-memory state ────────────────────────────
+// ── (c) remove ────────────────────────────────────────────────────────────────
 
-describe('BookmarksProvider — AC (c): removeBookmark', () => {
-  it('given a bookmarked profile, when removeBookmark is called, then bookmarks array is empty', async () => {
+describe('BookmarksProvider — (c) removeBookmark', () => {
+  it('given a bookmarked profile, when removed, then the id is gone from state and storage and the server is told', async () => {
     const { result } = renderBookmarksHook();
-
+    await waitFor(() => expect(result.current.loading).toBe(false));
     await act(async () => {
-      // wait for hydration
+      await result.current.addBookmark(MEHVISH);
     });
 
     await act(async () => {
-      await result.current.addBookmark(mehvish);
+      await result.current.removeBookmark('mehvish-uuid');
     });
 
-    expect(result.current.bookmarks).toHaveLength(1);
-
-    await act(async () => {
-      await result.current.removeBookmark(mehvish.user_id);
-    });
-
-    expect(result.current.bookmarks).toHaveLength(0);
+    expect(result.current.isBookmarked('mehvish-uuid')).toBe(false);
+    expect(result.current.bookmarks).toEqual([]);
+    expect(await storedValue()).toEqual([]);
+    expect(mockRemove).toHaveBeenCalledWith('mehvish-uuid');
   });
 });
 
-// ── AC (d): isBookmarked synchronous read ────────────────────────────────────
+// ── (e) legacy migration ──────────────────────────────────────────────────────
 
-describe('BookmarksProvider — AC (d): isBookmarked', () => {
-  it('given a profile added via addBookmark, when isBookmarked is called, then returns true', async () => {
-    const { result } = renderBookmarksHook();
-
-    await act(async () => {
-      // wait for hydration
-    });
-
-    await act(async () => {
-      await result.current.addBookmark(mehvish);
-    });
-
-    expect(result.current.isBookmarked(mehvish.user_id)).toBe(true);
-  });
-
-  it('given a profile removed via removeBookmark, when isBookmarked is called, then returns false', async () => {
-    const { result } = renderBookmarksHook();
-
-    await act(async () => {
-      // wait for hydration
-    });
-
-    await act(async () => {
-      await result.current.addBookmark(mehvish);
-    });
-
-    await act(async () => {
-      await result.current.removeBookmark(mehvish.user_id);
-    });
-
-    expect(result.current.isBookmarked(mehvish.user_id)).toBe(false);
-  });
-});
-
-// ── AC (e): idempotency ───────────────────────────────────────────────────────
-
-describe('BookmarksProvider — AC (e): addBookmark idempotency', () => {
-  it('given addBookmark is called twice with same profile, then array length stays 1', async () => {
-    const { result } = renderBookmarksHook();
-
-    await act(async () => {
-      // wait for hydration
-    });
-
-    await act(async () => {
-      await result.current.addBookmark(mehvish);
-    });
-
-    await act(async () => {
-      await result.current.addBookmark(mehvish);
-    });
-
-    expect(result.current.bookmarks).toHaveLength(1);
-  });
-});
-
-// ── AC (f): cold-start hydration ──────────────────────────────────────────────
-
-describe('BookmarksProvider — AC (f): cold-start hydration', () => {
-  it('given AsyncStorage is pre-seeded before mount, when provider mounts, then bookmarks reflects the seed', async () => {
-    // Pre-seed storage before rendering the provider
+describe('BookmarksProvider — (e) whole profiles from an earlier build', () => {
+  it('given whole profiles in storage, when signed in, then they are sent to the server once and storage keeps ids only', async () => {
     await AsyncStorage.setItem(
       BOOKMARKS_STORAGE_KEY,
-      JSON.stringify([mehvish]),
+      JSON.stringify([{ user_id: 'mehvish-uuid', photo_url: 'https://cdn/old-clear.webp', photos: ['https://cdn/old-clear.webp'] }]),
     );
 
     const { result } = renderBookmarksHook();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(mockAdd).toHaveBeenCalledWith('mehvish-uuid'));
 
-    // Wait for hydration
-    await act(async () => {
-      // allow promises to flush
-    });
-
-    expect(result.current.loading).toBe(false);
-    expect(result.current.bookmarks).toHaveLength(1);
-    expect(result.current.bookmarks[0]?.user_id).toBe(mehvish.user_id);
+    expect(mockAdd).toHaveBeenCalledTimes(1);
+    expect(await storedValue()).toEqual(['mehvish-uuid']);
+    expect(await AsyncStorage.getItem(BOOKMARKS_STORAGE_KEY)).not.toContain('old-clear');
   });
 });
 
-// ── getBookmark synchronous lookup ───────────────────────────────────────────
+// ── (f) sign out ──────────────────────────────────────────────────────────────
 
-describe('BookmarksProvider — getBookmark', () => {
-  it('given a bookmarked profile, when getBookmark is called with that user_id, then returns the profile', async () => {
+describe('BookmarksProvider — (f) sign out', () => {
+  it('given stored ids, when the session is signed out, then the ids are cleared', async () => {
+    await AsyncStorage.setItem(BOOKMARKS_STORAGE_KEY, JSON.stringify(['mehvish-uuid']));
+    mockAuthStatus = 'unauthenticated';
+
     const { result } = renderBookmarksHook();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(async () => expect(await AsyncStorage.getItem(BOOKMARKS_STORAGE_KEY)).toBeNull());
 
-    await act(async () => {
-      // wait for hydration
-    });
-
-    await act(async () => {
-      await result.current.addBookmark(mehvish);
-    });
-
-    const found = result.current.getBookmark(mehvish.user_id);
-    expect(found).toBeDefined();
-    expect(found?.user_id).toBe(mehvish.user_id);
-  });
-
-  it('given no bookmarks, when getBookmark is called, then returns undefined', async () => {
-    const { result } = renderBookmarksHook();
-
-    await act(async () => {
-      // wait for hydration
-    });
-
-    const found = result.current.getBookmark('non-existent-uuid');
-    expect(found).toBeUndefined();
-  });
-});
-
-// ── Error guard: useBookmarks outside provider ────────────────────────────────
-
-describe('useBookmarks outside provider', () => {
-  it('given no BookmarksProvider, when useBookmarks is called, then throws', () => {
-    expect(() =>
-      renderHook(() => useBookmarks()),
-    ).toThrow('useBookmarks must be used within a BookmarksProvider');
+    expect(result.current.isBookmarked('mehvish-uuid')).toBe(false);
   });
 });

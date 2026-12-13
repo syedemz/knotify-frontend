@@ -18,7 +18,7 @@ import type {
   UserProfile,
   UserProfileWritable,
 } from '@/types/api/UserProfile';
-import type { DeckResponse } from '@/types/api/DeckProfile';
+import type { DeckResponse, DeckRow } from '@/types/api/DeckProfile';
 import type { Friend } from '@/types/api/Friend';
 import type { FriendRequest } from '@/types/api/FriendRequest';
 import type {
@@ -126,6 +126,31 @@ export const matchApi = {
       path: '/match/deck',
       query: cursor !== undefined ? { cursor } : undefined,
     }),
+} as const;
+
+// ── Bookmarks ────────────────────────────────────────────────────────────────
+
+/**
+ * Typed helpers for `/bookmarks` endpoints. Rows come back at PUBLIC tier,
+ * so a blurred photo stays blurred even for a friend.
+ */
+export const bookmarksApi = {
+  /** `GET /bookmarks` — the signed-in user's bookmarked profiles. */
+  list: async (): Promise<readonly DeckRow[]> => {
+    const resp = await request<{ bookmarks: DeckRow[] }>({
+      method: 'GET',
+      path: '/bookmarks',
+    });
+    return resp.bookmarks;
+  },
+
+  /** `POST /bookmarks` — bookmark a user (idempotent). */
+  add: (userId: string): Promise<unknown> =>
+    request<unknown>({ method: 'POST', path: '/bookmarks', body: { userId } }),
+
+  /** `DELETE /bookmarks/{userId}` — remove a bookmark (idempotent). */
+  remove: (userId: string): Promise<unknown> =>
+    request<unknown>({ method: 'DELETE', path: `/bookmarks/${userId}` }),
 } as const;
 
 // ── Friends ──────────────────────────────────────────────────────────────────

@@ -51,13 +51,16 @@ import { render, fireEvent, screen } from '@testing-library/react-native';
 import { ThemeProvider } from '@/theme';
 import { FriendsListScreen } from '@/features/friends/screens/FriendsListScreen';
 import type { UserProfile } from '@/types/api/UserProfile';
+import {
+  PHOTO_CASES,
+  PHOTO_CASE_NAMES,
+  expectPhotoDrawn,
+  resetRenderedImages,
+} from '../../../test-utils/photoCases';
 
-// ── resolveDummyPhoto mock (used by Avatar) ───────────────────────────────────
+// ── expo-image mock (records what each row draws) ─────────────────────────────
 
-jest.mock('@/assets/dummyPhotoRegistry', () => ({
-  resolveDummyPhoto: () => 42,
-  resolvePhotoOrGenderPlaceholder: () => undefined,
-}));
+jest.mock('expo-image', () => require('../../../test-utils/photoCases').expoImageMock());
 
 // ── Friends query mock ────────────────────────────────────────────────────────
 
@@ -190,6 +193,7 @@ function renderScreen() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  resetRenderedImages();
   mockQueryReturn = {
     data: undefined,
     isLoading: false,
@@ -357,5 +361,18 @@ describe('FriendsListScreen — screen structure', () => {
     mockQueryReturn = { ...mockQueryReturn, data: [] };
     renderScreen();
     expect(screen.getByText('Friends')).toBeTruthy();
+  });
+});
+
+// ── Picture: avatar, blurred, clear, default ──────────────────────────────────
+
+describe('FriendsListScreen — row picture follows display_photo (FRIEND tier)', () => {
+  it.each(PHOTO_CASE_NAMES)('given a %s display_photo, then the row draws it at thumb size', (name) => {
+    mockQueryReturn = {
+      ...mockQueryReturn,
+      data: [{ ...PROFILE_AISHA, display_photo: PHOTO_CASES[name] }],
+    };
+    renderScreen();
+    expectPhotoDrawn(name, { sizes: ['thumb'] });
   });
 });

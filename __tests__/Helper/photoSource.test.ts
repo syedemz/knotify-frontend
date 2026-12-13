@@ -1,4 +1,4 @@
-import { photoCacheKey, pickPhotoFile } from '@/Helper/photoSource';
+import { heroPhotoSize, ownDisplayPhoto, photoCacheKey, pickPhotoFile } from '@/Helper/photoSource';
 import type { PhotoDisplayPhoto } from '@/types/api/DisplayPhoto';
 
 const CLEAR: PhotoDisplayPhoto = {
@@ -39,5 +39,41 @@ describe('pickPhotoFile', () => {
 
   it('given a blurred photo, when full is asked, then it falls back to card', () => {
     expect(pickPhotoFile(BLURRED, 'full')).toEqual({ size: 'card', uri: 'b-card' });
+  });
+});
+
+describe('heroPhotoSize', () => {
+  it('given a clear photo, then full is asked', () => {
+    expect(heroPhotoSize(CLEAR)).toBe('full');
+  });
+
+  it.each([
+    ['blurred photo', BLURRED],
+    ['avatar', { kind: 'avatar', avatar_key: 'male1' }],
+    ['default', { kind: 'default' }],
+  ] as const)('given a %s, then card is asked', (_label, photo) => {
+    expect(heroPhotoSize(photo)).toBe('card');
+  });
+});
+
+describe('ownDisplayPhoto', () => {
+  it('given no profile yet, then the default picture is returned', () => {
+    expect(ownDisplayPhoto(null)).toEqual({ kind: 'default' });
+  });
+
+  it('given a profile with a clear photo and no avatar in use, then the photo is returned', () => {
+    expect(
+      ownDisplayPhoto({ display_photo: CLEAR, avatar_active: false, avatar_key: 'male1' }),
+    ).toBe(CLEAR);
+  });
+
+  it('given the avatar is active, then the avatar replaces the clear photo', () => {
+    expect(
+      ownDisplayPhoto({ display_photo: CLEAR, avatar_active: true, avatar_key: 'male1' }),
+    ).toEqual({ kind: 'avatar', avatar_key: 'male1' });
+  });
+
+  it('given the avatar is flagged active but no key is stored, then the photo is kept', () => {
+    expect(ownDisplayPhoto({ display_photo: CLEAR, avatar_active: true, avatar_key: null })).toBe(CLEAR);
   });
 });

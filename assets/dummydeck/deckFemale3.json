@@ -8,6 +8,7 @@
   "religion": "Islam",
   "chosen_profile_avatar": null,
   "photo_url": "assets/female/Female3.png",
+  "display_photo": { "kind": "default" },
   "job_title": "Software Engineer",
   "current_residence_city": "London",
   "current_residence_country": "United Kingdom",

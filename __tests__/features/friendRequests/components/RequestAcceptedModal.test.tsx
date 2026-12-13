@@ -17,21 +17,16 @@ import { render, screen, fireEvent } from '@testing-library/react-native';
 import { ThemeProvider } from '@/theme';
 import { RequestAcceptedModal } from '@/features/friendRequests/components/RequestAcceptedModal';
 import type { DummyFullProfile } from '@/types/DummyFullProfile';
+import {
+  PHOTO_CASES,
+  PHOTO_CASE_NAMES,
+  expectPhotoDrawn,
+  resetRenderedImages,
+} from '../../../../test-utils/photoCases';
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
-jest.mock('expo-image', () => {
-  const Rct = require('react') as typeof import('react');
-  const RN = require('react-native') as typeof import('react-native');
-  return {
-    Image: function (props: any) {
-      return Rct.createElement(RN.View, {
-        testID: props.testID,
-        accessibilityLabel: props.accessibilityLabel,
-      });
-    },
-  };
-});
+jest.mock('expo-image', () => require('../../../../test-utils/photoCases').expoImageMock());
 
 /* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
 
@@ -166,5 +161,16 @@ describe('(f) visible=false renders nothing', () => {
   it('returns null with no UI nodes when visible is false', () => {
     renderModal({ visible: false });
     expect(screen.queryByTestId('request-accepted-card')).toBeNull();
+  });
+});
+
+// ── Picture: avatar, blurred, clear, default (story 18.F2.3) ──────────────────
+
+describe('picture follows the acceptor display_photo (PUBLIC tier)', () => {
+  beforeEach(() => resetRenderedImages());
+
+  it.each(PHOTO_CASE_NAMES)('given a %s display_photo, then the modal draws it', (name) => {
+    renderModal({ profile: { ...mehvishFixture, display_photo: PHOTO_CASES[name] } });
+    expectPhotoDrawn(name, { sizes: ['thumb'] });
   });
 });

@@ -1,6 +1,6 @@
 phase: 18
 title: Major features — Google sign-in, real photos with blur/avatar privacy, ID document page, Social tab (news + reels)
-last_updated: 2026-12-13 (18.F2.2 done: photo types, galleryApi/photoSettingsApi, features/photos/api.ts, UserPhoto + sign-out cache clear, gallery upload with polling, TODO(18.F2.3) compile fixes; earlier: 18.F2.1 done: avatar WebPs + src/config/avatars.ts + native modules + knotify scheme; brainstorm fixes: 18.F7.1 no longer waits on deferred backend:16.F1.4; absolute avatar source path; F2.2 names actor_display_photo + deck/search results; real-phone / real-Google ACs split into subagent (emulator) work + owner checkpoints; legal and error copy shipped as placeholders; require_identity_document flag moved to notes; Google redirect URI confirmed added by owner; earlier same day: 18.F1.1/18.F1.2/18.F6.3 aligned with the backend as built: Cognito domain value, all six pre-sign-up error codes, first-login retry text not yet confirmed (match loosely, record it), Instagram placeholder title/author hidden; created 2026-12-11; 2026-12-13 order follows backend deployment groups, async photo processing, Instagram hand-picked; not started)
+last_updated: 2026-12-13 (18.F2.3 done: UserPhoto on every surface, bookmarks persist ids only (GET/POST/DELETE /v1/bookmarks) with a migration of old whole-profile storage, own-profile cache drops display_photo, focus refetch of friend profiles in the message list, guard test for photo fields and persistence; earlier: 18.F2.2 done: photo types, galleryApi/photoSettingsApi, features/photos/api.ts, UserPhoto + sign-out cache clear, gallery upload with polling, TODO(18.F2.3) compile fixes; earlier: 18.F2.1 done: avatar WebPs + src/config/avatars.ts + native modules + knotify scheme; brainstorm fixes: 18.F7.1 no longer waits on deferred backend:16.F1.4; absolute avatar source path; F2.2 names actor_display_photo + deck/search results; real-phone / real-Google ACs split into subagent (emulator) work + owner checkpoints; legal and error copy shipped as placeholders; require_identity_document flag moved to notes; Google redirect URI confirmed added by owner; earlier same day: 18.F1.1/18.F1.2/18.F6.3 aligned with the backend as built: Cognito domain value, all six pre-sign-up error codes, first-login retry text not yet confirmed (match loosely, record it), Instagram placeholder title/author hidden; created 2026-12-11; 2026-12-13 order follows backend deployment groups, async photo processing, Instagram hand-picked; not started)
 
 context_summary: |
   Phase 18 is the last large phase. Source of requirements:
@@ -194,7 +194,7 @@ stories:
   - id: 18.F2.3
     title: Use UserPhoto on every surface
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 216
     depends_on: [18.F2.2]
     acceptance_criteria:
@@ -204,7 +204,7 @@ stories:
       - The friend query used in the message list refetches when the screen gains focus, so a newly granted or removed permission shows up.
       - Lists request `thumb`, deck and hero `card` (or `full` when clear).
       - Existing screen tests updated. One test per surface for avatar, blurred, clear and default.
-    notes: ""
+    notes: "Bookmarks: only user ids stay on the device (key dummy.bookmarks, old whole-profile values are rewritten as ids on first read and sent to the server once); the list and pictures come from GET /v1/bookmarks, add and remove call POST and DELETE. The cached own profile (profile.me) no longer stores display_photo. Photo expiry refetch is wired where the owning query is at hand (chat, friends, requests, notifications, menu, other profile); deck, bookmark and blocked cards fall back to the default picture after one failed load."
 
   - id: 18.F2.4
     title: Rebuild the registration photo page

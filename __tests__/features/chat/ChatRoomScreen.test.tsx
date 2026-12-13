@@ -288,6 +288,8 @@ jest.mock('@/features/profile/api', () => ({
   profileQueryKey: (userId: string) => ['profile', userId],
 }));
 
+jest.mock('expo-image', () => require('../../../test-utils/photoCases').expoImageMock());
+
 /* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
 
 import React from 'react';
@@ -295,6 +297,12 @@ import { render, fireEvent, act } from '@testing-library/react-native';
 import { Alert, AppState } from 'react-native';
 import { ThemeProvider } from '@/theme';
 import type { UserProfile } from '@/types/api/UserProfile';
+import {
+  PHOTO_CASES,
+  PHOTO_CASE_NAMES,
+  expectPhotoDrawn,
+  resetRenderedImages,
+} from '../../../test-utils/photoCases';
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -1688,4 +1696,27 @@ describe('ChatRoomScreen — 17.F3.1 — conversation-start label', () => {
       expect(queryByTestId('chat-room-conversation-start')).toBeNull();
     },
   );
+});
+
+// ── Header picture: avatar, blurred, clear, default (story 18.F2.3) ───────────
+
+describe('ChatRoomScreen — header picture follows the friend display_photo (FRIEND tier)', () => {
+  beforeEach(() => resetRenderedImages());
+
+  it.each(PHOTO_CASE_NAMES)('given a %s display_photo, then the header draws it at thumb size', (name) => {
+    mockProfileQueryResult = {
+      data: { ...mehvish, display_photo: PHOTO_CASES[name] },
+      isLoading: false,
+      isError: false,
+    };
+    renderScreen();
+    expectPhotoDrawn(name, { sizes: ['thumb'] });
+  });
+
+  it('given the screen gains focus, then the friend profile is invalidated so a new photo permission shows up', () => {
+    renderScreen();
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['profile', COUNTERPART_USER_ID],
+    });
+  });
 });

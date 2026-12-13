@@ -207,14 +207,18 @@ jest.mock("@react-navigation/native", () => {
 
 // AppTabs now reads the real own-profile for the Menu tab avatar. Mock to
 // avoid pulling AuthProvider/Amplify into the Jest import chain.
+let mockOwnProfile: unknown = null;
 jest.mock("@/state/ownProfile/OwnProfileProvider", () => ({
   useOwnProfile: () => ({
-    profile: null,
+    profile: mockOwnProfile,
     status: "idle" as const,
     error: null,
     refresh: jest.fn(),
   }),
 }));
+
+// The Menu tab icon draws the own picture through UserPhoto; record what it draws.
+jest.mock("expo-image", () => require("../../test-utils/photoCases").expoImageMock());
 
 // FriendRequestSubscriptionListener (story 16.8) is mounted inside AppTabs.
 // Mock it so AppTabs tests do not pull in AppSync / auth / query clients.
@@ -267,6 +271,12 @@ jest.mock("@/features/notifications/api", () => ({
 import { AppTabs } from "@/navigation/AppTabs";
 import { t } from "@/labels";
 import { ThemeProvider } from "@/theme";
+import {
+  PHOTO_CASES,
+  PHOTO_CASE_NAMES,
+  expectPhotoDrawn,
+  resetRenderedImages,
+} from "../../test-utils/photoCases";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -534,5 +544,51 @@ describe("AppTabs — 17.F2.6 Explore tab dot", () => {
     renderAppTabs();
     const { queryByTestId } = renderTabIcon("Explore");
     expect(queryByTestId("explore-tab-dot")).toBeNull();
+  });
+});
+
+// ── 18.F2.3: Menu tab icon picture ────────────────────────────────────────────
+
+describe("AppTabs — 18.F2.3 Menu tab icon picture (SELF tier)", () => {
+  const ownProfile = { user_id: "me", sex: "Female", avatar_active: false, avatar_key: null };
+
+  beforeEach(() => {
+    resetRenderedImages();
+    mockOwnProfile = null;
+    capturedTabBarProp = undefined;
+    Object.keys(capturedScreenOptions).forEach((k) => {
+      delete capturedScreenOptions[k];
+    });
+    mockUseRoomsQuery.mockReturnValue({ data: [] });
+    mockUseIncomingRequestsQuery.mockReturnValue({ data: [] });
+    mockUseNotificationsQuery.mockReturnValue({ data: [] });
+  });
+  afterAll(() => {
+    mockOwnProfile = null;
+  });
+
+  it.each(PHOTO_CASE_NAMES)("given a %s display_photo, then the Menu icon draws it at thumb size", (name) => {
+    mockOwnProfile = { ...ownProfile, display_photo: PHOTO_CASES[name] };
+    renderAppTabs();
+    renderTabIcon("Menu");
+    expectPhotoDrawn(name, { sizes: ["thumb"] });
+  });
+
+  it("given the avatar is active, then the Menu icon draws the avatar instead of the clear photo", () => {
+    mockOwnProfile = {
+      ...ownProfile,
+      display_photo: PHOTO_CASES.clear,
+      avatar_active: true,
+      avatar_key: "female3",
+    };
+    renderAppTabs();
+    renderTabIcon("Menu");
+    expectPhotoDrawn("avatar");
+  });
+
+  it("given the own profile has not loaded, then the Menu icon draws no picture", () => {
+    renderAppTabs();
+    const { queryByTestId } = renderTabIcon("Menu");
+    expect(queryByTestId("expo-image")).toBeNull();
   });
 });

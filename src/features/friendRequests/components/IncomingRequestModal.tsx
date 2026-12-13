@@ -34,6 +34,7 @@ import {
   Text,
   TouchableArea,
 } from '@/components';
+import { DEFAULT_DISPLAY_PHOTO } from '@/Helper/photoSource';
 import { useTheme } from '@/theme';
 import { t } from '@/labels';
 import type { DummyFullProfile } from '@/types/DummyFullProfile';
@@ -148,11 +149,6 @@ export function IncomingRequestModal({
 
   // ── Derived display values ──────────────────────────────────────────────────
 
-  // Photo URI: photos[0] of the dummy profile; Avatar resolves dummy-asset
-  // registry lookups internally via resolveDummyPhoto.
-  // TODO(18.F2.3): render display_photo through UserPhoto; photo_url no longer exists.
-  const photoUri: string | undefined = profile.photos?.[0];
-
   const fullName = `${profile.first_name} ${profile.last_name}`;
 
   // "age · city" with null guards matching BookmarkCard pattern.
@@ -227,11 +223,11 @@ export function IncomingRequestModal({
           {/* 1. Avatar circle (~96px) */}
           <View style={styles.avatarRow}>
             <Avatar
-              uri={photoUri}
+              displayPhoto={profile.display_photo ?? DEFAULT_DISPLAY_PHOTO}
               initials={`${(profile.first_name ?? '?')[0] ?? '?'}${(profile.last_name ?? '')[0] ?? ''}`}
               size="xl"
               accessibilityLabel={fullName}
-              fallbackSex={profile.sex}
+              sex={profile.sex}
             />
           </View>
 

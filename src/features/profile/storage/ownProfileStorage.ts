@@ -14,6 +14,7 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { DEFAULT_DISPLAY_PHOTO } from '@/Helper/photoSource';
 import type { UserProfile } from '@/types/api/UserProfile';
 
 /**
@@ -27,6 +28,11 @@ export const OWN_PROFILE_STORAGE_KEY = 'profile.me';
 /**
  * Reads the cached own-profile snapshot. Returns `null` when the key is
  * absent or the stored JSON can't be parsed. Never throws.
+ *
+ * The snapshot never carries a picture: `display_photo` holds signed URLs
+ * that expire, so it is replaced by the default picture here (this also
+ * covers snapshots written by earlier builds). The real picture arrives with
+ * the network fetch that follows.
  */
 export async function getCachedOwnProfile(): Promise<UserProfile | null> {
   const raw = await AsyncStorage.getItem(OWN_PROFILE_STORAGE_KEY);
@@ -34,7 +40,7 @@ export async function getCachedOwnProfile(): Promise<UserProfile | null> {
     return null;
   }
   try {
-    return JSON.parse(raw) as UserProfile;
+    return { ...(JSON.parse(raw) as UserProfile), display_photo: DEFAULT_DISPLAY_PHOTO };
   } catch {
     console.warn(
       '[ownProfileStorage] getCachedOwnProfile: failed to parse stored JSON — returning null',
@@ -43,9 +49,13 @@ export async function getCachedOwnProfile(): Promise<UserProfile | null> {
   }
 }
 
-/** Writes the own-profile snapshot to AsyncStorage. */
+/**
+ * Writes the own-profile snapshot to AsyncStorage, without `display_photo`:
+ * no signed photo URL is ever persisted on the device.
+ */
 export async function saveCachedOwnProfile(profile: UserProfile): Promise<void> {
-  await AsyncStorage.setItem(OWN_PROFILE_STORAGE_KEY, JSON.stringify(profile));
+  const { display_photo: _picture, ...withoutPicture } = profile;
+  await AsyncStorage.setItem(OWN_PROFILE_STORAGE_KEY, JSON.stringify(withoutPicture));
 }
 
 /** Clears the own-profile snapshot. Called from AuthProvider.signOut. */

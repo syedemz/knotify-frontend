@@ -16,11 +16,8 @@
  * **Scrim:** Plain `View` with `backgroundColor: 'rgba(0,0,0,0.55)'` spanning
  * the bottom ~28% of the card. NO `LinearGradient`, NO `expo-linear-gradient`.
  *
- * **Image source:** Resolved via `resolvePhotoOrGenderPlaceholder()` from
- * `src/assets/dummyPhotoRegistry.ts` — prefers `photo_url`, falls back to
- * a gender-appropriate placeholder (Male1.png / Female3.png) when
- * `photo_url` is null. The solid `theme.colors.bg.surface` background is a
- * last-resort fallback when both inputs are missing.
+ * **Image source:** `display_photo` (PUBLIC tier) drawn through `UserPhoto`;
+ * the default picture follows `sex`.
  *
  * **Border / shadow:** 3px border in `theme.colors.accent.primary` (brand pink)
  * paired with `theme.shadows.sm` to give a clean raised-card look consistent
@@ -31,7 +28,6 @@
 
 import React, { useMemo } from 'react';
 import {
-  Image,
   Pressable,
   StyleSheet,
   View,
@@ -39,10 +35,9 @@ import {
 
 import { Column, Heading, Text } from '@/components';
 import { useTheme } from '@/theme';
-import {
-  resolvePhotoOrGenderPlaceholder,
-  type Sex,
-} from '@/assets/dummyPhotoRegistry';
+import type { Sex } from '@/assets/dummyPhotoRegistry';
+import { UserPhoto } from '@/components/UserPhoto';
+import { DEFAULT_DISPLAY_PHOTO } from '@/Helper/photoSource';
 import type { BlockedUser } from '@/services/api/endpoints';
 import type { Theme } from '@/theme/theme';
 
@@ -56,7 +51,7 @@ export interface BlockedCardProps {
    * The blocked-user record to display.
    *
    * Requires at minimum `user_id`. When the backend phase-15 F4.1 profile
-   * snapshot fields (`first_name`, `last_name`, `photo_url`, `age`, `job_title`)
+   * snapshot fields (`first_name`, `last_name`, `display_photo`, `age`, `job_title`)
    * are present they are displayed; otherwise the card falls back gracefully
    * (using `user_id` as the name and a solid bg.surface background).
    */
@@ -100,18 +95,12 @@ export function BlockedCard({ profile, onPress, testID }: BlockedCardProps): Rea
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  // ── Image source ──────────────────────────────────────────────────────────
-  // Prefer the backend profile snapshot's photo_url; fall back to the
-  // gender-appropriate placeholder (same pattern as DeckCard /
-  // CandidateHero / Avatar). Solid bg.surface remains the last-resort
-  // fallback when both sex and photo_url are missing.
-  // TODO(18.F2.3): render display_photo through UserPhoto; photo_url no longer exists.
-  const rawPath: string | undefined = undefined;
+  // ── Picture ───────────────────────────────────────────────────────────────
+  // The server decides (PUBLIC tier). The default picture follows `sex`.
   const sex =
     profile.sex === 'Male' || profile.sex === 'Female'
       ? (profile.sex as Sex)
       : undefined;
-  const imageSource = resolvePhotoOrGenderPlaceholder(rawPath, sex);
 
   // ── Display name ──────────────────────────────────────────────────────────
   // Prefer the full name from the enriched profile snapshot; fall back to
@@ -159,17 +148,18 @@ export function BlockedCard({ profile, onPress, testID }: BlockedCardProps): Rea
       testID={testID}
     >
       {/* Full-bleed background image or solid fallback */}
-      {imageSource !== undefined ? (
-        <Image
-          source={imageSource}
-          style={styles.backgroundImage}
-          resizeMode="cover"
-          accessibilityElementsHidden
-          importantForAccessibility="no"
+      <View
+        style={styles.backgroundImage}
+        accessibilityElementsHidden
+        importantForAccessibility="no"
+      >
+        <UserPhoto
+          displayPhoto={profile.display_photo ?? DEFAULT_DISPLAY_PHOTO}
+          sex={sex}
+          size="card"
+          accessibilityLabel={displayName}
         />
-      ) : (
-        <View style={styles.imageFallback} testID={testID !== undefined ? `${testID}-fallback` : undefined} />
-      )}
+      </View>
 
       {/* Bottom scrim with name + subtitle overlay */}
       <View style={styles.scrim} testID={testID !== undefined ? `${testID}-scrim` : undefined}>
@@ -224,11 +214,6 @@ function createStyles(theme: Theme) {
       // super-zoomed. width/height percentages work correctly with resizeMode="cover".
       width: '100%',
       height: '100%',
-    },
-    imageFallback: {
-      // Solid bg.surface background when no registered asset is available.
-      ...StyleSheet.absoluteFill,
-      backgroundColor: theme.colors.bg.surface,
     },
     scrim: {
       // Flat semi-opaque scrim covering the bottom ~28% of the card.

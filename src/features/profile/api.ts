@@ -36,6 +36,9 @@ import type { PublicProfile, UserProfile, UserProfileWritable } from '@/types/ap
  */
 export const profileQueryKey = (userId: string) => ['profile', userId] as const;
 
+/** Prefix shared by every other-user profile query: `['profile']`. */
+export const PROFILES_QUERY_KEY = ['profile'] as const;
+
 // ── Query hook ────────────────────────────────────────────────────────────────
 
 /**

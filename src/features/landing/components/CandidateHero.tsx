@@ -22,14 +22,15 @@ import {
   Text as RNText,
   View,
 } from 'react-native';
-import { Image as ExpoImage } from 'expo-image';
 import { CheckCircle } from 'lucide-react-native';
 
 import { useTheme } from '@/theme';
 import { textStyles } from '@/theme/typography';
 import type { Theme } from '@/theme/theme';
 import { t } from '@/labels';
-import { resolvePhotoOrGenderPlaceholder } from '@/assets/dummyPhotoRegistry';
+import { UserPhoto } from '@/components/UserPhoto';
+import { DEFAULT_DISPLAY_PHOTO, heroPhotoSize } from '@/Helper/photoSource';
+import type { DisplayPhoto } from '@/types/api/DisplayPhoto';
 import { CountryFlag } from '@/components/CountryFlag';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -55,13 +56,15 @@ export interface CandidateHeroProfile {
   readonly current_residence_country: string | null | undefined;
   readonly resident_country_code: string | null | undefined;
   readonly job_title: string | null | undefined;
-  readonly photos?: string[] | null;
-  readonly photo_url: string | null | undefined;
+  /**
+   * The picture decided by the server for this viewer. Drawn through
+   * `UserPhoto`; the default picture is shown when it is absent.
+   */
+  readonly display_photo?: DisplayPhoto;
   readonly faceSelfieUri?: string | null;
   /**
-   * Used to pick the gender-appropriate placeholder image when neither
-   * `photos[0]` nor `photo_url` resolves to a real asset (pre-photo-upload
-   * phase). Both JSON-derived (`'Male' | 'Female'`) and `UserProfile`-derived
+   * Used to pick the gender-appropriate default picture when the profile has
+   * no photo or avatar. Both JSON-derived (`'Male' | 'Female'`) and `UserProfile`-derived
    * (`'Male' | 'Female' | null`) shapes assign.
    */
   readonly sex?: 'Male' | 'Female' | null;
@@ -84,6 +87,11 @@ export interface CandidateHeroProps {
    * story 13.3).
    */
   readonly profile: CandidateHeroProfile;
+  /**
+   * Called once when the signed photo URL no longer loads. Pass the owning
+   * query's `refetch`.
+   */
+  readonly onPhotoExpired?: () => Promise<unknown>;
 }
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -96,20 +104,18 @@ const HERO_HEIGHT = Dimensions.get('window').height * 0.65;
  * Renders the candidate hero on the Marriage landing page.
  *
  * Displays:
- * - Full-bleed hero image (`photos[0]` → `photo_url` fallback).
+ * - Full-bleed hero image (`display_photo`, the `full` file when clear).
  * - "Active today" bubble (guarded on `__dummy_display_only.is_active_today`).
  * - "Gold" bubble (guarded on `__dummy_display_only.membership_tier === 'gold'`).
  * - Name / age row with optional green verified tick (`faceSelfieUri` non-null).
  * - City + country subtitle.
  * - Chip strip: country flag, profession (each guarded on null).
  */
-export function CandidateHero({ profile }: CandidateHeroProps): React.ReactElement {
+export function CandidateHero({ profile, onPhotoExpired }: CandidateHeroProps): React.ReactElement {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const photoPath = profile.photos?.[0] ?? profile.photo_url ?? undefined;
-  // Gender placeholder when no real photo is available (pre-photo-upload phase).
-  const photoSource = resolvePhotoOrGenderPlaceholder(photoPath, profile.sex);
+  const displayPhoto = profile.display_photo ?? DEFAULT_DISPLAY_PHOTO;
   const hasVerified = profile.faceSelfieUri != null;
 
   const cityCountry =
@@ -129,17 +135,15 @@ export function CandidateHero({ profile }: CandidateHeroProps): React.ReactEleme
   return (
     <View style={styles.container} testID="candidate-hero">
       {/* Background image */}
-      {photoSource !== undefined ? (
-        <ExpoImage
-          source={photoSource}
-          style={styles.image}
-          contentFit="cover"
-          testID="candidate-hero-image"
+      <View style={styles.image} testID="candidate-hero-image">
+        <UserPhoto
+          displayPhoto={displayPhoto}
+          sex={profile.sex}
+          size={heroPhotoSize(displayPhoto)}
           accessibilityLabel={`${profile.first_name ?? 'Candidate'} photo`}
+          onExpired={onPhotoExpired}
         />
-      ) : (
-        <View style={[styles.image, styles.imagePlaceholder]} testID="candidate-hero-image" />
-      )}
+      </View>
 
       {/* Single uniform scrim behind the bottom overlay. Previously a
           three-band fake gradient, which read as three visibly distinct
@@ -229,9 +233,6 @@ function createStyles(theme: Theme) {
     image: {
       width: '100%',
       height: '100%',
-    },
-    imagePlaceholder: {
-      backgroundColor: theme.colors.bg.input,
     },
     scrim: {
       position: 'absolute',

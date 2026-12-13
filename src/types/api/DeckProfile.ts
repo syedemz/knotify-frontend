@@ -99,3 +99,25 @@ export interface DeckProfile {
    */
   readonly marriage_time: string;
 }
+
+/**
+ * A deck-style row from the backend: the fields every row carries, the rest
+ * optional. `GET /match/deck` returns the whole {@link DeckProfile};
+ * `GET /v1/bookmarks` returns a subset.
+ */
+export type DeckRow = Pick<
+  DeckProfile,
+  | 'user_id'
+  | 'first_name'
+  | 'last_name'
+  | 'sex'
+  | 'age'
+  | 'display_photo'
+  | 'current_residence_city'
+  | 'current_residence_country'
+  | 'resident_country_code'
+  | 'job_title'
+  | 'username'
+  | 'profile_complete_verified'
+> &
+  Partial<DeckProfile>;

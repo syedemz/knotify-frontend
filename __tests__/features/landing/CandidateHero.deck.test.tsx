@@ -59,8 +59,6 @@ const minimalProfile: CandidateHeroProfile = {
   current_residence_country: 'United Kingdom',
   resident_country_code: 'GB',
   job_title: 'Designer',
-  photos: null,
-  photo_url: null,
   faceSelfieUri: null,
 };
 

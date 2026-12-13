@@ -173,13 +173,6 @@ jest.mock('lottie-react-native', () => {
   };
 });
 
-// ── dummyPhotoRegistry stub ───────────────────────────────────────────────────
-
-jest.mock('@/assets/dummyPhotoRegistry', () => ({
-  resolveDummyPhoto: () => undefined,
-  resolvePhotoOrGenderPlaceholder: () => undefined,
-}));
-
 /* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
 
 import { BookmarkDeckViewScreen } from '@/features/bookmarks/screens/BookmarkDeckViewScreen';
@@ -192,8 +185,7 @@ const AISHA_FIXTURE: DummyDeckProfile = {
   last_name: 'Khan',
   sex: 'Female',
   age: 27,
-  chosen_profile_avatar: null,
-  photo_url: 'assets/female/Female3.png',
+  display_photo: { kind: 'default' },
   current_residence_city: 'Berlin',
   current_residence_country: 'Germany',
   resident_country_code: 'DE',

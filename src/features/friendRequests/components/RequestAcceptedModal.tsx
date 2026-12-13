@@ -30,6 +30,7 @@ import {
   Row,
   Text,
 } from '@/components';
+import { DEFAULT_DISPLAY_PHOTO } from '@/Helper/photoSource';
 import { useTheme } from '@/theme';
 import { t } from '@/labels';
 import type { DummyFullProfile } from '@/types/DummyFullProfile';
@@ -109,11 +110,6 @@ export function RequestAcceptedModal({
 
   // ── Derived display values ──────────────────────────────────────────────────
 
-  // Photo URI: photos[0] of the dummy profile; Avatar resolves dummy-asset
-  // registry lookups internally via resolveDummyPhoto.
-  // TODO(18.F2.3): render display_photo through UserPhoto; photo_url no longer exists.
-  const photoUri: string | undefined = profile.photos?.[0];
-
   // ── Handlers ───────────────────────────────────────────────────────────────
 
   const handleSayHi = () => {
@@ -155,11 +151,11 @@ export function RequestAcceptedModal({
           {/* 1. Avatar circle (~96px) */}
           <Column align="center">
             <Avatar
-              uri={photoUri}
+              displayPhoto={profile.display_photo ?? DEFAULT_DISPLAY_PHOTO}
               initials={`${(profile.first_name ?? '?')[0] ?? '?'}${(profile.last_name ?? '')[0] ?? ''}`}
               size="xl"
               accessibilityLabel={`${profile.first_name} ${profile.last_name}`}
-              fallbackSex={profile.sex}
+              sex={profile.sex}
             />
           </Column>
 

@@ -14,6 +14,7 @@
  * @module types/DummyDeckProfile
  */
 
+import type { DisplayPhoto } from '@/types/api/DisplayPhoto';
 import type { DummyDisplayOnly } from '@/types/DummyFemaleProfile';
 
 // ── Backend deck_view columns (the 16 columns the real view exposes today) ────
@@ -40,11 +41,13 @@ interface DeckViewBackendFields {
   /** Age in years (computed from birthday). */
   readonly age: number;
 
-  /** Chosen profile avatar identifier or URL. Nullable. */
-  readonly chosen_profile_avatar: string | null;
-
-  /** Direct photo URL. */
-  readonly photo_url: string;
+  /**
+   * The picture to show, decided by the server at PUBLIC tier (blurred,
+   * clear, avatar or default). Render it only through `UserPhoto`. Never
+   * persist it: signed URLs expire and a clear photo must not outlive the
+   * owner's choice to hide it.
+   */
+  readonly display_photo: DisplayPhoto;
 
   /** City of current residence. */
   readonly current_residence_city: string;

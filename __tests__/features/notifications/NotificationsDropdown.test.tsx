@@ -17,6 +17,11 @@ import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@/theme';
 import type { AppNotification } from '@/types/api/Notification';
+import {
+  PHOTO_CASES,
+  expectPhotoDrawn,
+  resetRenderedImages,
+} from '../../../test-utils/photoCases';
 
 // ── Mock dispatchNotification ─────────────────────────────────────────────────
 
@@ -40,15 +45,7 @@ jest.mock('@/features/chat/api', () => ({
 
 // ── Mock expo-image (used by Avatar) ─────────────────────────────────────────
 
-jest.mock('expo-image', () => {
-  const Rct = require('react') as typeof import('react');
-  const RN = require('react-native') as typeof import('react-native');
-  return {
-    Image: function (props: Record<string, unknown>) {
-      return Rct.createElement(RN.View, { testID: props.testID as string });
-    },
-  };
-});
+jest.mock('expo-image', () => require('../../../test-utils/photoCases').expoImageMock());
 
 // ── Import under test (after mocks) ──────────────────────────────────────────
 
@@ -366,5 +363,28 @@ describe('NotificationsDropdown — backdrop', () => {
     fireEvent.press(screen.getByTestId('notifications-dropdown-backdrop'));
 
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ── Actor picture: avatar, blurred, clear, default (story 18.F2.3) ────────────
+
+describe('NotificationsDropdown — actor picture follows actor_display_photo', () => {
+  beforeEach(() => resetRenderedImages());
+
+  it.each(['avatar', 'blurred', 'clear'] as const)(
+    'given a %s actor_display_photo, then the row draws it at thumb size',
+    (name) => {
+      renderDropdown({
+        notifications: [makeNotification({ actor_display_photo: PHOTO_CASES[name] })],
+      });
+      expectPhotoDrawn(name, { sizes: ['thumb'] });
+    },
+  );
+
+  it('given a default actor_display_photo, then the row shows the actor initial because the sex is unknown', () => {
+    renderDropdown({
+      notifications: [makeNotification({ actor_display_photo: PHOTO_CASES.default })],
+    });
+    expect(screen.getByText('Z')).toBeTruthy();
   });
 });
