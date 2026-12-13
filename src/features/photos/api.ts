@@ -18,6 +18,7 @@ import { profileQueryKey } from '@/features/profile/api';
 import { friendsApi, galleryApi, photoSettingsApi } from '@/services/api/endpoints';
 import { uploadGalleryPhoto, type UploadPhase } from '@/services/uploads/galleryUpload';
 import { useOwnProfile } from '@/state/ownProfile/OwnProfileProvider';
+import type { UserProfile } from '@/types/api/UserProfile';
 import type {
   OwnGalleryPhoto,
   PhotoAccessResponse,
@@ -109,14 +110,60 @@ export function useSetMainPhotoMutation() {
 }
 
 /**
+ * What the server will hold after it accepts `patch`: activating the avatar
+ * switches both visibility fields off, anything else changes only the fields
+ * sent. Mirrors the backend so the screen can answer before the reply.
+ */
+export function applyPhotoSettingsPatch(
+  current: PhotoSettings,
+  patch: PhotoSettingsPatch,
+): PhotoSettings {
+  const next: PhotoSettings = { ...current, ...patch };
+  if (patch.avatar_active === true) {
+    return { ...next, public_photos_visible: false, friends_photos_visible: false };
+  }
+  return next;
+}
+
+/** What {@link useUpdatePhotoSettingsMutation} keeps to undo an optimistic change. */
+interface SettingsRollback {
+  readonly previousSettings: PhotoSettings | undefined;
+  readonly previousProfile: UserProfile | null;
+}
+
+/**
  * Changes visibility toggles or the avatar (`PATCH /profile/photo-settings`).
- * The cache holds the full state the server answers with.
+ *
+ * The change shows at once in the settings cache and the own profile (so the
+ * Preview tab follows); a failed save puts both back. On success the cache
+ * holds the full state the server answers with.
  */
 export function useUpdatePhotoSettingsMutation() {
   const queryClient = useQueryClient();
   const refreshAfterChange = useRefreshAfterOwnPhotoChange();
-  return useMutation<PhotoSettings, Error, PhotoSettingsPatch>({
+  const { applyServerProfile, getLatestProfile } = useOwnProfile();
+  return useMutation<PhotoSettings, Error, PhotoSettingsPatch, SettingsRollback>({
     mutationFn: (patch) => photoSettingsApi.update(patch),
+    onMutate: async (patch) => {
+      await queryClient.cancelQueries({ queryKey: PHOTO_SETTINGS_QUERY_KEY });
+      const previousSettings = queryClient.getQueryData<PhotoSettings>(PHOTO_SETTINGS_QUERY_KEY);
+      const previousProfile = getLatestProfile();
+      if (previousSettings !== undefined) {
+        queryClient.setQueryData(
+          PHOTO_SETTINGS_QUERY_KEY,
+          applyPhotoSettingsPatch(previousSettings, patch),
+        );
+      }
+      if (previousProfile !== null) {
+        applyServerProfile({ ...previousProfile, ...applyPhotoSettingsPatch(previousProfile, patch) });
+      }
+      return { previousSettings, previousProfile };
+    },
+    onError: (_error, _patch, rollback) => {
+      if (rollback === undefined) return;
+      queryClient.setQueryData(PHOTO_SETTINGS_QUERY_KEY, rollback.previousSettings);
+      if (rollback.previousProfile !== null) applyServerProfile(rollback.previousProfile);
+    },
     onSuccess: (settings) => {
       queryClient.setQueryData(PHOTO_SETTINGS_QUERY_KEY, settings);
       refreshAfterChange();

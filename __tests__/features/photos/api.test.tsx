@@ -9,8 +9,14 @@ import { renderHook, waitFor, act } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const mockRefreshOwnProfile = jest.fn().mockResolvedValue(undefined);
+const mockApplyServerProfile = jest.fn();
+let mockLatestProfile: Record<string, unknown> | null = null;
 jest.mock('@/state/ownProfile/OwnProfileProvider', () => ({
-  useOwnProfile: () => ({ refresh: mockRefreshOwnProfile }),
+  useOwnProfile: () => ({
+    refresh: mockRefreshOwnProfile,
+    applyServerProfile: mockApplyServerProfile,
+    getLatestProfile: () => mockLatestProfile,
+  }),
 }));
 
 const mockGrant = jest.fn();
@@ -142,5 +148,87 @@ describe('own photo changes', () => {
 
     expect(mockRefreshOwnProfile).toHaveBeenCalledTimes(1);
     expect(invalidatedKeys()).toEqual(expect.arrayContaining([['friends']]));
+  });
+});
+
+describe('photo settings are applied before the answer (18.F2.5)', () => {
+  const OWN = {
+    user_id: 'me',
+    public_photos_visible: true,
+    friends_photos_visible: true,
+    avatar_key: 'female3',
+    avatar_active: false,
+  };
+
+  it('given the avatar is activated, then the cache and own profile show both visibility fields off at once', async () => {
+    mockSettingsUpdate.mockImplementation(() => new Promise(() => undefined));
+    mockLatestProfile = OWN;
+    const { queryClient, wrapper } = setup();
+    queryClient.setQueryData(PHOTO_SETTINGS_QUERY_KEY, {
+      public_photos_visible: true,
+      friends_photos_visible: true,
+      avatar_key: 'female3',
+      avatar_active: false,
+    });
+    const { result } = renderHook(() => useUpdatePhotoSettingsMutation(), { wrapper });
+
+    act(() => result.current.mutate({ avatar_active: true }));
+
+    await waitFor(() =>
+      expect(queryClient.getQueryData(PHOTO_SETTINGS_QUERY_KEY)).toEqual({
+        public_photos_visible: false,
+        friends_photos_visible: false,
+        avatar_key: 'female3',
+        avatar_active: true,
+      }),
+    );
+    expect(mockApplyServerProfile).toHaveBeenCalledWith(
+      expect.objectContaining({ avatar_active: true, public_photos_visible: false, friends_photos_visible: false }),
+    );
+  });
+
+  it('given the avatar is switched off, then only that flag changes', async () => {
+    mockSettingsUpdate.mockImplementation(() => new Promise(() => undefined));
+    mockLatestProfile = { ...OWN, public_photos_visible: false, friends_photos_visible: false, avatar_active: true };
+    const { queryClient, wrapper } = setup();
+    queryClient.setQueryData(PHOTO_SETTINGS_QUERY_KEY, {
+      public_photos_visible: false,
+      friends_photos_visible: false,
+      avatar_key: 'female3',
+      avatar_active: true,
+    });
+    const { result } = renderHook(() => useUpdatePhotoSettingsMutation(), { wrapper });
+
+    act(() => result.current.mutate({ avatar_active: false }));
+
+    await waitFor(() =>
+      expect(queryClient.getQueryData(PHOTO_SETTINGS_QUERY_KEY)).toEqual({
+        public_photos_visible: false,
+        friends_photos_visible: false,
+        avatar_key: 'female3',
+        avatar_active: false,
+      }),
+    );
+  });
+
+  it('given the save fails, then the cache and own profile are put back', async () => {
+    mockSettingsUpdate.mockRejectedValue(new Error('network'));
+    mockLatestProfile = OWN;
+    const { queryClient, wrapper } = setup();
+    const before = {
+      public_photos_visible: true,
+      friends_photos_visible: true,
+      avatar_key: 'female3',
+      avatar_active: false,
+    };
+    queryClient.setQueryData(PHOTO_SETTINGS_QUERY_KEY, before);
+    const { result } = renderHook(() => useUpdatePhotoSettingsMutation(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ avatar_active: true }).catch(() => undefined);
+    });
+
+    expect(queryClient.getQueryData(PHOTO_SETTINGS_QUERY_KEY)).toEqual(before);
+    expect(mockApplyServerProfile).toHaveBeenLastCalledWith(OWN);
   });
 });

@@ -617,6 +617,20 @@
           "dark": "Dark",
           "system": "System"
         },
+        "gallery": {
+          "sectionHeading": "Photos",
+          "sectionDescription": "Add up to 6 photos and choose who sees them clear.",
+          "chatNote": "You can also show your photos to one friend from your chat with them.",
+          "hideNote": "Hiding your photos does not remove pictures people have already seen.",
+          "avatarToggle": "Use my avatar instead",
+          "avatarToggleAccessibility": "Your avatar",
+          "avatarInUseToast": "Avatar in use. Your photos are now hidden from everyone, including friends you had shared them with.",
+          "noPhotosHint": "You have no photos. Your default picture will be shown.",
+          "everyoneConfirmTitle": "Show your photos to everyone?",
+          "everyoneConfirmMessage": "Anyone on Knotify will see your photos clear instead of blurred.",
+          "everyoneConfirmAction": "Show photos",
+          "loadFailed": "Could not load your photos."
+        },
         "account": {
           "sectionHeading": "Account",
           "sectionDescription": "Sign out of this device. You can sign back in anytime.",

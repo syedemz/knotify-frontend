@@ -3,7 +3,8 @@
  *
  * A switch that is on always means more visible. While the first one is on,
  * the second shows as on and cannot be changed (its stored value returns when
- * the first goes off). The component only reports the change; the caller sends
+ * the first goes off). While `locked` (avatar in use) both show off and are
+ * disabled. The component only reports the change; the caller sends
  * it to `PATCH /profile/photo-settings`.
  *
  * @module features/photos/components/PhotoVisibilityToggles
@@ -24,6 +25,8 @@ export interface PhotoVisibilityTogglesProps {
   settings: Pick<PhotoSettings, 'public_photos_visible' | 'friends_photos_visible'>;
   /** Disables both switches while a change is being saved. */
   disabled: boolean;
+  /** An avatar is in use: both switches show off and cannot be changed. */
+  locked?: boolean;
   /** One switch was flipped. */
   onChange: (patch: PhotoSettingsPatch) => void;
 }
@@ -32,11 +35,12 @@ export interface PhotoVisibilityTogglesProps {
 export function PhotoVisibilityToggles({
   settings,
   disabled,
+  locked = false,
   onChange,
 }: PhotoVisibilityTogglesProps): React.JSX.Element {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const everyone = settings.public_photos_visible;
+  const everyone = !locked && settings.public_photos_visible;
 
   return (
     <View style={styles.container}>
@@ -50,7 +54,7 @@ export function PhotoVisibilityToggles({
         </View>
         <Switch
           value={everyone}
-          disabled={disabled}
+          disabled={disabled || locked}
           onValueChange={(value) => onChange({ public_photos_visible: value })}
           accessibilityLabel={t('onboarding.photos.toggleEveryone')}
         />
@@ -66,8 +70,8 @@ export function PhotoVisibilityToggles({
           )}
         </View>
         <Switch
-          value={everyone || settings.friends_photos_visible}
-          disabled={disabled || everyone}
+          value={everyone || (!locked && settings.friends_photos_visible)}
+          disabled={disabled || locked || everyone}
           onValueChange={(value) => onChange({ friends_photos_visible: value })}
           accessibilityLabel={t('onboarding.photos.toggleFriends')}
         />

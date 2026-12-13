@@ -41,11 +41,14 @@ import {
   LoadingState,
   EmptyState,
   SectionPencil,
+  Toast,
 } from '@/components';
 import { t } from '@/labels';
 import { ProfileScrollView } from '@/features/profile-sections';
 import type { DummyOverlay } from '@/types/DummyOverlay';
 import type { UserProfile } from '@/types/api/UserProfile';
+import { GallerySection } from '@/features/photos/components/GallerySection';
+import type { GalleryToast } from '@/features/photos/components/GallerySection';
 import { useOwnProfile } from '@/state/ownProfile/OwnProfileProvider';
 
 import { ShareProfileButton } from '../components/ShareProfileButton';
@@ -168,6 +171,12 @@ export function MyProfileScreen(): React.ReactElement {
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
   /** Which section's edit modal is currently open, or null if none. */
   const [openModal, setOpenModal] = useState<EditModalKey | null>(null);
+  /** Message from the gallery section, or null when no toast is showing. */
+  const [galleryToast, setGalleryToast] = useState<GalleryToast | null>(null);
+
+  const handleDismissToast = useCallback(() => {
+    setGalleryToast(null);
+  }, []);
 
   const handleClose = useCallback(() => {
     navigation.goBack();
@@ -460,9 +469,18 @@ export function MyProfileScreen(): React.ReactElement {
 
           {/* Appearance + Account settings */}
           <AppearanceSection />
+          <GallerySection onToast={setGalleryToast} />
           <AccountSection />
         </ScrollView>
       )}
+
+      <Toast
+        visible={galleryToast !== null}
+        message={galleryToast?.message ?? ''}
+        tone={galleryToast?.tone}
+        duration={5000}
+        onDismiss={handleDismissToast}
+      />
     </View>
   );
 }

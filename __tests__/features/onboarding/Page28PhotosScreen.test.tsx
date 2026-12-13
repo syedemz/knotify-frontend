@@ -155,7 +155,11 @@ jest.mock('@/features/onboarding/hooks/useOnboardingDraft', () => ({
 }));
 
 jest.mock('@/state/ownProfile/OwnProfileProvider', () => ({
-  useOwnProfile: () => ({ refresh: jest.fn().mockResolvedValue(undefined) }),
+  useOwnProfile: () => ({
+    refresh: jest.fn().mockResolvedValue(undefined),
+    applyServerProfile: jest.fn(),
+    getLatestProfile: () => null,
+  }),
 }));
 jest.mock('@/features/friends/api', () => ({ FRIENDS_QUERY_KEY: ['friends'] }));
 jest.mock('@/features/profile/api', () => ({ profileQueryKey: (id: string) => ['profile', id] }));

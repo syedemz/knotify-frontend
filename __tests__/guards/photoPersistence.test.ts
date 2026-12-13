@@ -56,6 +56,7 @@ describe('photo rules — nothing persists a photo on the device', () => {
     'src/services/auth/secureStorage.ts', // generic secure store wrapper (also holds the onboarding draft)
     'src/services/push/expoPush.ts', // device id
     'src/state/onboardingCompletion/OnboardingCompletionProvider.tsx', // completion flag
+    'src/features/photos/storage/publicPhotosConfirmStorage.ts', // one "confirmed" flag per account, no photo data
   ];
 
   it('given src/, then only the known writers touch device storage', () => {
