@@ -108,7 +108,7 @@ phases:
 - phase: 18
   title: Major features - Google sign-in, real photos with blur/avatar privacy, ID document page, Social tab (news + reels)
   file: implementationplan/phase-18-major-features.md
-  ready: false
+  ready: true
   done: false
 
 - phase: 19
