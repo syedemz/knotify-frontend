@@ -44,6 +44,7 @@
       "requests": "درخواستیں",
       "marriage": "نکاح",
       "explore": "دریافت کریں",
+      "social": "سوشل",
       "chat": "چیٹ",
       "menu": "مینو",
       "chatBadgeA11y": "{count} نہ پڑھے پیغامات",
@@ -1050,5 +1051,25 @@
     "viewerClose": "تصویر دیکھنے والی اسکرین بند کریں",
     "viewerPage": "تصویر {{index}} از {{total}}",
     "blurredBadge": "دوسرے اسے دھندلا دیکھتے ہیں"
+  },
+  "social": {
+    "title": "سوشل",
+    "tabs": {
+      "kashmirNews": "کشمیر کی خبریں",
+      "internationalNews": "بین الاقوامی خبریں",
+      "reels": "ریلز"
+    },
+    "kashmirNews": {
+      "placeholderTitle": "کشمیر کی خبریں جلد آ رہی ہیں",
+      "placeholderDescription": "کشمیر کی سرخیاں یہاں نظر آئیں گی۔"
+    },
+    "internationalNews": {
+      "placeholderTitle": "بین الاقوامی خبریں جلد آ رہی ہیں",
+      "placeholderDescription": "دنیا کی سرخیاں یہاں نظر آئیں گی۔"
+    },
+    "reels": {
+      "placeholderTitle": "ریلز جلد آ رہی ہیں",
+      "placeholderDescription": "مختصر ویڈیوز یہاں نظر آئیں گی۔"
+    }
   }
 }

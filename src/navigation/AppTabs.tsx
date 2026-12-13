@@ -1,10 +1,12 @@
 /**
  * Main application tab navigator.
  *
- * Registers the four bottom tabs: Marriage, Explore, Chat, Menu.
+ * Registers the five bottom tabs: Marriage, Explore, Social, Chat, Menu.
  * - `Marriage` renders `MarriageLandingScreen` (phase 12.4).
  * - `Explore` renders `ExploreStack` (phase 13.5) — a nested native stack
  *   with Friends + Requests + Bookmarks subtabs and OtherProfileScreen.
+ * - `Social` renders `SocialStack` (story 18.F5.1) — Kashmir News,
+ *   International News and Reels subtabs.
  * - `Chat` renders `ChatStack` (phase 15.4) — a nested native stack with
  *   `ChatListScreen` and `ChatRoomScreen`.
  * - `Menu` renders `MenuStack` — a nested native stack that starts at
@@ -42,12 +44,13 @@ import {
 } from '@react-navigation/bottom-tabs';
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
-import { Heart, Compass, MessageCircle, Menu } from 'lucide-react-native';
+import { Heart, Compass, Newspaper, MessageCircle, Menu } from 'lucide-react-native';
 
 import { t } from '@/labels';
 import { MarriageStack } from './MarriageStack';
 import { MenuStack } from './MenuStack';
 import { ExploreStack } from './ExploreStack';
+import { SocialStack } from './SocialStack';
 import { ChatStack } from './ChatStack';
 import { tabBarHidden } from '@/state/ui/tabBarHidden';
 import type { Sex } from '@/assets/dummyPhotoRegistry';
@@ -218,7 +221,7 @@ const styles = {
 /**
  * Bottom-tab navigator for the authenticated main application.
  *
- * Tabs: `Marriage` / `Explore` / `Chat` / `Menu`.
+ * Tabs: `Marriage` / `Explore` / `Social` / `Chat` / `Menu`.
  * Mounted when `status === 'authenticated' && profileComplete === true`
  * (or when the mock-only onboarding completion flag is set in phase 12).
  * Chat tab wired to `ChatStack` in story 15.4 (previously an `EmptyState`
@@ -285,6 +288,16 @@ export function AppTabs(): React.JSX.Element {
                 testID="explore-tab-dot"
               />
             </View>
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Social"
+        component={SocialStack}
+        options={{
+          tabBarLabel: t('nav.tabs.social'),
+          tabBarIcon: ({ color, size }: { color: string; size: number }) => (
+            <Newspaper color={color} size={size} />
           ),
         }}
       />

@@ -44,6 +44,7 @@
       "requests": "Requests",
       "marriage": "Marriage",
       "explore": "Explore",
+      "social": "Social",
       "chat": "Chat",
       "menu": "Menu",
       "chatBadgeA11y": "{count} unread messages",
@@ -1050,5 +1051,25 @@
     "viewerClose": "Close photo viewer",
     "viewerPage": "Photo {{index}} of {{total}}",
     "blurredBadge": "Others see this blurred"
+  },
+  "social": {
+    "title": "Social",
+    "tabs": {
+      "kashmirNews": "Kashmir News",
+      "internationalNews": "International News",
+      "reels": "Reels"
+    },
+    "kashmirNews": {
+      "placeholderTitle": "Kashmir news is coming",
+      "placeholderDescription": "Headlines from Kashmir will appear here."
+    },
+    "internationalNews": {
+      "placeholderTitle": "International news is coming",
+      "placeholderDescription": "World headlines will appear here."
+    },
+    "reels": {
+      "placeholderTitle": "Reels are coming",
+      "placeholderDescription": "Short videos will appear here."
+    }
   }
 }

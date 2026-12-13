@@ -592,3 +592,46 @@ describe("AppTabs — 18.F2.3 Menu tab icon picture (SELF tier)", () => {
     expect(queryByTestId("expo-image")).toBeNull();
   });
 });
+
+// ── 18.F5.1: Social tab ───────────────────────────────────────────────────────
+
+describe("AppTabs — 18.F5.1 Social tab", () => {
+  beforeEach(() => {
+    capturedTabBarProp = undefined;
+    Object.keys(capturedScreenOptions).forEach((k) => {
+      delete capturedScreenOptions[k];
+    });
+    mockUseRoomsQuery.mockReturnValue({ data: [] });
+    mockUseIncomingRequestsQuery.mockReturnValue({ data: [] });
+    mockUseNotificationsQuery.mockReturnValue({ data: [] });
+  });
+
+  it("given AppTabs renders, then Social sits between Explore and Chat in a five-tab bar", () => {
+    renderAppTabs();
+    expect(Object.keys(capturedScreenOptions)).toEqual([
+      "Marriage",
+      "Explore",
+      "Social",
+      "Chat",
+      "Menu",
+    ]);
+  });
+
+  it("given AppTabs renders, then the Social tab is labelled with nav.tabs.social", () => {
+    renderAppTabs();
+    expect(capturedScreenOptions["Social"].tabBarLabel).toBe(t("nav.tabs.social"));
+  });
+
+  it("given the Social tab icon renders, then it carries no badge or dot", () => {
+    renderAppTabs();
+    const { queryByTestId } = renderTabIcon("Social");
+    expect(queryByTestId("chat-tab-badge")).toBeNull();
+    expect(queryByTestId("explore-tab-dot")).toBeNull();
+  });
+
+  it("given the Social tab is focused, then the tab bar stays visible (never collapses)", () => {
+    renderAppTabs();
+    const bar = capturedTabBarProp!(makeTabBarProps("Social"));
+    expect(bar).not.toBeNull();
+  });
+});
