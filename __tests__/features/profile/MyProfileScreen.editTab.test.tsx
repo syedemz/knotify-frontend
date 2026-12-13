@@ -24,6 +24,9 @@ import { MyProfileScreen } from '@/features/profile/screens/MyProfileScreen';
 
 // ── Native module mocks ────────────────────────────────────────────────────────
 
+jest.mock('@/features/photos/api', () => ({
+  useGalleryQuery: () => ({ data: [], refetch: jest.fn() }),
+}));
 jest.mock('@/features/photos/components/GallerySection', () => ({
   GallerySection: () => null,
 }));

@@ -1009,5 +1009,12 @@
       "maritalStatus": "ازدواجی حیثیت",
       "profession": "پیشہ ورانہ شعبہ"
     }
+  },
+  "profileGallery": {
+    "heading": "تصاویر",
+    "tileAccessibility": "تصویر {{index}} از {{total}}۔ پوری اسکرین پر کھولیں۔",
+    "viewerClose": "تصویر دیکھنے والی اسکرین بند کریں",
+    "viewerPage": "تصویر {{index}} از {{total}}",
+    "blurredBadge": "دوسرے اسے دھندلا دیکھتے ہیں"
   }
 }

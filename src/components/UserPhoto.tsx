@@ -37,6 +37,13 @@ export interface UserPhotoProps {
    * @default undefined
    */
   onExpired?: () => Promise<unknown>;
+  /**
+   * How the picture fills its parent. `contain` shows the whole picture (the
+   * full-screen viewer); `cover` crops it to fill (everywhere else).
+   *
+   * @default 'cover'
+   */
+  contentFit?: 'cover' | 'contain';
 }
 
 /**
@@ -64,6 +71,7 @@ export function UserPhoto({
   size,
   accessibilityLabel,
   onExpired,
+  contentFit = 'cover',
 }: UserPhotoProps): React.JSX.Element {
   const defaultSource = resolveGenderPlaceholder(sex);
 
@@ -86,6 +94,7 @@ export function UserPhoto({
       defaultSource={defaultSource}
       label={accessibilityLabel}
       onExpired={onExpired}
+      contentFit={contentFit}
     />
   );
 }
@@ -118,6 +127,7 @@ interface SignedPhotoProps {
   defaultSource: StaticPictureProps['source'];
   label: string;
   onExpired?: () => Promise<unknown>;
+  contentFit: 'cover' | 'contain';
 }
 
 /**
@@ -131,6 +141,7 @@ function SignedPhoto({
   defaultSource,
   label,
   onExpired,
+  contentFit,
 }: SignedPhotoProps): React.JSX.Element {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -163,7 +174,7 @@ function SignedPhoto({
       <ExpoImage
         source={{ uri, cacheKey }}
         style={styles.fill}
-        contentFit="cover"
+        contentFit={contentFit}
         transition={0}
         accessibilityLabel={label}
         onError={handleError}

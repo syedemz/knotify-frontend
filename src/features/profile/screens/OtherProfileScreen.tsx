@@ -309,6 +309,7 @@ export function OtherProfileScreen(): React.ReactElement {
             viewer="other"
             contactVisible={source === 'friend' || source === 'request'}
             source={source}
+            onPhotoExpired={profileQuery.refetch}
           />
         </Animated.ScrollView>
       )}

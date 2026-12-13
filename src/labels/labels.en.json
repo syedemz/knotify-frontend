@@ -1009,5 +1009,12 @@
       "maritalStatus": "Marital status",
       "profession": "Professional area"
     }
+  },
+  "profileGallery": {
+    "heading": "Photos",
+    "tileAccessibility": "Photo {{index}} of {{total}}. Opens full screen.",
+    "viewerClose": "Close photo viewer",
+    "viewerPage": "Photo {{index}} of {{total}}",
+    "blurredBadge": "Others see this blurred"
   }
 }

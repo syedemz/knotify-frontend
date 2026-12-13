@@ -1,4 +1,10 @@
-import { heroPhotoSize, ownDisplayPhoto, photoCacheKey, pickPhotoFile } from '@/Helper/photoSource';
+import {
+  heroPhotoSize,
+  ownDisplayPhoto,
+  ownPhotosBlurredForOthers,
+  photoCacheKey,
+  pickPhotoFile,
+} from '@/Helper/photoSource';
 import type { PhotoDisplayPhoto } from '@/types/api/DisplayPhoto';
 
 const CLEAR: PhotoDisplayPhoto = {
@@ -75,5 +81,37 @@ describe('ownDisplayPhoto', () => {
 
   it('given the avatar is flagged active but no key is stored, then the photo is kept', () => {
     expect(ownDisplayPhoto({ display_photo: CLEAR, avatar_active: true, avatar_key: null })).toBe(CLEAR);
+  });
+});
+
+describe('pickPhotoFile with a blurred photo that carries a full file', () => {
+  it('given a blurred photo with a full URL, when full is wanted, then the card file is used', () => {
+    const odd: PhotoDisplayPhoto = { ...BLURRED, urls: { thumb: 'b-thumb', card: 'b-card', full: 'u-full' } };
+    expect(pickPhotoFile(odd, 'full')).toEqual({ size: 'card', uri: 'b-card' });
+  });
+});
+
+describe('ownPhotosBlurredForOthers', () => {
+  it('given a photo and the public setting off, then others see it blurred', () => {
+    expect(ownPhotosBlurredForOthers({ display_photo: CLEAR, public_photos_visible: false })).toBe(true);
+  });
+
+  it('given a photo and the public setting on, then the badge is off', () => {
+    expect(ownPhotosBlurredForOthers({ display_photo: CLEAR, public_photos_visible: true })).toBe(false);
+  });
+
+  it('given the avatar is active, then the badge is off', () => {
+    expect(
+      ownPhotosBlurredForOthers({
+        display_photo: CLEAR,
+        public_photos_visible: false,
+        avatar_active: true,
+        avatar_key: 'female4',
+      }),
+    ).toBe(false);
+  });
+
+  it('given no photo, then the badge is off', () => {
+    expect(ownPhotosBlurredForOthers({ display_photo: { kind: 'default' }, public_photos_visible: false })).toBe(false);
   });
 });

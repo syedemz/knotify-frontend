@@ -4,7 +4,12 @@
  * @module Helper/photoSource
  */
 
-import type { DisplayPhoto, PhotoDisplayPhoto, PhotoSize } from '@/types/api/DisplayPhoto';
+import type {
+  DisplayPhoto,
+  OwnGalleryPhoto,
+  PhotoDisplayPhoto,
+  PhotoSize,
+} from '@/types/api/DisplayPhoto';
 
 /** One file of a photo: which size was used and the signed URL to load. */
 export interface PhotoFile {
@@ -22,11 +27,11 @@ export function photoCacheKey(photoId: string, blurred: boolean, size: PhotoSize
 }
 
 /**
- * Chooses the file for the wanted size. A blurred photo has no `full` file, so
- * `full` falls back to `card`.
+ * Chooses the file for the wanted size. A blurred photo has no `full` file (and one is
+ * never used even if present), so `full` falls back to `card`.
  */
 export function pickPhotoFile(photo: PhotoDisplayPhoto, size: PhotoSize): PhotoFile {
-  if (size === 'full' && photo.urls.full !== undefined) {
+  if (size === 'full' && !photo.blurred && photo.urls.full !== undefined) {
     return { size: 'full', uri: photo.urls.full };
   }
   if (size === 'thumb') {
@@ -44,6 +49,19 @@ export const DEFAULT_DISPLAY_PHOTO: DisplayPhoto = { kind: 'default' };
  */
 export function heroPhotoSize(displayPhoto: DisplayPhoto): PhotoSize {
   return displayPhoto.kind === 'photo' && !displayPhoto.blurred ? 'full' : 'card';
+}
+
+/**
+ * True when the owner's own photo would reach other people blurred: a photo is
+ * the picture shown (no active avatar) and "Show my photos to everyone" is
+ * off. Friends may still see it clear through their own setting or a per-friend
+ * grant, so the badge speaks of "others" in general.
+ */
+export function ownPhotosBlurredForOthers(
+  profile: (OwnPhotoFields & { readonly public_photos_visible?: boolean }) | null | undefined,
+): boolean {
+  if (ownDisplayPhoto(profile).kind !== 'photo') return false;
+  return profile?.public_photos_visible !== true;
 }
 
 /** The fields of the own profile that decide which picture the owner sees. */
@@ -64,4 +82,15 @@ export function ownDisplayPhoto(profile: OwnPhotoFields | null | undefined): Dis
     return { kind: 'avatar', avatar_key: profile.avatar_key };
   }
   return profile.display_photo ?? DEFAULT_DISPLAY_PHOTO;
+}
+
+/** An own photo has only clear signed URLs; wrap it in the shape `UserPhoto` draws. */
+export function ownPhotoToDisplayPhoto(photo: OwnGalleryPhoto): PhotoDisplayPhoto {
+  return {
+    kind: 'photo',
+    photo_id: photo.photoId,
+    blurred: false,
+    urls: photo.urls,
+    expires_at: '',
+  };
 }

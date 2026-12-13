@@ -28,6 +28,7 @@ import {
 } from 'react-native';
 import { CheckCircle } from 'lucide-react-native';
 
+import { t } from '@/labels';
 import { useTheme } from '@/theme';
 import { textStyles } from '@/theme/typography';
 import type { Theme } from '@/theme/theme';
@@ -43,13 +44,24 @@ import { CountryFlag } from '@/components/CountryFlag';
 export interface HeroBlockProps {
   readonly profile: PublicProfile & DummyOverlay;
   readonly viewer: ProfileViewer;
+  /**
+   * Own preview only: shows the "Others see this blurred" badge on the
+   * photo. The caller decides (see `ownPhotosBlurredForOthers`).
+   *
+   * @default false
+   */
+  readonly blurredForOthers?: boolean;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
 const HERO_HEIGHT = Dimensions.get('window').height * 0.55;
 
-export function HeroBlock({ profile, viewer }: HeroBlockProps): React.ReactElement | null {
+export function HeroBlock({
+  profile,
+  viewer,
+  blurredForOthers = false,
+}: HeroBlockProps): React.ReactElement | null {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
@@ -80,6 +92,11 @@ export function HeroBlock({ profile, viewer }: HeroBlockProps): React.ReactEleme
           size={heroPhotoSize(displayPhoto)}
           accessibilityLabel={`${profile.first_name ?? 'Profile'} photo`}
         />
+        {blurredForOthers && (
+          <View style={styles.blurBadge} testID="hero-blurred-badge">
+            <RNText style={styles.chipLabel}>{t('profileGallery.blurredBadge')}</RNText>
+          </View>
+        )}
       </View>
 
       {/* Single uniform scrim behind the bottom overlay. Previously a
@@ -209,6 +226,15 @@ function createStyles(theme: Theme) {
       paddingHorizontal: theme.spacing.sm,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: 'rgba(255,255,255,0.35)',
+    },
+    blurBadge: {
+      position: 'absolute',
+      top: theme.spacing.lg,
+      right: theme.spacing.lg,
+      backgroundColor: theme.colors.bg.overlay,
+      borderRadius: theme.radii.pill,
+      paddingVertical: theme.spacing.xxs,
+      paddingHorizontal: theme.spacing.sm,
     },
     countryChip: {
       flexDirection: 'row',

@@ -23,7 +23,8 @@ import { UserPhoto } from '@/components/UserPhoto';
 import { t } from '@/labels';
 import { useTheme } from '@/theme';
 import type { Theme } from '@/theme/theme';
-import type { OwnGalleryPhoto, PhotoDisplayPhoto } from '@/types/api/DisplayPhoto';
+import { ownPhotoToDisplayPhoto } from '@/Helper/photoSource';
+import type { OwnGalleryPhoto } from '@/types/api/DisplayPhoto';
 import type { PendingPhoto } from '../usePhotoUploader';
 
 /** Number of photos a user may have. */
@@ -60,17 +61,6 @@ export interface PhotoGridProps {
   onExpired?: () => Promise<unknown>;
 }
 
-/** An own photo has only clear signed URLs; wrap it in the shape `UserPhoto` draws. */
-function toDisplayPhoto(photo: OwnGalleryPhoto): PhotoDisplayPhoto {
-  return {
-    kind: 'photo',
-    photo_id: photo.photoId,
-    blurred: false,
-    urls: photo.urls,
-    expires_at: '',
-  };
-}
-
 /** Six-slot photo grid; see module docs. */
 export function PhotoGrid({
   photos,
@@ -97,7 +87,7 @@ export function PhotoGrid({
         <View key={photo.photoId} style={styles.slot}>
           <View style={styles.tile} testID={`photo-tile-${photo.photoId}`}>
             <UserPhoto
-              displayPhoto={toDisplayPhoto(photo)}
+              displayPhoto={ownPhotoToDisplayPhoto(photo)}
               sex={sex}
               size="card"
               accessibilityLabel={t('onboarding.photos.tileAccessibilityFilled').replace(

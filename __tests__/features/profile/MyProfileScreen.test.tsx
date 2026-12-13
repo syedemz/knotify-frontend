@@ -4,13 +4,13 @@
  * Story 17.F7.2: Edit tab now shows each editable section with a SectionPencil
  * in the top-right corner. Tapping a pencil opens a stub EditModal for that
  * section. Non-editable sections (HeroBlock, VerifiedProfileSection,
- * PhotoBlockSection) have no pencil.
+ * gallery section) have no pencil.
  *
  * (a) Preview tab (default) renders HeroBlock (self variant), AboutMe,
  *     MarriageIntentions, Faith, FuturePlans, Personality, Education,
  *     ProfessionalCareer, Parents, Address, VerifiedProfile;
  *     SiblingsSection NOT rendered (dummyprofile.siblings is empty);
- *     PhotoBlockSection NOT rendered (dummyprofile.photos.length === 1);
+ *     gallery section NOT rendered (dummyprofile.photos.length === 1);
  *     ContactActionsSection NOT rendered (viewer === 'self').
  * (b) Edit tab renders SectionPencil icons on editable sections only.
  * (c) top-right icon-only Share triggers Share.share.
@@ -81,6 +81,9 @@ jest.mock('@/state/auth/AuthProvider', () => ({
 
 // ── Native module mocks ───────────────────────────────────────────────────────
 
+jest.mock('@/features/photos/api', () => ({
+  useGalleryQuery: () => ({ data: [], refetch: jest.fn() }),
+}));
 jest.mock('@/features/photos/components/GallerySection', () => ({
   GallerySection: () => null,
 }));
@@ -211,9 +214,9 @@ describe('(a) Preview tab renders expected sections', () => {
     expect(screen.queryByTestId('siblings-section')).toBeNull();
   });
 
-  // PhotoBlockSection hides because dummyprofile.photos.length === 1.
-  it('PhotoBlockSection is NOT rendered (photos.length === 1)', () => {
-    expect(screen.queryByTestId('photo-block-section')).toBeNull();
+  // gallery section hides because dummyprofile.photos.length === 1.
+  it('gallery section is NOT rendered (no photos)', () => {
+    expect(screen.queryByTestId('profile-gallery-section')).toBeNull();
   });
 
   // ContactActionsSection hides because viewer === 'self'.
@@ -225,7 +228,7 @@ describe('(a) Preview tab renders expected sections', () => {
 // ── (b) Edit tab — pencil icons on editable sections (story 17.F7.2) ─────────
 //
 // The Edit tab now renders profile sections with SectionPencil icons.
-// HeroBlock, VerifiedProfileSection, and PhotoBlockSection do NOT get pencils.
+// HeroBlock, VerifiedProfileSection, and gallery section do NOT get pencils.
 
 describe('(b) Edit tab renders SectionPencil icons on editable sections only', () => {
   beforeEach(() => {
@@ -286,8 +289,8 @@ describe('(b) Edit tab renders SectionPencil icons on editable sections only', (
     expect(screen.queryByTestId('pencil-verified-profile')).toBeNull();
   });
 
-  it('no pencil is rendered for PhotoBlockSection (non-editable, gallery deferred)', () => {
-    expect(screen.queryByTestId('pencil-photo-block')).toBeNull();
+  it('no pencil is rendered for gallery section (non-editable, gallery deferred)', () => {
+    expect(screen.queryByTestId('pencil-profile-gallery')).toBeNull();
   });
 
   it('does NOT render the old "Coming soon" EmptyState', () => {
