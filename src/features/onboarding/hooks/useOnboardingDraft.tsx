@@ -163,6 +163,22 @@ export interface UseOnboardingDraftReturn {
   clear: () => void;
 
   /**
+   * Ties the draft to the signed-in account.
+   *
+   * - Same `sub` as the draft's owner: nothing changes.
+   * - Draft with no owner yet (the email flow fills Page 2 before sign-in):
+   *   the account claims it and every answer is kept.
+   * - A different owner: the draft is replaced by an empty one owned by `sub`,
+   *   so a second account on the same phone never sees the first one's answers.
+   *
+   * @param sub - The Cognito `sub` of the signed-in account.
+   */
+  claimFor: (sub: string) => void;
+
+  /** Reactive mirror of `OnboardingDraft.ownerSub`. */
+  ownerSub: string | null;
+
+  /**
    * `true` while the initial draft is being loaded from secure-store on mount.
    */
   isLoading: boolean;
@@ -467,6 +483,27 @@ function useOnboardingDraftState(): UseOnboardingDraftReturn {
     [scheduleWrite],
   );
 
+  const claimFor = useCallback(
+    (sub: string): void => {
+      setDraft((prev) => {
+        if (prev.ownerSub === sub) return prev;
+        const base = prev.ownerSub === null ? prev : createEmptyDraft();
+        const next: OnboardingDraft = {
+          ...base,
+          ownerSub: sub,
+          timestamps: {
+            ...base.timestamps,
+            updatedAt: new Date().toISOString(),
+          },
+        };
+        draftRef.current = next;
+        scheduleWrite();
+        return next;
+      });
+    },
+    [scheduleWrite],
+  );
+
   return {
     update,
     advance,
@@ -483,6 +520,8 @@ function useOnboardingDraftState(): UseOnboardingDraftReturn {
     setSelfieKey,
     markSexSavedToBackend,
     sexSavedToBackend: draft.sexSavedToBackend ?? null,
+    claimFor,
+    ownerSub: draft.ownerSub,
     isLoading,
   };
 }

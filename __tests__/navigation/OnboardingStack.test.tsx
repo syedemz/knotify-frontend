@@ -121,6 +121,11 @@ jest.mock("@/services/auth/cognitoClient", () => ({
   },
 }));
 
+// OnboardingStack ties the draft to the signed-in account through useAuth().userSub.
+jest.mock("@/state/auth/AuthProvider", () => ({
+  useAuth: () => ({ userSub: null, signInWithGoogle: jest.fn(), signIn: jest.fn() }),
+}));
+
 // Mock useOnboardingDraft — Page02EmailScreen (story 2.5) calls useOnboardingDraft.
 // Return value is controllable per-test via mockDraftHook so we can toggle isLoading
 // and lastCheckpoint (the loading-gate regression covered by fix/onboarding-resume-race).
@@ -135,6 +140,8 @@ const mockDraftHook: jest.Mock<{
   setNotificationPermissionStatus: jest.Mock;
   setLocationPermissionStatus: jest.Mock;
   isLoading: boolean;
+  claimFor: jest.Mock;
+  ownerSub: null;
 }> = jest.fn(() => ({
   update: jest.fn(),
   advance: jest.fn(),
@@ -145,6 +152,8 @@ const mockDraftHook: jest.Mock<{
   setNotificationPermissionStatus: jest.fn(),
   setLocationPermissionStatus: jest.fn(),
   isLoading: false,
+  claimFor: jest.fn(),
+  ownerSub: null,
 }));
 jest.mock("@/features/onboarding/hooks/useOnboardingDraft", () => ({
   OnboardingDraftProvider: ({ children }: any) => children,
@@ -220,6 +229,8 @@ beforeEach(() => {
     setNotificationPermissionStatus: jest.fn(),
     setLocationPermissionStatus: jest.fn(),
     isLoading: false,
+    claimFor: jest.fn(),
+    ownerSub: null,
   });
 });
 
@@ -360,6 +371,8 @@ describe("OnboardingStack — async-draft hydration gate", () => {
       setNotificationPermissionStatus: jest.fn(),
       setLocationPermissionStatus: jest.fn(),
       isLoading: true,
+      claimFor: jest.fn(),
+      ownerSub: null,
     });
     mockCheckpointResume.mockReturnValue("Page01WelcomeScreen");
 
@@ -384,6 +397,8 @@ describe("OnboardingStack — async-draft hydration gate", () => {
       setNotificationPermissionStatus: jest.fn(),
       setLocationPermissionStatus: jest.fn(),
       isLoading: false,
+      claimFor: jest.fn(),
+      ownerSub: null,
     });
     mockCheckpointResume.mockReturnValue("Page09ReligionSubsectScreen");
 

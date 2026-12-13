@@ -12,7 +12,7 @@
  * @module navigation/OnboardingStack
  */
 
-import React from "react";
+import React, { useEffect } from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 
 import { EmptyState } from "@/components";
@@ -56,6 +56,7 @@ import { Page30FaceIntroScreen as Page30FaceIntroScreenImpl } from "@/features/o
 import { Page31FaceCaptureScreen as Page31FaceCaptureScreenImpl } from "@/features/onboarding/screens/Page31FaceCaptureScreen";
 import { Page32ConfirmSelfieScreen as Page32ConfirmSelfieScreenImpl } from "@/features/onboarding/screens/Page32ConfirmSelfieScreen";
 import { LoginScreen } from "@/features/auth/screens/LoginScreen";
+import { useAuth } from "@/state/auth/AuthProvider";
 
 import type { OnboardingStackParamList } from "./types";
 
@@ -172,9 +173,23 @@ export function OnboardingStack(): React.JSX.Element {
 }
 
 function OnboardingStackNavigator(): React.JSX.Element | null {
-  const { getDraft, isLoading } = useOnboardingDraft();
+  const { getDraft, isLoading, claimFor } = useOnboardingDraft();
+  const { userSub } = useAuth();
   const draft = getDraft();
-  const initialRouteName = useCheckpointResume(draft.lastCheckpoint);
+
+  // Tie the draft to the signed-in account (a different account starts empty).
+  useEffect(() => {
+    if (!isLoading && userSub !== null) {
+      claimFor(userSub);
+    }
+  }, [isLoading, userSub, claimFor]);
+
+  // A checkpoint saved by another account must not decide where this one starts.
+  const belongsToOtherAccount =
+    userSub !== null && draft.ownerSub !== null && draft.ownerSub !== userSub;
+  const initialRouteName = useCheckpointResume(
+    belongsToOtherAccount ? null : draft.lastCheckpoint,
+  );
 
   // Wait for the persisted draft to hydrate from secure-store before mounting
   // the navigator. React Navigation reads `initialRouteName` once at mount and

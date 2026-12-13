@@ -66,4 +66,14 @@ describe('useOnboardingProgress', () => {
       ).toThrow('useOnboardingProgress: unknown route "Page01"');
     });
   });
+
+  describe('given a user who skipped Pages 2 and 3 (Google sign-in)', () => {
+    it('shows the same position as an email user: the bar comes from the page, not from pages visited', () => {
+      const afterGoogle = useOnboardingProgress('Page05SexScreen', null);
+
+      expect(afterGoogle.current).toBe(5);
+      expect(useOnboardingProgress('Page04GetStartedScreen', null).current).toBe(4);
+      expect(afterGoogle.current).toBeGreaterThan(useOnboardingProgress('Page04GetStartedScreen', null).current);
+    });
+  });
 });

@@ -162,6 +162,7 @@ jest.mock('@/state/auth/AuthProvider', () => ({
     status: 'unauthenticated',
     session: null,
     profileComplete: false,
+    userSub: null,
     signIn: jest.fn(),
     signOut: jest.fn(),
     refresh: jest.fn(),
@@ -208,6 +209,8 @@ jest.mock('@/features/onboarding/hooks/useOnboardingDraft', () => ({
     setNotificationPermissionStatus: jest.fn(),
     setLocationPermissionStatus: jest.fn(),
     isLoading: false,
+    claimFor: jest.fn(),
+    ownerSub: null,
   }),
 }));
 

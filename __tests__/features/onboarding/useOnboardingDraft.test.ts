@@ -109,7 +109,7 @@ describe('useOnboardingDraft — initial load', () => {
     const { result } = await renderDraftHook();
 
     const draft = result.current.getDraft();
-    expect(draft.schemaVersion).toBe(7);
+    expect(draft.schemaVersion).toBe(8);
     expect(draft.currentPage).toBe(1);
     expect(draft.lastCheckpoint).toBeNull();
   });
@@ -134,7 +134,7 @@ describe('useOnboardingDraft — schemaVersion discard policy', () => {
 
     const draft = result.current.getDraft();
     // Must be a fresh empty draft — the v1 data is discarded
-    expect(draft.schemaVersion).toBe(7);
+    expect(draft.schemaVersion).toBe(8);
     expect(draft.currentPage).toBe(1);
     expect(draft.lastCheckpoint).toBeNull();
     expect(draft.fields).toEqual({});
@@ -158,7 +158,7 @@ describe('useOnboardingDraft — schemaVersion discard policy', () => {
 
     const draft = result.current.getDraft();
     // Must be a fresh empty draft — v2 is discarded in favour of v7
-    expect(draft.schemaVersion).toBe(7);
+    expect(draft.schemaVersion).toBe(8);
     expect(draft.currentPage).toBe(1);
     expect(draft.lastCheckpoint).toBeNull();
     expect(draft.fields).toEqual({});
@@ -184,12 +184,12 @@ describe('useOnboardingDraft — schemaVersion discard policy', () => {
     const { result } = await renderDraftHook();
 
     const draft = result.current.getDraft();
-    expect(draft.schemaVersion).toBe(7);
+    expect(draft.schemaVersion).toBe(8);
     expect(draft.currentPage).toBe(32);
     expect(draft.phone_number).toBe('+911234567890');
   });
 
-  it('given a v7 draft on disk, then it is loaded as-is', async () => {
+  it('given a v7 draft on disk, then its answers are kept and it has no owner yet', async () => {
     const v6Draft = JSON.stringify({
       schemaVersion: 7,
       lastCheckpoint: 'secondCheckpoint',
@@ -208,10 +208,11 @@ describe('useOnboardingDraft — schemaVersion discard policy', () => {
     const { result } = await renderDraftHook();
 
     const draft = result.current.getDraft();
-    expect(draft.schemaVersion).toBe(7);
+    expect(draft.schemaVersion).toBe(8);
     expect(draft.currentPage).toBe(18);
     expect(draft.lastCheckpoint).toBe('secondCheckpoint');
     expect(draft.fields.first_name).toBe('CurrentUser');
+    expect(draft.ownerSub).toBeNull();
   });
 
   it('given a v5 draft with photo fields on disk, then its answers are kept and the photo fields are dropped', async () => {
@@ -236,7 +237,7 @@ describe('useOnboardingDraft — schemaVersion discard policy', () => {
     const { result } = await renderDraftHook();
 
     const draft = result.current.getDraft() as unknown as Record<string, unknown>;
-    expect(draft.schemaVersion).toBe(7);
+    expect(draft.schemaVersion).toBe(8);
     expect(draft.currentPage).toBe(28);
     expect((draft.fields as { first_name?: string }).first_name).toBe('Sam');
     expect('photoPreviewUris' in draft).toBe(false);
@@ -249,7 +250,7 @@ describe('useOnboardingDraft — schemaVersion discard policy', () => {
     const { result } = await renderDraftHook();
 
     const draft = result.current.getDraft();
-    expect(draft.schemaVersion).toBe(7);
+    expect(draft.schemaVersion).toBe(8);
     expect(draft.currentPage).toBe(1);
     expect(draft.lastCheckpoint).toBeNull();
     expect(draft.fields).toEqual({});
@@ -261,7 +262,7 @@ describe('useOnboardingDraft — schemaVersion discard policy', () => {
     const { result } = await renderDraftHook();
 
     const draft = result.current.getDraft();
-    expect(draft.schemaVersion).toBe(7);
+    expect(draft.schemaVersion).toBe(8);
     expect(draft.currentPage).toBe(1);
     expect(draft.lastCheckpoint).toBeNull();
   });
@@ -677,5 +678,58 @@ describe('useOnboardingDraft — clear()', () => {
     expect(draft.lastCheckpoint).toBeNull();
     expect(draft.fields).toEqual({});
     expect(draft.faceSelfieUri).toBeNull();
+  });
+});
+
+describe('useOnboardingDraft — claimFor (story 18.F1.2)', () => {
+  const seed = (ownerSub: string | null) =>
+    mockSecureStorage.getOnboardingDraft.mockResolvedValue(
+      JSON.stringify({
+        schemaVersion: 8,
+        ownerSub,
+        lastCheckpoint: 'firstCheckpoint',
+        currentPage: 9,
+        fields: { first_name: 'Sam' },
+        siblings: [],
+        notificationPermissionStatus: null,
+        locationPermissionStatus: null,
+        phone_number: null,
+        faceSelfieUri: null,
+        selfie_key: null,
+        timestamps: { createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-02T00:00:00Z' },
+      }),
+    );
+
+  it('given a draft with no owner, then the account claims it and keeps the answers', async () => {
+    seed(null);
+    const { result } = await renderDraftHook();
+
+    act(() => result.current.claimFor('sub-a'));
+
+    expect(result.current.ownerSub).toBe('sub-a');
+    expect(result.current.getDraft().fields).toEqual({ first_name: 'Sam' });
+    expect(result.current.getDraft().lastCheckpoint).toBe('firstCheckpoint');
+  });
+
+  it('given the draft belongs to the same account, then nothing changes', async () => {
+    seed('sub-a');
+    const { result } = await renderDraftHook();
+
+    act(() => result.current.claimFor('sub-a'));
+
+    expect(result.current.getDraft().fields).toEqual({ first_name: 'Sam' });
+  });
+
+  it('given the draft belongs to another account, then it is replaced by an empty draft owned by the new account', async () => {
+    seed('sub-a');
+    const { result } = await renderDraftHook();
+
+    act(() => result.current.claimFor('sub-b'));
+
+    const draft = result.current.getDraft();
+    expect(draft.ownerSub).toBe('sub-b');
+    expect(draft.fields).toEqual({});
+    expect(draft.lastCheckpoint).toBeNull();
+    expect(draft.currentPage).toBe(1);
   });
 });

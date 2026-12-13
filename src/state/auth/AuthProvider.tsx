@@ -70,6 +70,12 @@ export interface AuthContextValue {
    */
   readonly profileComplete: boolean;
   /**
+   * The Cognito `sub` of the signed-in account (from the ID token), or `null`
+   * when signed out or the token carries no readable `sub`. The onboarding
+   * draft is tied to it (story 18.F1.2).
+   */
+  readonly userSub: string | null;
+  /**
    * Signs the user in with email + password credentials.
    *
    * On success, updates status to `'authenticated'` and populates `session`.
@@ -147,6 +153,25 @@ function decodeProfileCompleteClaim(idToken: string): boolean {
   }
 }
 
+/**
+ * Reads the `sub` claim from a Cognito ID token; `null` on any decode failure.
+ *
+ * @param idToken - Raw JWT from Cognito.
+ */
+function decodeSubClaim(idToken: string): string | null {
+  try {
+    const payload = idToken.split('.')[1];
+    if (payload === undefined || payload === '') return null;
+    const b64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), '=');
+    const claims = JSON.parse(globalThis.atob(padded)) as Record<string, unknown>;
+    const sub = claims['sub'];
+    return typeof sub === 'string' && sub !== '' ? sub : null;
+  } catch {
+    return null;
+  }
+}
+
 // ── Provider ───────────────────────────────────────────────────────────────
 
 interface AuthProviderProps {
@@ -175,6 +200,11 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
   const profileComplete = useMemo<boolean>(() => {
     if (!session) return false;
     return decodeProfileCompleteClaim(session.idToken);
+  }, [session]);
+
+  const userSub = useMemo<string | null>(() => {
+    if (!session) return null;
+    return decodeSubClaim(session.idToken);
   }, [session]);
 
   // ── Silent refresh ────────────────────────────────────────────────────────
@@ -295,12 +325,13 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
       status,
       session,
       profileComplete,
+      userSub,
       signIn,
       signInWithGoogle,
       signOut,
       refresh: silentRefresh,
     }),
-    [status, session, profileComplete, signIn, signInWithGoogle, signOut, silentRefresh],
+    [status, session, profileComplete, userSub, signIn, signInWithGoogle, signOut, silentRefresh],
   );
 
   return (

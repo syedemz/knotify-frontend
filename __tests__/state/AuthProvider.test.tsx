@@ -230,6 +230,25 @@ describe("AuthProvider profileComplete JWT claim decode", () => {
   });
 });
 
+describe("AuthProvider userSub (story 18.F1.2)", () => {
+  it("given the ID token carries a sub, then userSub is that sub", async () => {
+    mockRefreshSession.mockResolvedValue({
+      accessToken: "access",
+      idToken: makeJwt({ sub: "user-123" }),
+    });
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper() });
+    await waitFor(() => expect(result.current.status).toBe("authenticated"));
+    expect(result.current.userSub).toBe("user-123");
+  });
+
+  it("given a token that cannot be read, then userSub is null", async () => {
+    mockRefreshSession.mockResolvedValue({ accessToken: "access", idToken: "id-token-xyz" });
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper() });
+    await waitFor(() => expect(result.current.status).toBe("authenticated"));
+    expect(result.current.userSub).toBeNull();
+  });
+});
+
 // ── Silent-refresh failure fallthrough ────────────────────────────────────
 
 describe("AuthProvider silent-refresh failure fallthrough", () => {

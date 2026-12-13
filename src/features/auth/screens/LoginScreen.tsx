@@ -27,6 +27,7 @@ import { StyleSheet, Text as RNText, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import {
+  Button,
   FormField,
   PasswordInput,
   Screen,
@@ -38,6 +39,8 @@ import { t } from "@/labels";
 import type { LabelKey } from "@/labels";
 import type { OnboardingStackParamList } from "@/navigation/types";
 import { useAuth } from "@/state/auth/AuthProvider";
+import { useGoogleContinue } from "@/features/onboarding/hooks/useGoogleContinue";
+import { googleRejectionLabelKey } from "@/Helper/errorHelper";
 import { isValidEmail } from "@/Helper/validationHelper";
 import { useTheme } from "@/theme";
 
@@ -55,6 +58,9 @@ type Props = NativeStackScreenProps<OnboardingStackParamList, "LoginScreen">;
  * these signIn-specific cases.
  */
 function loginErrorLabelKey(err: unknown): LabelKey {
+  const rejection = googleRejectionLabelKey(err);
+  if (rejection !== null) return rejection;
+
   if (err !== null && typeof err === "object") {
     const e = err as { name?: unknown; message?: unknown };
     const name = typeof e.name === "string" ? e.name : "";
@@ -110,6 +116,8 @@ export function LoginScreen({ navigation }: Props): React.JSX.Element {
 
   /** Loading + disabled state during the signIn call. */
   const [loading, setLoading] = useState(false);
+
+  const google = useGoogleContinue(navigation);
 
   // ── Derived state ────────────────────────────────────────────────────────────
 
@@ -210,6 +218,28 @@ export function LoginScreen({ navigation }: Props): React.JSX.Element {
         )}
       </View>
 
+      <View style={styles.google}>
+        <RNText style={[styles.divider, { color: theme.colors.text.secondary }]}>
+          {t("auth.google.orDivider")}
+        </RNText>
+        <Button
+          label={t("auth.login.continueGoogle")}
+          onPress={google.start}
+          variant="ghost"
+          loading={google.loading}
+          disabled={loading}
+        />
+        {google.errorKey !== null && (
+          <RNText
+            style={[styles.apiError, { color: theme.colors.status.error }]}
+            accessibilityRole="alert"
+            testID="login-google-error-message"
+          >
+            {t(google.errorKey)}
+          </RNText>
+        )}
+      </View>
+
       <WizardFooter
         onContinue={() => { void handleContinue(); }}
         disabled={!continueEnabled}
@@ -242,5 +272,14 @@ const styles = StyleSheet.create({
   apiError: {
     fontSize: 14,
     lineHeight: 20,
+  },
+  google: {
+    gap: 12,
+    paddingBottom: 12,
+  },
+  divider: {
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: "center",
   },
 });

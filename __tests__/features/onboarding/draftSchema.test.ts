@@ -7,9 +7,9 @@
 import { createEmptyDraft, migrateDraft } from '@/features/onboarding/draftSchema';
 
 describe('createEmptyDraft', () => {
-  it('returns a draft with schemaVersion 7', () => {
+  it('returns a draft with schemaVersion 8', () => {
     const draft = createEmptyDraft();
-    expect(draft.schemaVersion).toBe(7);
+    expect(draft.schemaVersion).toBe(8);
   });
 
   it('returns a draft with lastCheckpoint null', () => {
@@ -103,7 +103,7 @@ describe('migrateDraft', () => {
   it('given a v5 draft on page 28, then the photo fields are dropped and every answer is kept', () => {
     const draft = migrateDraft(v5) as unknown as Record<string, unknown>;
 
-    expect(draft.schemaVersion).toBe(7);
+    expect(draft.schemaVersion).toBe(8);
     expect('photoPreviewUris' in draft).toBe(false);
     expect('profile_image_keys' in draft).toBe(false);
     expect(draft.fields).toEqual({ first_name: 'Sam', sex: 'Male' });
@@ -119,23 +119,39 @@ describe('migrateDraft', () => {
     const onFaceCapture = at(31);
     const onPhone = at(29);
 
-    expect(onFaceIntro.schemaVersion).toBe(7);
+    expect(onFaceIntro.schemaVersion).toBe(8);
     expect(onFaceIntro.currentPage).toBe(31);
     expect(onFaceCapture.currentPage).toBe(32);
     expect(onPhone.currentPage).toBe(29);
     expect(onPhone.fields).toEqual({ first_name: 'Sam', sex: 'Male' });
   });
 
-  it('given a v7 draft, then it is returned unchanged', () => {
+  it('given a v8 draft, then it is returned unchanged', () => {
     const current = createEmptyDraft();
 
     expect(migrateDraft(current)).toBe(current);
   });
 
+  it('given a v7 draft, then it gains an empty owner and keeps every answer', () => {
+    const v7 = { ...v5, schemaVersion: 7, currentPage: 30 };
+    const { photoPreviewUris: _a, profile_image_keys: _b, ...v7Fields } = v7;
+
+    const draft = migrateDraft(v7Fields);
+
+    expect(draft.schemaVersion).toBe(8);
+    expect(draft.ownerSub).toBeNull();
+    expect(draft.currentPage).toBe(30);
+    expect(draft.fields).toEqual({ first_name: 'Sam', sex: 'Male' });
+  });
+
+  it('given a new draft, then it has no owner yet', () => {
+    expect(createEmptyDraft().ownerSub).toBeNull();
+  });
+
   it('given an older draft, then it is discarded for a fresh one', () => {
     const draft = migrateDraft({ ...v5, schemaVersion: 4 });
 
-    expect(draft.schemaVersion).toBe(7);
+    expect(draft.schemaVersion).toBe(8);
     expect(draft.currentPage).toBe(1);
     expect(draft.fields).toEqual({});
   });

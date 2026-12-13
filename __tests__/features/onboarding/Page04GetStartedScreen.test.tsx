@@ -158,7 +158,7 @@ import { Page04GetStartedScreen } from "@/features/onboarding/screens/Page04GetS
 // ── Test helpers ───────────────────────────────────────────────────────────────
 
 function mockNavigation() {
-  return { navigate: jest.fn(), goBack: jest.fn() };
+  return { navigate: jest.fn(), goBack: jest.fn(), canGoBack: jest.fn(() => true) };
 }
 
 function mockRoute() {
