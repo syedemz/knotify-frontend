@@ -8,8 +8,6 @@
  * @module features/social/reels/instagramEmbed
  */
 
-import type { Reel } from '@/types/api/Reels';
-
 /** The embed page of an Instagram reel. */
 export function instagramEmbedUrl(externalId: string): string {
   return `https://www.instagram.com/reel/${externalId}/embed/`;
@@ -43,23 +41,4 @@ setTimeout(function(){
   window.ReactNativeWebView.postMessage(JSON.stringify({type:'embedCheck',hasPlayer:hasPlayer}));
 },${EMBED_CHECK_DELAY_MS});
 })();true;`;
-}
-
-const INSTAGRAM_PLACEHOLDER_TITLE = 'Instagram reel';
-const INSTAGRAM_PLACEHOLDER_AUTHOR = 'Instagram';
-const INSTAGRAM_PLACEHOLDER_AUTHOR_URL = 'https://www.instagram.com/';
-
-/**
- * The title and channel to show under a reel, or `null` where there is nothing
- * real to show. Instagram's public embed gives no title or author, so the
- * backend fills in placeholders for most hand-picked items; those count as absent.
- */
-export function reelCredit(reel: Reel): { readonly title: string | null; readonly author: string | null } {
-  if (reel.source !== 'instagram') return { title: reel.title, author: reel.author_name };
-  const placeholderAuthor =
-    reel.author_name === INSTAGRAM_PLACEHOLDER_AUTHOR && reel.author_url === INSTAGRAM_PLACEHOLDER_AUTHOR_URL;
-  return {
-    title: reel.title === INSTAGRAM_PLACEHOLDER_TITLE ? null : reel.title,
-    author: placeholderAuthor ? null : reel.author_name,
-  };
 }

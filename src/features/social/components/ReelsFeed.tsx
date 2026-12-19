@@ -56,9 +56,6 @@ export function ReelsFeed(): React.ReactElement {
   const listRef = useRef<FlatList<FeedReel>>(null);
   const [size, setSize] = useState<PagerSize>({ width: 0, height: 0 });
   const [index, setIndex] = useState(0);
-  const [muted, setMuted] = useState(false);
-  const [dataSaver, setDataSaver] = useState(false);
-  const [tappedKey, setTappedKey] = useState<string | null>(null);
   const [failures, setFailures] = useState(0);
   const [advanceRequested, setAdvanceRequested] = useState(false);
   const [openFailed, setOpenFailed] = useState(false);
@@ -101,8 +98,6 @@ export function ReelsFeed(): React.ReactElement {
     [size.height, reels.length],
   );
 
-  const requestAdvance = useCallback(() => setAdvanceRequested(true), []);
-
   const handlePlaying = useCallback(() => setFailures(0), []);
 
   const handleFailed = useCallback(() => {
@@ -125,27 +120,19 @@ export function ReelsFeed(): React.ReactElement {
   const renderItem = useCallback(
     ({ item, index: pageIndex }: ListRenderItemInfo<FeedReel>) => {
       const isCurrent = pageIndex === index;
-      const waitingForTap = dataSaver && tappedKey !== item.key;
       return (
         <ReelPage
           reel={item}
           width={size.width}
           height={size.height}
-          playerMounted={shouldMountPlayer({ isCurrent, screenFocused, appActive, online, waitingForTap })}
-          muted={muted}
-          dataSaver={dataSaver}
-          waitingForTap={waitingForTap}
+          playerMounted={shouldMountPlayer({ isCurrent, screenFocused, appActive, online })}
           onPlaying={handlePlaying}
           onFailed={handleFailed}
-          onToggleMute={() => setMuted((value) => !value)}
-          onToggleDataSaver={() => setDataSaver((value) => !value)}
-          onPlay={() => setTappedKey(item.key)}
-          onNext={requestAdvance}
           onOpenOriginal={() => void openOriginal(item)}
         />
       );
     },
-    [index, size, screenFocused, appActive, online, dataSaver, tappedKey, muted, handlePlaying, handleFailed, requestAdvance, openOriginal],
+    [index, size, screenFocused, appActive, online, handlePlaying, handleFailed, openOriginal],
   );
 
   const styles = useMemo(

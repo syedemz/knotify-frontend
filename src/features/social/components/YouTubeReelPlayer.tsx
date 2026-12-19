@@ -2,7 +2,8 @@
  * YouTubeReelPlayer — one YouTube Short in YouTube's official IFrame player
  * inside a WebView (stories 18.F6.1, 18.F6.2).
  *
- * Nothing is drawn over the player. Sound is on unless `muted`. The component
+ * Nothing is drawn over the player. Sound is on unless `muted`. Taps on the
+ * embed's own buttons (like, share) cannot navigate away from the player. The component
  * reports `onPlaying` when the picture starts and `onFailed` once when the reel
  * cannot play: a player error (removed, blocked, asks for a sign-in), a WebView
  * load error, or no `ready` / no playback within the time limits below.
@@ -28,6 +29,9 @@ import {
   STATE_PLAYING,
   UNPLAYABLE_ERROR_CODES,
 } from '../reels/reelsPlayerHtml';
+import { playerLoadGuard, YOUTUBE_EMBED_PREFIXES } from '../reels/playerNavigation';
+
+const allowPlayerLoad = playerLoadGuard([PLAYER_BASE_URL, ...YOUTUBE_EMBED_PREFIXES]);
 import type { PlayerMessage } from '../reels/reelsPlayerHtml';
 
 /** The IFrame player must report `ready` within this time. */
@@ -145,6 +149,8 @@ export function YouTubeReelPlayer({
         overScrollMode="never"
         allowsInlineMediaPlayback
         mediaPlaybackRequiresUserAction={false}
+        setSupportMultipleWindows={false}
+        onShouldStartLoadWithRequest={allowPlayerLoad}
         onMessage={handleMessage}
         onError={fail}
         onHttpError={fail}

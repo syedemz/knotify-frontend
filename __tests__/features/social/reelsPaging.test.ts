@@ -28,7 +28,6 @@ describe('shouldMountPlayer', () => {
     screenFocused: true,
     appActive: true,
     online: true,
-    waitingForTap: false,
   };
 
   it('given the current page with everything in order, then the player exists', () => {
@@ -40,7 +39,6 @@ describe('shouldMountPlayer', () => {
     ['the Social screen is not focused', { screenFocused: false }],
     ['the app is in the background', { appActive: false }],
     ['the phone is offline', { online: false }],
-    ['data saver waits for a tap', { waitingForTap: true }],
   ])('given %s, then there is no player', (_label, change) => {
     expect(shouldMountPlayer({ ...allowed, ...change })).toBe(false);
   });

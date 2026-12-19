@@ -159,8 +159,6 @@ describe('paging and the single active player', () => {
     const utils = await renderFeed();
 
     expect(playerVideoIds(utils)).toEqual(['v1']);
-    expect(utils.getByText('Reel title 1')).toBeTruthy();
-    expect(utils.getByText('Channel 1')).toBeTruthy();
     const html = (utils.getByTestId('reel-player-webview').props as { source: { html: string } }).source.html;
     expect(html).not.toContain('e.target.mute();');
   });
@@ -185,31 +183,16 @@ describe('paging and the single active player', () => {
     await waitFor(() => expect(playerVideoIds(utils)).toEqual(['v1']));
   });
 
-  it('given the Next button, then the feed moves to the next reel with one player', async () => {
+  it('given the page, then no title, channel, Open in YouTube, mute or Next is shown under the player', async () => {
     getPage.mockResolvedValue(page([reel(1), reel(2), reel(3), reel(4)], 'c1'));
     const utils = await renderFeed();
 
-    await act(async () => {
-      fireEvent.press(utils.getAllByTestId('reel-next')[0]!);
-    });
-    await scrollNative(utils, 1);
-
-    await waitFor(() => expect(playerVideoIds(utils)).toEqual(['v2']));
-  });
-
-  it('given the user mutes, then the running player is told by script and not reloaded', async () => {
-    getPage.mockResolvedValue(page([reel(1), reel(2), reel(3), reel(4)], 'c1'));
-    const utils = await renderFeed();
-    const before = (utils.getByTestId('reel-player-webview').props as { source: { html: string } }).source.html;
-
-    await act(async () => {
-      fireEvent.press(utils.getAllByTestId('reel-mute')[0]!);
-    });
-
-    const after = (utils.getByTestId('reel-player-webview').props as { source: { html: string } }).source.html;
-    expect(after).toBe(before);
-    expect(mockInjectJavaScript).toHaveBeenCalledWith(expect.stringContaining('setMuted(true)'));
-    expect(utils.getAllByText('Unmute')[0]).toBeTruthy();
+    expect(utils.queryByText('Reel title 1')).toBeNull();
+    expect(utils.queryByText('Channel 1')).toBeNull();
+    expect(utils.queryByTestId('reel-open')).toBeNull();
+    expect(utils.queryByTestId('reel-mute')).toBeNull();
+    expect(utils.queryByTestId('reel-next')).toBeNull();
+    expect(utils.queryByTestId('reel-data-saver')).toBeNull();
   });
 });
 
@@ -310,11 +293,7 @@ describe('skipping reels that cannot play', () => {
     getPage.mockResolvedValue(page([reel(1), reel(2, 'tiktok' as Reel['source']), reel(3), reel(4), reel(5)], 'c1'));
     const utils = await renderFeed();
 
-    await act(async () => {
-      fireEvent.press(utils.getAllByTestId('reel-next')[0]!);
-    });
-
-    await scrollNative(utils, 2);
+    await settleOn(utils, 1);
     await waitFor(() => expect(playerVideoIds(utils)).toEqual(['v3']));
     expect(utils.queryByTestId('reels-play-error')).toBeNull();
   });
@@ -371,17 +350,11 @@ describe('the seen list', () => {
       .mockResolvedValueOnce(page([reel(1), reel(2)], null))
       .mockResolvedValue(page([reel(2), reel(1)], null));
     const utils = await renderFeed();
-    await act(async () => {
-      fireEvent.press(utils.getAllByTestId('reel-next')[0]!);
-    });
-    await scrollNative(utils, 1);
+    await settleOn(utils, 1);
     await waitFor(() => expect(playerVideoIds(utils)).toEqual(['v2']));
 
     await waitFor(() => expect(getPage).toHaveBeenCalledTimes(2));
-    await act(async () => {
-      fireEvent.press(utils.getAllByTestId('reel-next')[0]!);
-    });
-    await scrollNative(utils, 2);
+    await settleOn(utils, 2);
 
     await waitFor(() => expect(playerVideoIds(utils)).toEqual(['v1']));
   });
@@ -437,7 +410,7 @@ describe('pausing', () => {
   });
 });
 
-describe('metered connection and data saver', () => {
+describe('metered connection', () => {
   it('given a metered connection, then playback still starts by itself', async () => {
     mockUseNetInfo.mockReturnValue({ type: 'cellular', isConnected: true, details: { isConnectionExpensive: true } });
     getPage.mockResolvedValue(page([reel(1), reel(2), reel(3), reel(4)], 'c1'));
@@ -445,28 +418,6 @@ describe('metered connection and data saver', () => {
     const utils = await renderFeed();
 
     expect(playerVideoIds(utils)).toEqual(['v1']);
-  });
-
-  it('given data saver on, then no player loads until Play is tapped, and each new reel waits again', async () => {
-    getPage.mockResolvedValue(page([reel(1), reel(2), reel(3), reel(4)], 'c1'));
-    const utils = await renderFeed();
-
-    await act(async () => {
-      fireEvent.press(utils.getAllByTestId('reel-data-saver')[0]!);
-    });
-    expect(playerVideoIds(utils)).toEqual([]);
-
-    await act(async () => {
-      fireEvent.press(utils.getAllByTestId('reel-play')[0]!);
-    });
-    expect(playerVideoIds(utils)).toEqual(['v1']);
-
-    await act(async () => {
-      fireEvent.press(utils.getAllByTestId('reel-next')[0]!);
-    });
-    await scrollNative(utils, 1);
-    await waitFor(() => expect(utils.getByText('Reel title 2')).toBeTruthy());
-    expect(playerVideoIds(utils)).toEqual([]);
   });
 });
 

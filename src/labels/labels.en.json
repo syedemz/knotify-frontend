@@ -1104,18 +1104,10 @@
       "emptyTitle": "No reels yet",
       "emptyDescription": "Check back in a moment.",
       "retry": "Try again",
-      "openInYouTube": "Open in YouTube",
       "openFailed": "Couldn't open this reel. Try again.",
       "instagram": "Instagram",
       "openInInstagram": "Open in Instagram",
       "instagramCardMessage": "Instagram won't play this reel here. Open it in Instagram to watch.",
-      "mute": "Mute",
-      "unmute": "Unmute",
-      "next": "Next",
-      "play": "Play",
-      "dataSaverOn": "Data saver: on",
-      "dataSaverOff": "Data saver: off",
-      "dataSaverHint": "When on, a reel starts only after you tap Play.",
       "playerA11y": "Reel video"
     }
   }

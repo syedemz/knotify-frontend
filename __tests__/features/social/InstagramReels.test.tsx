@@ -37,7 +37,6 @@ import { ReelsFeed } from '@/features/social/components/ReelsFeed';
 import {
   EMBED_LOAD_TIMEOUT_MS,
   instagramEmbedUrl,
-  reelCredit,
 } from '@/features/social/reels/instagramEmbed';
 import { PLAYABLE_SOURCES } from '@/features/social/reels/reelsPaging';
 import { reelsApi } from '@/services/api/endpoints';
@@ -128,65 +127,22 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-describe('reelCredit', () => {
-  it('given the Instagram placeholders, then there is no title and no channel', () => {
-    expect(reelCredit(instagramReel(1))).toEqual({ title: null, author: null });
-  });
-
-  it('given real values on an Instagram item, then they are shown', () => {
-    const reel = instagramReel(1, {
-      title: 'Dal lake at dawn',
-      author_name: '@creator',
-      author_url: 'https://www.instagram.com/creator/',
-    });
-    expect(reelCredit(reel)).toEqual({ title: 'Dal lake at dawn', author: '@creator' });
-  });
-
-  it('given a real title but the placeholder channel, then only the title is shown', () => {
-    expect(reelCredit(instagramReel(1, { title: 'Dal lake at dawn' }))).toEqual({
-      title: 'Dal lake at dawn',
-      author: null,
-    });
-  });
-
-  it('given a YouTube item that happens to be titled like the placeholder, then it is shown as is', () => {
-    const reel = { ...youtubeReel(1), title: 'Instagram reel' };
-    expect(reelCredit(reel).title).toBe('Instagram reel');
-  });
-});
-
 describe('the Instagram embed', () => {
   it('given an Instagram reel, then Instagram is a playable source and the embed address is the reel embed page', () => {
     expect(PLAYABLE_SOURCES).toContain('instagram');
     expect(instagramEmbedUrl('ig1')).toBe('https://www.instagram.com/reel/ig1/embed/');
   });
 
-  it('given an Instagram reel with placeholders, then the embed is used with the Instagram label, Open in Instagram and no title or channel', async () => {
+  it('given an Instagram reel, then the embed is used with no label, title, channel or buttons under it', async () => {
     getPage.mockResolvedValue(page([instagramReel(1), youtubeReel(2)], 'c1'));
 
     const utils = await renderFeed();
 
     expect(embedProps(utils).source.uri).toBe('https://www.instagram.com/reel/ig1/embed/');
-    expect(utils.getByText('Instagram')).toBeTruthy();
-    expect(utils.getByText('Open in Instagram')).toBeTruthy();
-    expect(utils.queryByText('Instagram reel')).toBeNull();
     const instagramPage = within(utils.getByTestId('reel-page-instagram#ig1'));
-    expect(instagramPage.queryByTestId('reel-mute')).toBeNull();
-    expect(instagramPage.queryByText('Open in YouTube')).toBeNull();
-  });
-
-  it('given real title and channel from the owner, then both are shown', async () => {
-    const reel = instagramReel(1, {
-      title: 'Dal lake at dawn',
-      author_name: '@creator',
-      author_url: 'https://www.instagram.com/creator/',
-    });
-    getPage.mockResolvedValue(page([reel, youtubeReel(2)], 'c1'));
-
-    const utils = await renderFeed();
-
-    expect(utils.getByText('Dal lake at dawn')).toBeTruthy();
-    expect(utils.getByText('@creator')).toBeTruthy();
+    expect(instagramPage.queryByText('Instagram')).toBeNull();
+    expect(instagramPage.queryByText('Instagram reel')).toBeNull();
+    expect(instagramPage.queryByTestId('reel-open')).toBeNull();
   });
 
   it('given the embed shows the video, then no preview card appears', async () => {
@@ -197,18 +153,6 @@ describe('the Instagram embed', () => {
 
     expect(utils.queryByTestId('reel-player-card')).toBeNull();
     expect(utils.getByTestId('reel-player-webview')).toBeTruthy();
-  });
-
-  it('given Open in Instagram, then the reel address is opened', async () => {
-    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
-    getPage.mockResolvedValue(page([instagramReel(1), youtubeReel(2)], 'c1'));
-    const utils = await renderFeed();
-
-    await act(async () => {
-      fireEvent.press(within(utils.getByTestId('reel-page-instagram#ig1')).getByTestId('reel-open'));
-    });
-
-    expect(openURL).toHaveBeenCalledWith('https://www.instagram.com/reel/ig1/');
   });
 });
 
@@ -297,14 +241,12 @@ describe('one player and pausing', () => {
 });
 
 describe('Instagram switched off by the backend', () => {
-  it('given a feed with YouTube reels only, then it plays them with their own title and channel', async () => {
+  it('given a feed with YouTube reels only, then it plays them', async () => {
     getPage.mockResolvedValue(page([youtubeReel(1), youtubeReel(2)], 'c1'));
 
     const utils = await renderFeed();
 
-    await waitFor(() => expect(utils.getByText('Reel title 1')).toBeTruthy());
-    expect(utils.getByText('Channel 1')).toBeTruthy();
-    expect(utils.getAllByText('Open in YouTube').length).toBeGreaterThan(0);
+    await waitFor(() => expect(utils.getByTestId('reel-player-webview')).toBeTruthy());
     expect(utils.queryByText('Instagram')).toBeNull();
   });
 

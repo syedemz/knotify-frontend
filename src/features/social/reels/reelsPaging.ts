@@ -41,8 +41,6 @@ export interface PlayerGate {
   /** The app is in the foreground. */
   readonly appActive: boolean;
   readonly online: boolean;
-  /** Data saver is on and the user has not tapped Play for this reel yet. */
-  readonly waitingForTap: boolean;
 }
 
 /**
@@ -51,5 +49,5 @@ export interface PlayerGate {
  * and it keeps at most one WebView alive.
  */
 export function shouldMountPlayer(gate: PlayerGate): boolean {
-  return gate.isCurrent && gate.screenFocused && gate.appActive && gate.online && !gate.waitingForTap;
+  return gate.isCurrent && gate.screenFocused && gate.appActive && gate.online;
 }

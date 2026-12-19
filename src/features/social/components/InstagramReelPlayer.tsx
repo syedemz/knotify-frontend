@@ -23,6 +23,7 @@ import type { Theme } from '@/theme/theme';
 
 import { EMBED_LOAD_TIMEOUT_MS, embedCheckScript, instagramEmbedUrl } from '../reels/instagramEmbed';
 import type { EmbedCheckMessage } from '../reels/instagramEmbed';
+import { playerLoadGuard } from '../reels/playerNavigation';
 import { InstagramPreviewCard } from './InstagramPreviewCard';
 
 /** Props of {@link InstagramReelPlayer}. */
@@ -50,6 +51,8 @@ export function InstagramReelPlayer({
 }: InstagramReelPlayerProps): React.ReactElement {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  // The embed page and its own frames stay; a tap on Instagram's buttons may not navigate away.
+  const allowEmbedLoad = useMemo(() => playerLoadGuard([instagramEmbedUrl(externalId)]), [externalId]);
   const [fallback, setFallback] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -104,6 +107,8 @@ export function InstagramReelPlayer({
         overScrollMode="never"
         allowsInlineMediaPlayback
         mediaPlaybackRequiresUserAction
+        setSupportMultipleWindows={false}
+        onShouldStartLoadWithRequest={allowEmbedLoad}
         injectedJavaScript={embedCheckScript()}
         onMessage={handleMessage}
         onError={() => showCard('error')}
