@@ -6,8 +6,16 @@
  * is the last part. `fetch` cannot report upload progress, so callers show an
  * indeterminate state while this runs.
  *
+ * The global `fetch` is Expo's (SDK 56 installs it), and its FormData encoder
+ * only takes strings, Blobs or objects with `bytes()`. React Native's
+ * `{ uri, name, type }` descriptor fails there with "Unsupported FormDataPart
+ * implementation" before any request is sent, so the file goes in as an
+ * `expo-file-system` `File`, which reads its bytes from the URI.
+ *
  * @module services/uploads/s3FormPost
  */
+
+import { File } from 'expo-file-system';
 
 /** The presigned form returned by the backend. */
 export interface S3UploadForm {
@@ -49,16 +57,26 @@ export async function postFileToS3(form: S3UploadForm, file: S3FormFile): Promis
   for (const [name, value] of Object.entries(form.fields)) {
     body.append(name, value);
   }
-  // React Native's file descriptor; expo's fetch reads the file from `uri`.
-  body.append('file', file as unknown as Blob);
+  // An expo-file-system File implements Blob (name, type, bytes()); S3 takes
+  // the content type from the `Content-Type` form field, not from this part.
+  body.append('file', new File(file.uri) as unknown as Blob);
 
   let response: Response;
   try {
     response = await fetch(form.url, { method: 'POST', body });
   } catch (err) {
+    console.warn('[uploads/s3FormPost] level=WARN message="S3 upload got no response"', String(err));
     throw new S3PostError('network', 'Network error during S3 upload.', err);
   }
   if (!response.ok) {
+    // S3 explains a refusal in an XML body; reading it must never mask the refusal itself.
+    const detail = await Promise.resolve()
+      .then(() => response.text())
+      .catch(() => '');
+    console.warn(
+      `[uploads/s3FormPost] level=WARN message="S3 refused the upload" status=${response.status}`,
+      detail.slice(0, 500),
+    );
     throw new S3PostError(
       response.status === 413 ? 'too_large' : 'rejected',
       `S3 upload failed with HTTP ${response.status}.`,

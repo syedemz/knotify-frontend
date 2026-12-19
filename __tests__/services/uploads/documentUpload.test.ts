@@ -30,6 +30,8 @@ jest.mock('@/services/api/endpoints', () => ({
   },
 }));
 
+import { File } from 'expo-file-system';
+
 import { ApiError } from '@/services/api/errors';
 import {
   discardDocument,
@@ -182,7 +184,11 @@ describe('uploadPreparedDocument', () => {
     expect(mockCreateSlot).toHaveBeenCalledWith({ contentType: 'application/pdf', sizeBytes: 483_201 });
     const form = postedForm as FormData;
     expect(Array.from(form.keys())).toEqual(['Content-Type', 'key', 'policy', 'file']);
-    expect(appended).toHaveBeenLastCalledWith('file', expect.objectContaining({ uri: PDF.uri, type: 'application/pdf' }));
+    // The file part is an expo-file-system File for the document (Expo's fetch rejects RN's { uri } descriptor).
+    const filePart = appended.mock.calls[appended.mock.calls.length - 1];
+    expect(filePart?.[0]).toBe('file');
+    expect(filePart?.[1]).toBeInstanceOf(File);
+    expect((filePart?.[1] as unknown as File).uri).toBe(PDF.uri);
     expect(mockComplete).toHaveBeenCalledWith('doc-1');
     expect(phases).toEqual(['uploading', 'confirming']);
   });

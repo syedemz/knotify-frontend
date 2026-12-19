@@ -104,13 +104,15 @@ function createStyles(theme: Theme, checked: boolean, disabled: boolean) {
     boxPressed: {
       opacity: 0.75,
     },
-    // Checkmark: two rectangles arranged in an "L", then the container is rotated
+    // Checkmark: a short horizontal bar and a long upright meeting at the bottom
+    // right ("_|"), turned 45deg clockwise so the short stroke points up-left and
+    // the long one up-right. (-45deg drew it a quarter turn counter-clockwise.)
     checkmarkContainer: {
       width: 12,
       height: 12,
       alignItems: "flex-start",
       justifyContent: "flex-end",
-      transform: [{ rotate: "-45deg" }],
+      transform: [{ rotate: "45deg" }],
     },
     checkmarkShort: {
       position: "absolute",
