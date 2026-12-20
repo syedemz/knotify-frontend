@@ -35,7 +35,7 @@ import type { SignInOutput } from 'aws-amplify/auth';
 import { cognitoClient, type SessionTokens } from '@/services/auth/cognitoClient';
 import type { SignInInput } from '@/services/auth/cognitoClient';
 import type { GoogleSignInOutcome } from '@/services/auth/googleSignIn';
-import { registerForPushNotifications } from '@/services/push/expoPush';
+import { registerForPushNotifications, unregisterPushToken } from '@/services/push/expoPush';
 import { clearPhotoCache } from '@/services/photos/clearPhotoCache';
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -301,6 +301,10 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
   // ── Sign-out ──────────────────────────────────────────────────────────────
 
   const signOut = useCallback(async (): Promise<void> => {
+    // While the session is still valid, stop this account's pushes reaching
+    // this device (otherwise the next account to sign in here sees them).
+    // Never throws and is time-bounded, so sign-out still works offline.
+    await unregisterPushToken();
     try {
       // Sign out first — no re-fetch can happen with a stale token after this.
       await cognitoClient.signOut();

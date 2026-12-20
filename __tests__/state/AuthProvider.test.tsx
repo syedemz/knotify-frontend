@@ -21,9 +21,12 @@ const mockRegisterForPushNotifications = jest.fn<Promise<string | null>, []>(
   () => Promise.resolve(null),
 );
 
+const mockUnregisterPushToken = jest.fn<Promise<void>, []>(() => Promise.resolve());
+
 jest.mock("@/services/push/expoPush", () => ({
   registerForPushNotifications: (...args: unknown[]) =>
     mockRegisterForPushNotifications(...(args as [])),
+  unregisterPushToken: (...args: unknown[]) => mockUnregisterPushToken(...(args as [])),
 }));
 
 // ── cognitoClient mock ─────────────────────────────────────────────────────
@@ -308,6 +311,28 @@ describe("AuthProvider signOut", () => {
     });
 
     expect(callOrder).toEqual(["cognitoSignOut", "queryClientClear"]);
+  });
+
+  it("given an authenticated session, when signOut is called, then the push token is unregistered before the Cognito sign-out", async () => {
+    mockRefreshSession.mockResolvedValue(MOCK_TOKENS);
+    const callOrder: string[] = [];
+    mockUnregisterPushToken.mockImplementation(async () => {
+      callOrder.push("unregisterPush");
+    });
+    mockSignOut.mockImplementation(async () => {
+      callOrder.push("cognitoSignOut");
+    });
+
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper() });
+    await waitFor(() => {
+      expect(result.current.status).toBe("authenticated");
+    });
+
+    await act(async () => {
+      await result.current.signOut();
+    });
+
+    expect(callOrder).toEqual(["unregisterPush", "cognitoSignOut"]);
   });
 
   it("given an authenticated session, when signOut is called, then status becomes 'unauthenticated'", async () => {
