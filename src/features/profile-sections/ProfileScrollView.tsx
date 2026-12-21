@@ -5,6 +5,13 @@
  * section independently returns `null` if its content would be empty — no
  * empty wrapper markup is produced.
  *
+ * Photos (owner request, 2026-12-20): the 2nd gallery picture is shown full
+ * width after Future plans, the 3rd after Parents, and the full Photos grid
+ * after Siblings. All three come from the same gallery, so they appear only
+ * when this viewer has one: always on the own preview, for a friend only when
+ * the response carries a gallery (the person allows friends or everyone), and
+ * never on a connection request or the deck.
+ *
  * This component is consumed by:
  * - `MarriageLandingScreen` (story 12.4) with `viewer="other"`.
  * - `MyProfileScreen` (story 12.5) with `viewer="self"`.
@@ -29,6 +36,7 @@ import { MarriageIntentionsSection } from './sections/MarriageIntentionsSection'
 import { FaithSection } from './sections/FaithSection';
 import { FuturePlansSection } from './sections/FuturePlansSection';
 import { ProfileGallerySection } from './sections/ProfileGallerySection';
+import { ProfileInlinePhoto } from './sections/ProfileInlinePhoto';
 import { PersonalitySection } from './sections/PersonalitySection';
 import { EducationSection } from './sections/EducationSection';
 import { ProfessionalCareerSection } from './sections/ProfessionalCareerSection';
@@ -114,8 +122,9 @@ export function ProfileScrollView({
       <MarriageIntentionsSection profile={profile} />
       <FaithSection profile={profile} />
       <FuturePlansSection profile={profile} />
-      <ProfileGallerySection
+      <ProfileInlinePhoto
         photos={galleryPhotos}
+        index={1}
         sex={profile.sex}
         onExpired={onPhotoExpired}
       />
@@ -123,8 +132,19 @@ export function ProfileScrollView({
       <EducationSection profile={profile} />
       <ProfessionalCareerSection profile={profile} />
       <ParentsSection profile={profile} />
+      <ProfileInlinePhoto
+        photos={galleryPhotos}
+        index={2}
+        sex={profile.sex}
+        onExpired={onPhotoExpired}
+      />
       <AddressSection profile={profile} />
       <SiblingsSection profile={profile} />
+      <ProfileGallerySection
+        photos={galleryPhotos}
+        sex={profile.sex}
+        onExpired={onPhotoExpired}
+      />
       <VerifiedProfileSection profile={profile} />
       {contactVisible && (
         <ContactActionsSection profile={profile} viewer={viewer} source={source} />

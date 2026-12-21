@@ -289,3 +289,90 @@ describe('full-screen gallery viewer', () => {
     expect(mockLoaded).toContain('https://cdn/b1_blur_card');
   });
 });
+
+// ── Full-width 2nd / 3rd pictures and the Photos section placement ───────────
+// Owner request 2026-12-20: 2nd picture after Future plans, 3rd after Parents,
+// the Photos grid after Siblings; all only when the viewer has a gallery.
+
+function renderWithSections(surface: Surface, gallery?: readonly GalleryEntry[]) {
+  mockLoaded.length = 0;
+  const profile = {
+    ...buildProfile({
+      first_name: 'Aisha',
+      sex: 'Female',
+      display_photo: clearMain(),
+      move_abroad: false,
+      fathers_name: 'Ali',
+      siblings: [{ name: 'Zara', sibling_age: 24, marital_status: null, gender: null, profession: null }],
+    } as unknown as Partial<TestProfile>),
+    gallery,
+  } as unknown as TestProfile;
+  return render(
+    <ThemeProvider>
+      <ProfileScrollView profile={profile} viewer="other" source={surface} />
+    </ThemeProvider>,
+  );
+}
+
+/** testIDs of the given elements, in the order they appear on screen. */
+function orderOf(ids: readonly string[]): string[] {
+  return screen.UNSAFE_root
+    .findAll((node) => typeof node.props.testID === 'string' && ids.includes(node.props.testID) && typeof node.type !== 'string')
+    .map((node) => node.props.testID as string)
+    .filter((id, i, all) => all.indexOf(id) === i);
+}
+
+describe('full-width pictures between sections', () => {
+  it('given a friend gallery of 3, then the 2nd picture follows Future plans, the 3rd follows Parents and the grid follows Siblings', () => {
+    renderWithSections('friend', GALLERY);
+
+    expect(
+      orderOf([
+        'future-plans-section',
+        'profile-inline-photo-1',
+        'parents-section',
+        'profile-inline-photo-2',
+        'siblings-section',
+        'profile-gallery-section',
+      ]),
+    ).toEqual([
+      'future-plans-section',
+      'profile-inline-photo-1',
+      'parents-section',
+      'profile-inline-photo-2',
+      'siblings-section',
+      'profile-gallery-section',
+    ]);
+    expect(mockLoaded).toEqual(expect.arrayContaining(['https://cdn/g2_full', 'https://cdn/g3_full']));
+  });
+
+  it('given a friend gallery of 2, then only the 2nd picture is shown full width', () => {
+    renderWithSections('friend', GALLERY.slice(0, 2));
+    expect(screen.getByTestId('profile-inline-photo-1')).toBeTruthy();
+    expect(screen.queryByTestId('profile-inline-photo-2')).toBeNull();
+  });
+
+  it('given a friend response without a gallery (photos not shared), then no full-width pictures and no Photos section', () => {
+    renderWithSections('friend', undefined);
+    expect(screen.queryByTestId('profile-inline-photo-1')).toBeNull();
+    expect(screen.queryByTestId('profile-inline-photo-2')).toBeNull();
+    expect(galleryIsShown()).toBe(false);
+  });
+
+  it('given a request-source response that carries a gallery, then no full-width pictures are shown', () => {
+    renderWithSections('request', GALLERY);
+    expect(screen.queryByTestId('profile-inline-photo-1')).toBeNull();
+    expect(screen.queryByTestId('profile-inline-photo-2')).toBeNull();
+  });
+
+  it('given a full-width picture, when tapped, then the viewer opens on that picture', () => {
+    renderWithSections('friend', GALLERY);
+    fireEvent.press(screen.getByTestId('profile-inline-photo-2'));
+    expect(screen.getByText('3 / 3')).toBeTruthy();
+  });
+
+  it('given the Photos section, then its title matches the other sections', () => {
+    renderWithSections('friend', GALLERY);
+    expect(screen.getByText('📷 Photos')).toBeTruthy();
+  });
+});

@@ -17,13 +17,14 @@
  */
 
 import React, { useCallback, useEffect, useMemo } from 'react';
-import { ActivityIndicator, Alert, Linking, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, StyleSheet, Text as RNText, View } from 'react-native';
 
 import { Avatar, Button, Switch, Text } from '@/components';
 import type { ToastTone } from '@/components';
 import { t } from '@/labels';
 import { useOwnProfile } from '@/state/ownProfile/OwnProfileProvider';
 import { useTheme } from '@/theme';
+import { textStyles } from '@/theme/typography';
 import type { Theme } from '@/theme/theme';
 import type { PhotoSettingsPatch } from '@/types/api/DisplayPhoto';
 import {
@@ -155,9 +156,8 @@ export function GallerySection({ onToast }: GallerySectionProps): React.JSX.Elem
 
   return (
     <View style={styles.panel} testID="gallery-section">
-      <Text variant="label.sm" color="secondary">
-        {t('menu.myProfile.editTab.gallery.sectionHeading')}
-      </Text>
+      {/* Same title style as the other profile sections (e.g. "🌍 Future plans"). */}
+      <RNText style={styles.title}>📷 {t('menu.myProfile.editTab.gallery.sectionHeading')}</RNText>
       <Text variant="body.sm" color="secondary">
         {t('menu.myProfile.editTab.gallery.sectionDescription')}
       </Text>
@@ -258,6 +258,10 @@ function createStyles(theme: Theme) {
     panel: {
       padding: theme.spacing.lg,
       gap: theme.spacing.md,
+    },
+    title: {
+      ...textStyles.heading.lg,
+      color: theme.colors.text.primary,
     },
     loadError: {
       flexDirection: 'row',

@@ -149,6 +149,13 @@ beforeEach(async () => {
 afterEach(() => alertSpy.mockRestore());
 
 describe('GallerySection — photos', () => {
+  it('given the section, then its title matches the other profile sections', async () => {
+    renderSection();
+    await ready();
+
+    expect(screen.getByText(`📷 ${t('menu.myProfile.editTab.gallery.sectionHeading')}`)).toBeTruthy();
+  });
+
   it('given two photos, then the grid shows them with four empty slots and the notes', async () => {
     renderSection();
     await ready();

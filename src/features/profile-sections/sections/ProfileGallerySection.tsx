@@ -1,6 +1,7 @@
 /**
  * ProfileGallerySection — the photo gallery of a profile, replacing the old
- * mid-scroll `PhotoBlockSection`.
+ * mid-scroll `PhotoBlockSection`. Sits after Siblings with the same title
+ * style and background as the other sections.
  *
  * It draws exactly the pictures it is given and never decides who may see
  * them: a friend's profile passes the response's `gallery`, the own preview
@@ -11,13 +12,13 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text as RNText, View } from 'react-native';
 
 import type { Sex } from '@/assets/dummyPhotoRegistry';
-import { Text } from '@/components/Text';
 import { UserPhoto } from '@/components/UserPhoto';
 import { t } from '@/labels';
 import { useTheme } from '@/theme';
+import { textStyles } from '@/theme/typography';
 import type { Theme } from '@/theme/theme';
 import type { PhotoDisplayPhoto } from '@/types/api/DisplayPhoto';
 import { PhotoViewerModal } from '../PhotoViewerModal';
@@ -48,9 +49,7 @@ export function ProfileGallerySection({
 
   return (
     <View style={styles.container} testID="profile-gallery-section">
-      <Text variant="label.md" color="secondary">
-        {t('profileGallery.heading')}
-      </Text>
+      <RNText style={styles.title}>📷 {t('profileGallery.heading')}</RNText>
       <View style={styles.grid}>
         {photos.map((photo, index) => (
           <Pressable
@@ -86,10 +85,16 @@ export function ProfileGallerySection({
 
 function createStyles(theme: Theme) {
   return StyleSheet.create({
+    // Same frame and title as the other profile sections (e.g. Future plans).
     container: {
       paddingHorizontal: theme.spacing.lg,
       paddingVertical: theme.spacing.xl,
+      backgroundColor: theme.colors.bg.surface,
       gap: theme.spacing.md,
+    },
+    title: {
+      ...textStyles.heading.lg,
+      color: theme.colors.text.primary,
     },
     grid: {
       flexDirection: 'row',

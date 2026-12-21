@@ -9,7 +9,7 @@
  *   `openModal` to the section's `EditModalKey`; a dispatch map renders the
  *   corresponding real edit modal (all modals shipped: 17.F7.3–17.F7.5).
  *
- * Non-editable sections (HeroBlock, VerifiedProfileSection, ProfileGallerySection)
+ * Non-editable sections (HeroBlock, VerifiedProfileSection)
  * render without pencil icons per scope decision documented in the phase PRD.
  *
  * The header shows: close X (goBack) left, full name + verified tick centre,
@@ -69,7 +69,6 @@ import { AddressSection } from '../../profile-sections/sections/AddressSection';
 import { SiblingsSection } from '../../profile-sections/sections/SiblingsSection';
 import { HeroBlock } from '../../profile-sections/sections/HeroBlock';
 import { VerifiedProfileSection } from '../../profile-sections/sections/VerifiedProfileSection';
-import { ProfileGallerySection } from '../../profile-sections/sections/ProfileGallerySection';
 import { AboutMeEditModal } from '../../profile-sections/sections/AboutMeEditModal';
 import { MarriageIntentionsEditModal } from '../../profile-sections/sections/MarriageIntentionsEditModal';
 import { FuturePlansEditModal } from '../../profile-sections/sections/FuturePlansEditModal';
@@ -437,13 +436,6 @@ export function MyProfileScreen(): React.ReactElement {
           >
             <FuturePlansSection profile={profileForSections} />
           </EditSectionRow>
-
-          {/* Non-editable: own gallery, always the owner's clear photos */}
-          <ProfileGallerySection
-            photos={ownGalleryPhotos}
-            sex={ownProfile.sex}
-            onExpired={galleryQuery.refetch}
-          />
 
           <EditSectionRow
             onEdit={() => handleOpenModal('personality')}

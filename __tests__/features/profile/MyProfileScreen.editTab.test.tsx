@@ -24,8 +24,9 @@ import { MyProfileScreen } from '@/features/profile/screens/MyProfileScreen';
 
 // ── Native module mocks ────────────────────────────────────────────────────────
 
+const mockOwnGallery: { data: unknown[] } = { data: [] };
 jest.mock('@/features/photos/api', () => ({
-  useGalleryQuery: () => ({ data: [], refetch: jest.fn() }),
+  useGalleryQuery: () => ({ data: mockOwnGallery.data, refetch: jest.fn() }),
 }));
 jest.mock('@/features/photos/components/GallerySection', () => ({
   GallerySection: () => null,
@@ -156,6 +157,23 @@ describe('(a) Edit tab renders without crashing', () => {
   it('renders the edit scroll container', () => {
     renderScreen();
     expect(screen.getByTestId('my-profile-edit-scroll')).toBeTruthy();
+  });
+
+  it('given own photos, then the Edit tab has no read-only photo grid (only the upload section)', () => {
+    mockOwnGallery.data = [
+      {
+        photo_id: 'p1',
+        is_main: true,
+        urls: { thumb: 'https://cdn/p1_thumb', card: 'https://cdn/p1_card', full: 'https://cdn/p1_full' },
+        expires_at: '2026-12-20T12:00:00Z',
+      },
+    ];
+    try {
+      renderScreen();
+      expect(screen.queryByTestId('profile-gallery-section')).toBeNull();
+    } finally {
+      mockOwnGallery.data = [];
+    }
   });
 });
 

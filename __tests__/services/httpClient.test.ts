@@ -142,6 +142,34 @@ describe('given a 200 response, when request<T> is called', () => {
 
 // ── Tests: 401 → silent refresh → retry succeeds ─────────────────────────
 
+describe('given a successful response with no body, when request<T> is called', () => {
+  it('then a 204 (e.g. the gallery DELETE) resolves undefined instead of throwing', async () => {
+    const noContent = {
+      ok: true,
+      status: 204,
+      json: jest.fn().mockRejectedValue(new SyntaxError('JSON Parse error: Unexpected end of input')),
+      text: jest.fn().mockResolvedValue(''),
+      headers: new Headers(),
+    } as unknown as Response;
+    fetchSpy.mockResolvedValueOnce(noContent);
+
+    await expect(request<void>({ method: 'DELETE', path: '/profile/gallery/p1' })).resolves.toBeUndefined();
+  });
+
+  it('then an empty 200 body resolves undefined', async () => {
+    const empty = {
+      ok: true,
+      status: 200,
+      json: jest.fn().mockRejectedValue(new SyntaxError('Unexpected end of input')),
+      text: jest.fn().mockResolvedValue('  '),
+      headers: new Headers(),
+    } as unknown as Response;
+    fetchSpy.mockResolvedValueOnce(empty);
+
+    await expect(request<void>({ method: 'POST', path: '/x' })).resolves.toBeUndefined();
+  });
+});
+
 describe('given a 401 then 200 after refresh, when request<T> is called', () => {
   it('then refreshes once, retries, and returns body', async () => {
     const successBody = { username: 'bob' };
