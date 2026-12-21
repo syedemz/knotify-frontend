@@ -1,0 +1,53 @@
+# EAS Build uses this file INSTEAD of .gitignore, so keep the two in step.
+# Intended differences: google-services.json is uploaded (app.json needs it;
+# git still ignores it), and .claude/ is left out.
+
+# Local helper scripts (not part of the project source)
+scripts/
+
+# Dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+
+# Native build artifacts
+android/
+ios/
+
+# Environment files
+.env
+.env.local
+.env.development
+.env.production
+
+# macOS
+.DS_Store
+
+# Jest coverage
+coverage/
+
+# TypeScript
+*.tsbuildinfo
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor
+.vscode/
+.idea/
+QA/*
+muzzscreenshots/*
+
+
+# EAS Build APK downloads
+builds/
+
+# Firebase Service Account private keys must never be uploaded.
+*firebase-adminsdk*.json
+
+# Not needed by the build
+/.claude/
