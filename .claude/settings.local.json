@@ -55,7 +55,8 @@
       "Bash(npm run *)",
       "Read(//c/Users/syede/.claude/agents/**)",
       "Bash(awk '{print $2}')",
-      "Bash(python *)"
+      "Bash(python *)",
+      "mcp__supabase__list_tables"
     ]
   },
   "enableAllProjectMcpServers": true,
