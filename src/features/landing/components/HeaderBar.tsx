@@ -65,7 +65,7 @@ export function HeaderBar(_props: HeaderBarProps): React.ReactElement {
     useNavigation<NativeStackNavigationProp<MarriageStackParamList>>();
 
   // ── Notifications state ──────────────────────────────────────────────────
-  const { data: notifications = [] } = useNotificationsQuery();
+  const { data: notifications = [], refetch: refetchNotifications } = useNotificationsQuery();
   const markAllRead = useMarkAllNotificationsReadMutation();
 
   const hasUnread = useMemo(
@@ -153,6 +153,7 @@ export function HeaderBar(_props: HeaderBarProps): React.ReactElement {
         visible={dropdownVisible}
         onClose={handleDropdownClose}
         notifications={notifications}
+        onPhotoExpired={refetchNotifications}
         anchorTop={headerBottom}
         testID="notifications-dropdown"
       />

@@ -8,29 +8,14 @@ import React from "react";
 import { render, screen } from "@testing-library/react-native";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { lightTheme, darkTheme } from "@/theme/theme";
+import {
+  PHOTO_CASES,
+  PHOTO_CASE_NAMES,
+  expectPhotoDrawn,
+  resetRenderedImages,
+} from "../../test-utils/photoCases";
 
-jest.mock("expo-image", () => {
-  const React = require("react");
-  const { View } = require("react-native");
-  return {
-    Image: ({
-      source,
-      style,
-      accessibilityLabel,
-    }: {
-      source: unknown;
-      style?: object;
-      accessibilityLabel?: string;
-    }) => (
-      <View
-        testID="expo-image"
-        style={style}
-        accessibilityLabel={accessibilityLabel}
-        accessibilityRole="image"
-      />
-    ),
-  };
-});
+jest.mock("expo-image", () => require("../../test-utils/photoCases").expoImageMock());
 
 import { Avatar } from "@/components/Avatar";
 
@@ -43,23 +28,26 @@ function renderWithTheme(ui: React.ReactElement) {
 }
 
 describe("Avatar", () => {
+  beforeEach(() => resetRenderedImages());
   afterEach(() => jest.restoreAllMocks());
 
-  describe("given uri prop", () => {
-    it("then renders the expo-image element", () => {
+  describe.each(PHOTO_CASE_NAMES)("given a %s display photo", (name) => {
+    it("then draws that picture at the small size", () => {
       renderWithTheme(
         <Avatar
-          uri="https://example.com/photo.jpg"
+          displayPhoto={PHOTO_CASES[name]}
+          sex="Female"
           accessibilityLabel="Aisha's photo"
         />,
       );
-      expect(screen.getByTestId("expo-image")).toBeTruthy();
+      expectPhotoDrawn(name, { sizes: ["thumb"] });
     });
 
     it("then does not render initials text", () => {
       renderWithTheme(
         <Avatar
-          uri="https://example.com/photo.jpg"
+          displayPhoto={PHOTO_CASES[name]}
+          sex="Female"
           initials="AK"
           accessibilityLabel="Aisha"
         />,
@@ -68,7 +56,20 @@ describe("Avatar", () => {
     });
   });
 
-  describe("given no uri (initials fallback)", () => {
+  describe("given the default picture and no known sex", () => {
+    it("then shows the initials instead of a blank circle", () => {
+      renderWithTheme(
+        <Avatar
+          displayPhoto={PHOTO_CASES.default}
+          initials="AK"
+          accessibilityLabel="Aisha"
+        />,
+      );
+      expect(screen.getByText("AK")).toBeTruthy();
+    });
+  });
+
+  describe("given no display photo (initials fallback)", () => {
     it("then renders the initials text", () => {
       renderWithTheme(
         <Avatar initials="AK" accessibilityLabel="Aisha Khan" />,

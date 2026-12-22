@@ -7,8 +7,10 @@
  *
  * Per architecture §11.2 row 1:
  * - "Continue with email" navigates to Page02EmailScreen.
- * - "Continue with Google" is intentionally a no-op (will be wired in a
- *   future feature).
+ * - "Continue with Google" signs in with Google. A new user continues at
+ *   Page 4 (Pages 2 and 3 do not apply); a user with an unfinished profile
+ *   resumes at their checkpoint; a complete profile lands in the app.
+ *   Closing the browser shows no error; a rejection shows its message.
  *
  * The language sheet delegates the RTL-reload flow entirely to
  * `LanguageProvider.setLocale()` — no Alert is shown here.
@@ -17,6 +19,7 @@
  */
 
 import React, { useState, useCallback } from "react";
+import { View } from "react-native";
 import { Globe } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
@@ -39,6 +42,7 @@ import { images } from "@/config/images";
 import { useLocale } from "@/state/i18n/LanguageProvider";
 import type { SupportedLocale } from "@/state/i18n/LanguageProvider";
 import type { OnboardingStackParamList } from "@/navigation/types";
+import { useGoogleContinue } from "../hooks/useGoogleContinue";
 
 type Props = NativeStackScreenProps<
   OnboardingStackParamList,
@@ -75,10 +79,7 @@ export function Page01WelcomeScreen({ navigation }: Props): React.JSX.Element {
     navigation.navigate("Page02EmailScreen");
   }, [navigation]);
 
-  // Intentional no-op per architecture §11.2 row 1 — Google sign-in wired in a future feature.
-  const handleContinueGoogle = useCallback(() => {
-    // no-op
-  }, []);
+  const google = useGoogleContinue(navigation);
 
   const handleLogIn = useCallback(() => {
     navigation.navigate("LoginScreen");
@@ -125,9 +126,17 @@ export function Page01WelcomeScreen({ navigation }: Props): React.JSX.Element {
             />
             <Button
               label={t("onboarding.welcome.continueGoogle")}
-              onPress={handleContinueGoogle}
+              onPress={google.start}
               variant="ghost"
+              loading={google.loading}
             />
+            {google.errorKey !== null && (
+              <View accessibilityRole="alert" testID="welcome-google-error">
+                <Text variant="body.sm" color="inverse" align="center">
+                  {t(google.errorKey)}
+                </Text>
+              </View>
+            )}
             <Row justify="center" gap="xs" align="center">
               <Text variant="body.sm" color="inverse">
                 {t("onboarding.welcome.returningUserPrompt")}

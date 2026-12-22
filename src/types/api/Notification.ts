@@ -5,6 +5,8 @@
  * @module types/api/Notification
  */
 
+import type { DisplayPhoto } from './DisplayPhoto';
+
 /**
  * Discriminant union of supported notification types.
  *
@@ -39,11 +41,11 @@ export interface AppNotification {
    */
   readonly actor_user_id: string;
   /**
-   * Optional URL of the actor's avatar photo.
-   *
-   * `null` when the actor has no photo (placeholder rendered instead).
+   * The actor's picture as decided by the server: FRIEND tier when the actor
+   * is currently a friend, otherwise PUBLIC. `{ kind: 'default' }` when the
+   * actor is unknown or deleted. Render it only through `UserPhoto`.
    */
-  readonly actor_photo_url: string | null;
+  readonly actor_display_photo: DisplayPhoto;
   /** Display name of the actor. May be empty when the backend has no name. */
   readonly actor_first_name: string;
   /**

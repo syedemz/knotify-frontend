@@ -5,7 +5,8 @@
     "region": "eu-central-1",
     "userPoolId": "eu-central-1_LpNtSxYGJ",
     "appClientId": "6kl07e1j0djddm6jh8jfopm474",
-    "appClientHasSecret": false
+    "appClientHasSecret": false,
+    "domain": "knotify-dev.auth.eu-central-1.amazoncognito.com"
   },
   "restApi": {
     "baseUrl": "https://d1q0ybua37gukq.cloudfront.net/v1",

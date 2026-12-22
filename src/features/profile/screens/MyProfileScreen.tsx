@@ -9,7 +9,7 @@
  *   `openModal` to the section's `EditModalKey`; a dispatch map renders the
  *   corresponding real edit modal (all modals shipped: 17.F7.3–17.F7.5).
  *
- * Non-editable sections (HeroBlock, VerifiedProfileSection, PhotoBlockSection)
+ * Non-editable sections (HeroBlock, VerifiedProfileSection)
  * render without pencil icons per scope decision documented in the phase PRD.
  *
  * The header shows: close X (goBack) left, full name + verified tick centre,
@@ -21,7 +21,7 @@
  * @module features/profile/screens/MyProfileScreen
  */
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, CheckCircle } from 'lucide-react-native';
@@ -41,11 +41,16 @@ import {
   LoadingState,
   EmptyState,
   SectionPencil,
+  Toast,
 } from '@/components';
 import { t } from '@/labels';
 import { ProfileScrollView } from '@/features/profile-sections';
 import type { DummyOverlay } from '@/types/DummyOverlay';
 import type { UserProfile } from '@/types/api/UserProfile';
+import { GallerySection } from '@/features/photos/components/GallerySection';
+import type { GalleryToast } from '@/features/photos/components/GallerySection';
+import { useGalleryQuery } from '@/features/photos/api';
+import { ownPhotoToDisplayPhoto, ownPhotosBlurredForOthers } from '@/Helper/photoSource';
 import { useOwnProfile } from '@/state/ownProfile/OwnProfileProvider';
 
 import { ShareProfileButton } from '../components/ShareProfileButton';
@@ -64,7 +69,6 @@ import { AddressSection } from '../../profile-sections/sections/AddressSection';
 import { SiblingsSection } from '../../profile-sections/sections/SiblingsSection';
 import { HeroBlock } from '../../profile-sections/sections/HeroBlock';
 import { VerifiedProfileSection } from '../../profile-sections/sections/VerifiedProfileSection';
-import { PhotoBlockSection } from '../../profile-sections/sections/PhotoBlockSection';
 import { AboutMeEditModal } from '../../profile-sections/sections/AboutMeEditModal';
 import { MarriageIntentionsEditModal } from '../../profile-sections/sections/MarriageIntentionsEditModal';
 import { FuturePlansEditModal } from '../../profile-sections/sections/FuturePlansEditModal';
@@ -162,12 +166,24 @@ export function MyProfileScreen(): React.ReactElement {
   const insets = useSafeAreaInsets();
   const { profile: ownProfile, status: ownStatus, refresh: refreshOwn } = useOwnProfile();
 
+  const galleryQuery = useGalleryQuery();
+  const ownGalleryPhotos = useMemo(
+    () => (galleryQuery.data ?? []).map(ownPhotoToDisplayPhoto),
+    [galleryQuery.data],
+  );
+
   const initialTab: TabKey =
     route.params?.initialTab === 'edit' ? 'edit' : 'preview';
 
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
   /** Which section's edit modal is currently open, or null if none. */
   const [openModal, setOpenModal] = useState<EditModalKey | null>(null);
+  /** Message from the gallery section, or null when no toast is showing. */
+  const [galleryToast, setGalleryToast] = useState<GalleryToast | null>(null);
+
+  const handleDismissToast = useCallback(() => {
+    setGalleryToast(null);
+  }, []);
 
   const handleClose = useCallback(() => {
     navigation.goBack();
@@ -228,6 +244,7 @@ export function MyProfileScreen(): React.ReactElement {
   };
 
   const profileForSections = ownProfile as UserProfile & DummyOverlay;
+  const blurredForOthers = ownPhotosBlurredForOthers(ownProfile);
 
   // ── Dispatch map: EditModalKey → () => ReactNode ───────────────────────────
   // All section modals are real components (stories 17.F7.3–17.F7.5).
@@ -366,7 +383,13 @@ export function MyProfileScreen(): React.ReactElement {
           testID="my-profile-preview-scroll"
           contentContainerStyle={{ paddingBottom: 120 }}
         >
-          <ProfileScrollView profile={profileForSections} viewer="self" />
+          <ProfileScrollView
+            profile={profileForSections}
+            viewer="self"
+            ownGallery={ownGalleryPhotos}
+            blurredForOthers={blurredForOthers}
+            onPhotoExpired={galleryQuery.refetch}
+          />
           <ShareProfileButton
             profile={profileSlice}
             variant="row-link"
@@ -379,7 +402,11 @@ export function MyProfileScreen(): React.ReactElement {
           contentContainerStyle={{ paddingBottom: 120 }}
         >
           {/* Non-editable: HeroBlock (no pencil per scope decision) */}
-          <HeroBlock profile={profileForSections} viewer="self" />
+          <HeroBlock
+            profile={profileForSections}
+            viewer="self"
+            blurredForOthers={blurredForOthers}
+          />
 
           {/* Editable sections — each wrapped with a SectionPencil overlay */}
           <EditSectionRow
@@ -409,9 +436,6 @@ export function MyProfileScreen(): React.ReactElement {
           >
             <FuturePlansSection profile={profileForSections} />
           </EditSectionRow>
-
-          {/* Non-editable: PhotoBlockSection (pencil-free — gallery deferred) */}
-          <PhotoBlockSection profile={profileForSections} />
 
           <EditSectionRow
             onEdit={() => handleOpenModal('personality')}
@@ -460,9 +484,18 @@ export function MyProfileScreen(): React.ReactElement {
 
           {/* Appearance + Account settings */}
           <AppearanceSection />
+          <GallerySection onToast={setGalleryToast} />
           <AccountSection />
         </ScrollView>
       )}
+
+      <Toast
+        visible={galleryToast !== null}
+        message={galleryToast?.message ?? ''}
+        tone={galleryToast?.tone}
+        duration={5000}
+        onDismiss={handleDismissToast}
+      />
     </View>
   );
 }

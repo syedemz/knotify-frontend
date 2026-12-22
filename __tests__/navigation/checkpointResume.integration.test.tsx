@@ -162,6 +162,7 @@ jest.mock('@/state/auth/AuthProvider', () => ({
     status: 'unauthenticated',
     session: null,
     profileComplete: false,
+    userSub: null,
     signIn: jest.fn(),
     signOut: jest.fn(),
     refresh: jest.fn(),
@@ -186,7 +187,6 @@ const SEED_DRAFT = {
   notificationPermissionStatus: null,
   locationPermissionStatus: null,
   phone_number: null,
-      faceSelfieUri: null,
   timestamps: { createdAt: '2026-07-23T00:00:00.000Z', updatedAt: '2026-07-23T00:00:00.000Z' },
 };
 
@@ -208,6 +208,8 @@ jest.mock('@/features/onboarding/hooks/useOnboardingDraft', () => ({
     setNotificationPermissionStatus: jest.fn(),
     setLocationPermissionStatus: jest.fn(),
     isLoading: false,
+    claimFor: jest.fn(),
+    ownerSub: null,
   }),
 }));
 

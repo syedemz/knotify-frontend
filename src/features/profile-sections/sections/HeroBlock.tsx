@@ -26,16 +26,17 @@ import {
   Text as RNText,
   View,
 } from 'react-native';
-import { Image as ExpoImage } from 'expo-image';
 import { CheckCircle } from 'lucide-react-native';
 
+import { t } from '@/labels';
 import { useTheme } from '@/theme';
 import { textStyles } from '@/theme/typography';
 import type { Theme } from '@/theme/theme';
 import type { PublicProfile } from '@/types/api/UserProfile';
 import type { DummyOverlay, ProfileViewer } from '@/types/DummyOverlay';
 import { hasNumber, hasText } from '../hasValue';
-import { resolvePhotoOrGenderPlaceholder } from '@/assets/dummyPhotoRegistry';
+import { UserPhoto } from '@/components/UserPhoto';
+import { heroPhotoSize, ownDisplayPhoto } from '@/Helper/photoSource';
 import { CountryFlag } from '@/components/CountryFlag';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -43,13 +44,24 @@ import { CountryFlag } from '@/components/CountryFlag';
 export interface HeroBlockProps {
   readonly profile: PublicProfile & DummyOverlay;
   readonly viewer: ProfileViewer;
+  /**
+   * Own preview only: shows the "Others see this blurred" badge on the
+   * photo. The caller decides (see `ownPhotosBlurredForOthers`).
+   *
+   * @default false
+   */
+  readonly blurredForOthers?: boolean;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
 const HERO_HEIGHT = Dimensions.get('window').height * 0.55;
 
-export function HeroBlock({ profile, viewer }: HeroBlockProps): React.ReactElement | null {
+export function HeroBlock({
+  profile,
+  viewer,
+  blurredForOthers = false,
+}: HeroBlockProps): React.ReactElement | null {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
@@ -58,10 +70,8 @@ export function HeroBlock({ profile, viewer }: HeroBlockProps): React.ReactEleme
     return null;
   }
 
-  const photoPath = profile.photos?.[0] ?? profile.photo_url ?? undefined;
-  // Fall back to the gender placeholder when no real photo exists — the user
-  // hasn't uploaded yet (real photo pipeline lands in a later phase).
-  const photoSource = resolvePhotoOrGenderPlaceholder(photoPath, profile.sex);
+  // Own surface: the owner's clear photo, or the active avatar.
+  const displayPhoto = ownDisplayPhoto(profile);
   const city = hasText(profile.current_residence_city)
     ? profile.current_residence_city.trim().toUpperCase()
     : null;
@@ -75,16 +85,19 @@ export function HeroBlock({ profile, viewer }: HeroBlockProps): React.ReactEleme
 
   return (
     <View style={styles.container} testID="hero-block">
-      {photoSource !== undefined ? (
-        <ExpoImage
-          source={photoSource}
-          style={styles.image}
-          contentFit="cover"
+      <View style={styles.image} testID="hero-image">
+        <UserPhoto
+          displayPhoto={displayPhoto}
+          sex={profile.sex}
+          size={heroPhotoSize(displayPhoto)}
           accessibilityLabel={`${profile.first_name ?? 'Profile'} photo`}
         />
-      ) : (
-        <View style={[styles.image, styles.imagePlaceholder]} />
-      )}
+        {blurredForOthers && (
+          <View style={styles.blurBadge} testID="hero-blurred-badge">
+            <RNText style={styles.chipLabel}>{t('profileGallery.blurredBadge')}</RNText>
+          </View>
+        )}
+      </View>
 
       {/* Single uniform scrim behind the bottom overlay. Previously a
           three-band fake gradient, which read as three visibly distinct
@@ -163,9 +176,6 @@ function createStyles(theme: Theme) {
       width: '100%',
       height: '100%',
     },
-    imagePlaceholder: {
-      backgroundColor: theme.colors.bg.input,
-    },
     scrim: {
       position: 'absolute',
       bottom: 0,
@@ -216,6 +226,15 @@ function createStyles(theme: Theme) {
       paddingHorizontal: theme.spacing.sm,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: 'rgba(255,255,255,0.35)',
+    },
+    blurBadge: {
+      position: 'absolute',
+      top: theme.spacing.lg,
+      right: theme.spacing.lg,
+      backgroundColor: theme.colors.bg.overlay,
+      borderRadius: theme.radii.pill,
+      paddingVertical: theme.spacing.xxs,
+      paddingHorizontal: theme.spacing.sm,
     },
     countryChip: {
       flexDirection: 'row',

@@ -36,7 +36,7 @@ export type AuthStackParamList = {
 /**
  * Route params for the `OnboardingStack` navigator.
  *
- * Keys 1–31 are typed against `OnboardingRouteName` imported from
+ * Keys 1–32 are typed against `OnboardingRouteName` imported from
  * `src/features/onboarding/pageMap.ts` — the single source of truth for the
  * numbered wizard flow. Adding or renaming a numbered route in `pageMap.ts`
  * is immediately reflected here via the mapped type.
@@ -47,8 +47,13 @@ export type AuthStackParamList = {
  * carries the captured selfie's `file://` URI as a required param.
  */
 export type OnboardingStackParamList = {
-  [K in OnboardingRouteName]: undefined;
+  [K in Exclude<OnboardingRouteName, 'PageIdDocumentScreen'>]: undefined;
 } & {
+  /**
+   * Identity-document page. `documentRequired` is set when the selfie step was
+   * refused with `document_required` and sent the user back here.
+   */
+  PageIdDocumentScreen: { documentRequired?: boolean } | undefined;
   Page32ConfirmSelfieScreen: { faceSelfieUri: string };
   /**
    * Sign-in path for returning users with an existing Cognito account.
@@ -128,6 +133,20 @@ export type ExploreStackParamList = {
 };
 
 // ---------------------------------------------------------------------------
+// Social Stack
+// ---------------------------------------------------------------------------
+
+/**
+ * Route params for the `SocialStack` nested navigator (story 18.F5.1).
+ *
+ * Screens:
+ * - `SocialHomeScreen` (initial) — Kashmir News | International News | Reels subtabs.
+ */
+export type SocialStackParamList = {
+  SocialHomeScreen: undefined;
+};
+
+// ---------------------------------------------------------------------------
 // Marriage Stack
 // ---------------------------------------------------------------------------
 
@@ -150,7 +169,7 @@ export type MarriageStackParamList = {
 /**
  * Route params for the `AppTabs` bottom-tab navigator.
  *
- * Tabs: `Marriage`, `Explore`, `Chat`, `Menu`.
+ * Tabs: `Marriage`, `Explore`, `Social`, `Chat`, `Menu`.
  * `Marriage` hosts a nested `MarriageStack` (story 17.F5.4); `Menu` hosts a
  * nested `MenuStack`; `Explore` hosts a nested `ExploreStack` (story 13.5);
  * `Chat` hosts a nested `ChatStack` (story 15.4).
@@ -158,6 +177,7 @@ export type MarriageStackParamList = {
 export type AppTabsParamList = {
   Marriage: NavigatorScreenParams<MarriageStackParamList>;
   Explore: NavigatorScreenParams<ExploreStackParamList>;
+  Social: NavigatorScreenParams<SocialStackParamList>;
   Chat: NavigatorScreenParams<ChatStackParamList>;
   Menu: NavigatorScreenParams<MenuStackParamList>;
 };

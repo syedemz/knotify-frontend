@@ -124,18 +124,6 @@ describe('buildPatchBody — AC (a): first-submit allowlist', () => {
 // ── AC (b): client-only fields are never included ────────────────────────────
 
 describe('buildPatchBody — AC (b): client-only fields excluded', () => {
-  it('given any draft, then photoPreviewUris is never in body', () => {
-    const draft = makeFullDraft({ photoPreviewUris: ['file://photo1.jpg'] });
-    const body = buildPatchBody(draft, { isRetry: false }) as Record<string, unknown>;
-    expect('photoPreviewUris' in body).toBe(false);
-  });
-
-  it('given any draft, then faceSelfieUri is never in body', () => {
-    const draft = makeFullDraft({ faceSelfieUri: 'mock://selfie.jpg' });
-    const body = buildPatchBody(draft, { isRetry: false }) as Record<string, unknown>;
-    expect('faceSelfieUri' in body).toBe(false);
-  });
-
   it('given any draft, then notificationPermissionStatus is never in body', () => {
     const draft = makeFullDraft({ notificationPermissionStatus: 'granted' });
     const body = buildPatchBody(draft, { isRetry: false }) as Record<string, unknown>;
@@ -174,6 +162,17 @@ describe('buildPatchBody — AC (b): client-only fields excluded', () => {
 });
 
 // ── AC (c): retry strips immutable fields ────────────────────────────────────
+
+describe('buildPatchBody — photos are not sent through PATCH /profile/me (story 18.F2.2)', () => {
+  it.each(['profile_image_keys', 'chosen_profile_avatar', 'photo_url'])(
+    'given a draft, then %s is never in body',
+    (key) => {
+      const draft = makeFullDraft();
+      const body = buildPatchBody(draft, { isRetry: false }) as Record<string, unknown>;
+      expect(key in body).toBe(false);
+    },
+  );
+});
 
 describe('buildPatchBody — AC (c): retry strips immutable fields', () => {
   /**
@@ -225,8 +224,6 @@ describe('buildPatchBody — AC (c): retry strips immutable fields', () => {
     'relation',
     'salary_range',
     'preferences',
-    'chosen_profile_avatar',
-    'photo_url',
   ];
 
   const immutableKeys = ALL_WRITABLE_KEYS.filter((k) => isImmutable(k));

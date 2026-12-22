@@ -183,6 +183,11 @@ describe('ChatListScreen — focus refetch', () => {
     renderScreen();
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['rooms'] });
   });
+
+  it('invalidates the friend profile queries on screen focus so a granted or removed photo permission shows up', () => {
+    renderScreen();
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['profile'] });
+  });
 });
 
 // ── AC (a): Room row rendered with correct room prop ─────────────────────────

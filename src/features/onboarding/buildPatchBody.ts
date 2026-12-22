@@ -6,9 +6,8 @@
  * draft, never performs I/O, and never reads from React state.
  *
  * **Allowlist semantics.** Only the keys listed in `WRITABLE_DRAFT_FIELDS` are
- * included in the body. Client-only fields (`photoPreviewUris`, `faceSelfieUri`,
- * `notificationPermissionStatus`, `locationPermissionStatus`, `lastCheckpoint`,
- * `currentPage`, `timestamps`, `schemaVersion`) are never included.
+ * included in the body. Client-only fields (`notificationPermissionStatus`,
+ * `locationPermissionStatus`, `lastCheckpoint`, `currentPage`, `timestamps`, `schemaVersion`) are never included.
  *
  * **Retry semantics.** When `isRetry === true`, every field for which
  * `isImmutable(field)` returns `true` is stripped from the body. This prevents
@@ -66,8 +65,6 @@ export type PatchBody = Partial<UserProfileWritable> & {
   readonly siblings?: readonly SerializedSibling[];
   /** S3 object key for the registration selfie, or absent when not yet uploaded. */
   readonly selfie_key?: string;
-  /** S3 object keys for profile gallery images, or absent when empty. */
-  readonly profile_image_keys?: readonly string[];
 };
 
 // ── Allowlist ─────────────────────────────────────────────────────────────────
@@ -121,8 +118,6 @@ const WRITABLE_DRAFT_FIELDS: ReadonlyArray<keyof UserProfileWritable> = [
   'relation',
   'salary_range',
   'preferences',
-  'chosen_profile_avatar',
-  'photo_url',
   // `email` and `phone_number` are writable but handled below separately.
 ] as const;
 
@@ -203,11 +198,6 @@ export function buildPatchBody(
   // ── selfie_key (top-level draft field, set after successful S3 upload) ─────
   if (draft.selfie_key !== null) {
     body['selfie_key'] = draft.selfie_key;
-  }
-
-  // ── profile_image_keys (top-level draft field, set after S3 uploads) ───────
-  if (draft.profile_image_keys.length > 0) {
-    body['profile_image_keys'] = draft.profile_image_keys;
   }
 
   return body as PatchBody;

@@ -207,14 +207,18 @@ jest.mock("@react-navigation/native", () => {
 
 // AppTabs now reads the real own-profile for the Menu tab avatar. Mock to
 // avoid pulling AuthProvider/Amplify into the Jest import chain.
+let mockOwnProfile: unknown = null;
 jest.mock("@/state/ownProfile/OwnProfileProvider", () => ({
   useOwnProfile: () => ({
-    profile: null,
+    profile: mockOwnProfile,
     status: "idle" as const,
     error: null,
     refresh: jest.fn(),
   }),
 }));
+
+// The Menu tab icon draws the own picture through UserPhoto; record what it draws.
+jest.mock("expo-image", () => require("../../test-utils/photoCases").expoImageMock());
 
 // FriendRequestSubscriptionListener (story 16.8) is mounted inside AppTabs.
 // Mock it so AppTabs tests do not pull in AppSync / auth / query clients.
@@ -267,6 +271,12 @@ jest.mock("@/features/notifications/api", () => ({
 import { AppTabs } from "@/navigation/AppTabs";
 import { t } from "@/labels";
 import { ThemeProvider } from "@/theme";
+import {
+  PHOTO_CASES,
+  PHOTO_CASE_NAMES,
+  expectPhotoDrawn,
+  resetRenderedImages,
+} from "../../test-utils/photoCases";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -511,7 +521,7 @@ describe("AppTabs — 17.F2.6 Explore tab dot", () => {
   it("given unread friend_request_accepted notification exists, when Explore tab icon renders, then dot is visible", () => {
     mockUseIncomingRequestsQuery.mockReturnValue({ data: [] });
     mockUseNotificationsQuery.mockReturnValue({
-      data: [{ notification_id: 'n1', type: 'friend_request_accepted', actor_user_id: 'u1', actor_photo_url: null, actor_first_name: 'Alice', room_id: null, created_at: '', read_at: null }],
+      data: [{ notification_id: 'n1', type: 'friend_request_accepted', actor_user_id: 'u1', actor_display_photo: { kind: 'default' }, actor_first_name: 'Alice', room_id: null, created_at: '', read_at: null }],
     });
     renderAppTabs();
     const { queryByTestId } = renderTabIcon("Explore");
@@ -529,10 +539,99 @@ describe("AppTabs — 17.F2.6 Explore tab dot", () => {
   it("given friend_request_accepted notification with read_at set, when Explore tab icon renders, then dot is NOT visible (already read)", () => {
     mockUseIncomingRequestsQuery.mockReturnValue({ data: [] });
     mockUseNotificationsQuery.mockReturnValue({
-      data: [{ notification_id: 'n1', type: 'friend_request_accepted', actor_user_id: 'u1', actor_photo_url: null, actor_first_name: 'Alice', room_id: null, created_at: '', read_at: '2026-12-03T00:00:00.000Z' }],
+      data: [{ notification_id: 'n1', type: 'friend_request_accepted', actor_user_id: 'u1', actor_display_photo: { kind: 'default' }, actor_first_name: 'Alice', room_id: null, created_at: '', read_at: '2026-12-03T00:00:00.000Z' }],
     });
     renderAppTabs();
     const { queryByTestId } = renderTabIcon("Explore");
     expect(queryByTestId("explore-tab-dot")).toBeNull();
+  });
+});
+
+// ── 18.F2.3: Menu tab icon picture ────────────────────────────────────────────
+
+describe("AppTabs — 18.F2.3 Menu tab icon picture (SELF tier)", () => {
+  const ownProfile = { user_id: "me", sex: "Female", avatar_active: false, avatar_key: null };
+
+  beforeEach(() => {
+    resetRenderedImages();
+    mockOwnProfile = null;
+    capturedTabBarProp = undefined;
+    Object.keys(capturedScreenOptions).forEach((k) => {
+      delete capturedScreenOptions[k];
+    });
+    mockUseRoomsQuery.mockReturnValue({ data: [] });
+    mockUseIncomingRequestsQuery.mockReturnValue({ data: [] });
+    mockUseNotificationsQuery.mockReturnValue({ data: [] });
+  });
+  afterAll(() => {
+    mockOwnProfile = null;
+  });
+
+  it.each(PHOTO_CASE_NAMES)("given a %s display_photo, then the Menu icon draws it at thumb size", (name) => {
+    mockOwnProfile = { ...ownProfile, display_photo: PHOTO_CASES[name] };
+    renderAppTabs();
+    renderTabIcon("Menu");
+    expectPhotoDrawn(name, { sizes: ["thumb"] });
+  });
+
+  it("given the avatar is active, then the Menu icon draws the avatar instead of the clear photo", () => {
+    mockOwnProfile = {
+      ...ownProfile,
+      display_photo: PHOTO_CASES.clear,
+      avatar_active: true,
+      avatar_key: "female3",
+    };
+    renderAppTabs();
+    renderTabIcon("Menu");
+    expectPhotoDrawn("avatar");
+  });
+
+  it("given the own profile has not loaded, then the Menu icon draws no picture", () => {
+    renderAppTabs();
+    const { queryByTestId } = renderTabIcon("Menu");
+    expect(queryByTestId("expo-image")).toBeNull();
+  });
+});
+
+// ── 18.F5.1: Social tab ───────────────────────────────────────────────────────
+
+describe("AppTabs — 18.F5.1 Social tab", () => {
+  beforeEach(() => {
+    capturedTabBarProp = undefined;
+    Object.keys(capturedScreenOptions).forEach((k) => {
+      delete capturedScreenOptions[k];
+    });
+    mockUseRoomsQuery.mockReturnValue({ data: [] });
+    mockUseIncomingRequestsQuery.mockReturnValue({ data: [] });
+    mockUseNotificationsQuery.mockReturnValue({ data: [] });
+  });
+
+  it("given AppTabs renders, then Social sits between Explore and Chat in a five-tab bar", () => {
+    renderAppTabs();
+    expect(Object.keys(capturedScreenOptions)).toEqual([
+      "Marriage",
+      "Explore",
+      "Social",
+      "Chat",
+      "Menu",
+    ]);
+  });
+
+  it("given AppTabs renders, then the Social tab is labelled with nav.tabs.social", () => {
+    renderAppTabs();
+    expect(capturedScreenOptions["Social"].tabBarLabel).toBe(t("nav.tabs.social"));
+  });
+
+  it("given the Social tab icon renders, then it carries no badge or dot", () => {
+    renderAppTabs();
+    const { queryByTestId } = renderTabIcon("Social");
+    expect(queryByTestId("chat-tab-badge")).toBeNull();
+    expect(queryByTestId("explore-tab-dot")).toBeNull();
+  });
+
+  it("given the Social tab is focused, then the tab bar stays visible (never collapses)", () => {
+    renderAppTabs();
+    const bar = capturedTabBarProp!(makeTabBarProps("Social"));
+    expect(bar).not.toBeNull();
   });
 });

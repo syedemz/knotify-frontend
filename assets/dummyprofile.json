@@ -13,6 +13,7 @@
   "religious_level": "Practicing",
   "chosen_profile_avatar": null,
   "photo_url": "assets/male/Male1.png",
+  "display_photo": { "kind": "default" },
   "college_name": "Universität Mannheim",
   "current_residence_city": "Mannheim",
   "current_residence_country": "Germany",

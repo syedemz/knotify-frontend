@@ -61,7 +61,6 @@ async function renderWithSex(sex: 'Male' | 'Female' | null, saved?: 'Male' | 'Fe
     notificationPermissionStatus: null,
     locationPermissionStatus: null,
     phone_number: null,
-    faceSelfieUri: null,
     selfie_key: null,
     profile_image_keys: [],
     timestamps: { createdAt: '', updatedAt: '' },

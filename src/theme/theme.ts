@@ -72,6 +72,8 @@ export const lightColors = {
     chip: palette.gray300,
     premium: palette.brandGoldBg,
     overlay: palette.overlay,
+    // Full-screen photo viewer backdrop (same in both modes).
+    viewer: palette.black,
   },
   text: {
     primary: palette.black,
@@ -113,6 +115,8 @@ export const darkColors = {
     chip: palette.bgElevatedDark,
     premium: palette.brandGoldBgDark,
     overlay: palette.overlay,
+    // Full-screen photo viewer backdrop (same in both modes).
+    viewer: palette.black,
   },
   text: {
     primary: palette.textPrimaryDark,

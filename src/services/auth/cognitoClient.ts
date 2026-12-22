@@ -18,6 +18,7 @@ import {
   confirmSignUp as amplifyConfirmSignUp,
   signIn as amplifySignIn,
   signOut as amplifySignOut,
+  signInWithRedirect,
   fetchAuthSession,
   type SignUpOutput,
   type ConfirmSignUpOutput,
@@ -27,6 +28,14 @@ import {
 import { env } from '@/config/env';
 import { ensureAmplifyConfigured } from '@/services/amplify/amplifyConfig';
 import { secureStorage } from './secureStorage';
+import {
+  GoogleSignInError,
+  isCancelMessage,
+  isLinkingRetryMessage,
+  logGoogleSignInError,
+  parseGoogleRejectionCode,
+  type GoogleSignInOutcome,
+} from './googleSignIn';
 
 // ── Public API types ──────────────────────────────────────────────────────
 
@@ -176,19 +185,66 @@ async function signIn(input: SignInInput): Promise<SignInOutput> {
 
   // Persist tokens immediately so httpClient can inject them on the next call.
   if (output.isSignedIn) {
-    const tokens = await extractTokens();
-    if (tokens !== null) {
-      await secureStorage.setAccessToken(tokens.accessToken);
-      // refreshToken is optional in SessionTokens because Amplify manages it
-      // internally. When present after sign-in, we persist it explicitly.
-      if (tokens.refreshToken !== undefined) {
-        await secureStorage.setRefreshToken(tokens.refreshToken);
-      }
-      await secureStorage.setIdToken(tokens.idToken);
-    }
+    await persistCurrentSessionTokens();
   }
 
   return output;
+}
+
+/**
+ * Signs a user in with Google through the Cognito hosted domain (system
+ * browser tab, authorization-code flow).
+ *
+ * The backend links a Google login to an existing e-mail account on the first
+ * attempt and Cognito fails that attempt once, so a failure matching
+ * {@link isLinkingRetryMessage} is retried a single time. Every other error,
+ * and a second failure, is thrown. Closing the browser resolves to
+ * `'cancelled'`.
+ *
+ * @returns `'signedIn'` with tokens stored, or `'cancelled'`.
+ * @throws {GoogleSignInError} With the backend rejection `code` when the
+ *   pre sign-up trigger refused the login, otherwise `code: null`.
+ */
+async function signInWithGoogle(): Promise<GoogleSignInOutcome> {
+  if (env.isMockAuth) {
+    const mockTokens = makeMockTokens('mock-google-user');
+    await secureStorage.setAccessToken(mockTokens.accessToken);
+    await secureStorage.setRefreshToken(mockTokens.refreshToken!);
+    await secureStorage.setIdToken(mockTokens.idToken);
+    return 'signedIn';
+  }
+  ensureAmplifyConfigured();
+  try {
+    return await attemptGoogleSignIn();
+  } catch (firstError) {
+    if (!isLinkingRetryMessage(errorText(firstError))) {
+      return handleGoogleFailure(firstError);
+    }
+    try {
+      return await attemptGoogleSignIn();
+    } catch (secondError) {
+      return handleGoogleFailure(secondError);
+    }
+  }
+}
+
+async function attemptGoogleSignIn(): Promise<GoogleSignInOutcome> {
+  // SELECT_ACCOUNT asks Google for its account chooser, so a different account
+  // can be picked after signing out. It also skips Amplify's "already signed in" check.
+  await signInWithRedirect({ provider: 'Google', options: { prompt: 'SELECT_ACCOUNT' } });
+  await persistCurrentSessionTokens();
+  return 'signedIn';
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function handleGoogleFailure(error: unknown): GoogleSignInOutcome {
+  const message = errorText(error);
+  logGoogleSignInError(isCancelMessage(message) ? 'cancel' : 'failure', message);
+  if (isCancelMessage(message)) return 'cancelled';
+  throw new GoogleSignInError(message, parseGoogleRejectionCode(message));
 }
 
 /**
@@ -264,6 +320,19 @@ function makeMockTokens(username: string): Required<SessionTokens> {
 
 // ── Private helpers ───────────────────────────────────────────────────────
 
+/** Stores the tokens of the session Amplify currently holds (after password or Google sign-in). */
+async function persistCurrentSessionTokens(): Promise<void> {
+  const tokens = await extractTokens();
+  if (tokens === null) return;
+  await secureStorage.setAccessToken(tokens.accessToken);
+  // refreshToken is optional in SessionTokens because Amplify manages it
+  // internally. When present after sign-in, we persist it explicitly.
+  if (tokens.refreshToken !== undefined) {
+    await secureStorage.setRefreshToken(tokens.refreshToken);
+  }
+  await secureStorage.setIdToken(tokens.idToken);
+}
+
 /**
  * Extracts `SessionTokens` from the current Amplify auth session.
  *
@@ -311,6 +380,7 @@ export const cognitoClient = {
   signUp,
   confirmSignUp,
   signIn,
+  signInWithGoogle,
   signOut,
   refreshSession,
 } as const;

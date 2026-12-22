@@ -93,10 +93,11 @@ export function FriendsListScreen(): React.ReactElement {
           label={fullName}
           leading={
             <Avatar
-              uri={item.photo_url ?? ''}
+              displayPhoto={item.display_photo}
               size="md"
               accessibilityLabel={fullName}
-              fallbackSex={item.sex}
+              sex={item.sex}
+              onExpired={refetch}
             />
           }
           onPress={() => handleRowPress(item.user_id)}
@@ -105,7 +106,7 @@ export function FriendsListScreen(): React.ReactElement {
         />
       );
     },
-    [handleRowPress],
+    [handleRowPress, refetch],
   );
 
   const keyExtractor = useCallback((item: Friend) => item.user_id, []);

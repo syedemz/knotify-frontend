@@ -1,439 +1,189 @@
 /**
- * Page 28 — Profile photos with S3 upload integration.
+ * Page 28 — Photos or avatar.
  *
- * Renders a 6-tile flex-wrap grid. Each tile is a `PhotoTile` component that
- * is overlaid with upload-state chrome (spinner, retry button) managed via
- * per-tile `TileState`.
+ * Everything shown here comes from the server (`GET /profile/gallery` and
+ * `GET /profile/photo-settings`), so closing and reopening the app restores
+ * the page. The draft stores nothing about photos.
  *
- * Per-tile state machine:
- * - `empty`     — no image selected; tap opens picker.
- * - `uploading` — image picked; upload in-flight; tile shows spinner overlay.
- * - `uploaded`  — upload succeeded; `objectKey` persisted in draft.
- * - `failed`    — upload failed; tile shows the local image + retry button;
- *                 errorCode drives a toast message.
- *
- * Continue gate: disabled while ANY tile is `uploading` or `failed`.
- *
- * Draft integration:
- * - On upload success  → push `objectKey` into `draft.profile_image_keys`.
- * - On tile removal    → splice the `objectKey` from `draft.profile_image_keys`.
- * - `photoPreviewUris` is kept in sync for display (unchanged behaviour).
- * - No S3 delete call on removal — orphaned keys are GC'd by lifecycle rule F1.4.
+ * Rules:
+ * - Up to 6 photos, one marked "Main profile photo". Two visibility toggles sit
+ *   under the grid, both off.
+ * - Instead of photos the user may choose an avatar. Choosing one while photos
+ *   exist asks first, because the server then deletes the photos (during
+ *   registration the same `PATCH /profile/photo-settings` call does both).
+ *   Uploading a photo while an avatar is chosen clears the avatar (server side,
+ *   when the photo is completed).
+ * - Continue is allowed with photos, an avatar or neither. It is blocked only
+ *   while an upload is running or failed, or the server is saving a change.
+ * - Photos and avatars both need the sex saved on the server first.
  *
  * @module features/onboarding/screens/Page28PhotosScreen
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, ScrollView, StyleSheet, View } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { Button, Heading, Screen, Text, Toast, WizardFooter, WizardHeader } from '@/components';
 import { t } from '@/labels';
-import { requestMediaLibraryPermission } from '@/services/permissions';
-import { uploadPhoto } from '@/services/uploads/photoUpload';
-import { PhotoUploadError } from '@/types/PhotoUploadError';
-import type { PhotoUploadErrorCode } from '@/types/PhotoUploadError';
 import { useTheme } from '@/theme';
 import type { Theme } from '@/theme/theme';
-import { useOnboardingDraft } from '../hooks/useOnboardingDraft';
-import { PhotoTile } from '../components/PhotoTile';
+import type { OnboardingStackParamList } from '@/navigation/types';
+import type { PhotoSettingsPatch } from '@/types/api/DisplayPhoto';
+import {
+  useDeletePhotoMutation,
+  useGalleryQuery,
+  usePhotoSettingsQuery,
+  useSetMainPhotoMutation,
+  useUpdatePhotoSettingsMutation,
+} from '@/features/photos/api';
+import { AvatarPickerGrid } from '@/features/photos/components/AvatarPickerGrid';
+import { PhotoGrid } from '@/features/photos/components/PhotoGrid';
+import { PhotoVisibilityToggles } from '@/features/photos/components/PhotoVisibilityToggles';
+import { useEnsureMainPhoto } from '@/features/photos/useEnsureMainPhoto';
+import { usePhotoUploader } from '@/features/photos/usePhotoUploader';
 import { SexSaveStatus } from '../components/SexSaveStatus';
 import { useEnsureSexSaved } from '../hooks/useEnsureSexSaved';
-import type { OnboardingStackParamList } from '@/navigation/types';
-
-// ── Constants ─────────────────────────────────────────────────────────────────
-
-/** Total number of photo tiles to render in the grid. */
-const TILE_COUNT = 6;
-
-/** Size of each tile in logical pixels. 3 tiles per row on standard widths. */
-const TILE_SIZE = 108;
-
-/** Image picker options per AC. */
-const PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
-  mediaTypes: 'images' as ImagePicker.MediaType,
-  allowsEditing: true,
-  aspect: [1, 1],
-  quality: 0.8,
-};
-
-// ── Types ─────────────────────────────────────────────────────────────────────
+import { useOnboardingDraft } from '../hooks/useOnboardingDraft';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'Page28PhotosScreen'>;
 
 /**
- * Per-tile upload state discriminated union.
- *
- * - `empty`     — no image selected.
- * - `uploading` — image picked and upload is in-flight.
- * - `uploaded`  — upload succeeded; `objectKey` is the S3 key.
- * - `failed`    — upload failed; `errorCode` identifies the failure mode.
- */
-export type TileState =
-  | { kind: 'empty' }
-  | { kind: 'uploading'; localUri: string }
-  | { kind: 'uploaded'; localUri: string; objectKey: string }
-  | { kind: 'failed'; localUri: string; errorCode: PhotoUploadErrorCode };
-
-/** Initial value for every tile slot. */
-const EMPTY_TILE: TileState = { kind: 'empty' };
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-/**
- * Maps a `PhotoUploadErrorCode` to a user-facing toast message string.
- *
- * @param code - The upload error code from `PhotoUploadError`.
- * @returns The localised error message.
- */
-function uploadErrorLabel(code: PhotoUploadErrorCode): string {
-  switch (code) {
-    case 'presign_failed':
-      return t('onboarding.photos.uploadError_presign_failed');
-    case 's3_put_failed':
-      return t('onboarding.photos.uploadError_s3_put_failed');
-    case 'file_too_large':
-      return t('onboarding.photos.uploadError_file_too_large');
-    case 'sex_not_configured':
-      return t('onboarding.photos.uploadError_sex_not_configured');
-    case 'image_conversion_failed':
-      return t('onboarding.photos.uploadError_image_conversion_failed');
-  }
-}
-
-// ── Component ─────────────────────────────────────────────────────────────────
-
-/**
- * Onboarding page 28: photo grid (6 tiles) with S3 upload integration.
- *
- * Photos are uploaded immediately on pick. The Continue button is gated until
- * every picked tile is in the `uploaded` state (or `empty`).
+ * Onboarding page 28: photo grid, visibility toggles and avatar choice.
  */
 export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const { getDraft, advance, setPhotoPreviewUris, setProfileImageKeys } = useOnboardingDraft();
+  const { getDraft, advance } = useOnboardingDraft();
+  const sex = getDraft().fields.sex ?? null;
 
-  // The presign picks the S3 bucket from the sex stored on the backend, so the
-  // pickers stay disabled until the early sex PATCH has succeeded.
+  // The server picks the bucket from the stored sex, so photos and avatars
+  // stay disabled until the early sex PATCH has succeeded.
   const sexSave = useEnsureSexSaved();
-  const uploadsAllowed = sexSave.status === 'saved';
+  const serverReady = sexSave.status === 'saved';
 
-  // ── Local state ──────────────────────────────────────────────────────────────
+  const galleryQuery = useGalleryQuery();
+  const settingsQuery = usePhotoSettingsQuery();
+  const deletePhoto = useDeletePhotoMutation();
+  const setMain = useSetMainPhotoMutation();
+  const updateSettings = useUpdatePhotoSettingsMutation();
+  const uploader = usePhotoUploader();
 
-  /**
-   * Per-tile upload state. Array is always exactly `TILE_COUNT` elements.
-   * Index maps to tile position (0-based).
-   */
-  const [tiles, setTiles] = useState<TileState[]>(
-    () => Array.from({ length: TILE_COUNT }, () => EMPTY_TILE),
-  );
+  const photos = useMemo(() => galleryQuery.data ?? [], [galleryQuery.data]);
+  const settings = settingsQuery.data;
+  const loading = galleryQuery.isPending || settingsQuery.isPending;
+  const loadFailed = galleryQuery.isError || settingsQuery.isError;
+  const ready = !loading && !loadFailed;
+  const avatarActive = settings?.avatar_active === true && settings.avatar_key !== null;
+  const avatarKey = avatarActive ? settings.avatar_key : null;
+  const hasPhotos = photos.length > 0;
 
-  /**
-   * Whether media library permission has been explicitly denied.
-   */
-  const [permissionDenied, setPermissionDenied] = useState(false);
+  useEnsureMainPhoto(photos);
 
-  /**
-   * Toast state: an error message to show, or null when no toast is active.
-   */
+  const [avatarOpen, setAvatarOpen] = useState(false);
+  const [photosRequested, setPhotosRequested] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // ── Mount-time rehydration ───────────────────────────────────────────────────
-
-  const initializedRef = useRef(false);
-
   useEffect(() => {
-    if (initializedRef.current) return;
-    initializedRef.current = true;
+    if (avatarActive) setAvatarOpen(true);
+  }, [avatarActive]);
 
-    const draft = getDraft();
+  const showPhotoBlock = !avatarActive || photosRequested;
+  const showAvatarSection = serverReady && (sex === 'Male' || sex === 'Female');
+  const avatarExpanded = avatarOpen || (avatarActive && !photosRequested);
 
-    // Rehydrate from draft: map each stored objectKey back to an `uploaded`
-    // tile (using the objectKey as a placeholder URI since the real local URI
-    // is not persisted across sessions).
-    const keys = draft.profile_image_keys;
-    if (keys.length > 0) {
-      setTiles((prev) => {
-        const next = [...prev];
-        keys.forEach((objectKey, i) => {
-          if (i < TILE_COUNT) {
-            // Use objectKey as a stable display URI for rehydrated tiles.
-            next[i] = { kind: 'uploaded', localUri: objectKey, objectKey };
-          }
-        });
-        return next;
+  const saving = deletePhoto.isPending || setMain.isPending || updateSettings.isPending;
+  const continueDisabled = uploader.pending.length > 0 || saving;
+  const message = toastMessage ?? uploader.errorMessage;
+
+  const dismissToast = useCallback((): void => {
+    setToastMessage(null);
+    uploader.clearError();
+  }, [uploader]);
+
+  const handleRemove = useCallback(
+    (photoId: string): void => {
+      deletePhoto.mutate(photoId, {
+        onError: () => setToastMessage(t('onboarding.photos.deleteFailed')),
       });
-    } else if (draft.photoPreviewUris.length > 0) {
-      // Legacy: draft has local URIs but no object keys (pre-upload era).
-      // Treat these as `failed` to force re-upload on this session.
-      setTiles((prev) => {
-        const next = [...prev];
-        draft.photoPreviewUris.forEach((uri, i) => {
-          if (i < TILE_COUNT) {
-            next[i] = { kind: 'failed', localUri: uri, errorCode: 's3_put_failed' };
-          }
-        });
-        return next;
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ── Draft sync helper ────────────────────────────────────────────────────────
-
-  /**
-   * Syncs `tiles` to both draft fields:
-   * - `photoPreviewUris` — all non-empty localUris (for display).
-   * - `profile_image_keys` — only objectKeys from `uploaded` tiles.
-   *
-   * Called after every tiles mutation.
-   *
-   * @param nextTiles - The updated tile state array.
-   */
-  const syncDraft = useCallback(
-    (nextTiles: TileState[]): void => {
-      const uris = nextTiles
-        .filter((t): t is Extract<TileState, { localUri: string }> => t.kind !== 'empty')
-        .map((t) => t.localUri);
-
-      const keys = nextTiles
-        .filter((t): t is Extract<TileState, { objectKey: string }> => t.kind === 'uploaded')
-        .map((t) => t.objectKey);
-
-      setPhotoPreviewUris(uris);
-      setProfileImageKeys(keys);
     },
-    [setPhotoPreviewUris, setProfileImageKeys],
+    [deletePhoto],
   );
 
-  /**
-   * Set inside `setTiles` updaters when the draft must be re-synced. Updaters
-   * run during render, so they must not update the OnboardingDraftProvider
-   * themselves (React: "Cannot update a component while rendering a different
-   * component"). The effect below performs the sync after the commit instead.
-   */
-  const draftSyncPendingRef = useRef(false);
-
-  useEffect(() => {
-    if (!draftSyncPendingRef.current) return;
-    draftSyncPendingRef.current = false;
-    syncDraft(tiles);
-  }, [tiles, syncDraft]);
-
-  // ── Picker logic ─────────────────────────────────────────────────────────────
-
-  /**
-   * Opens the image picker and returns the selected asset, or `null` on cancel.
-   */
-  const openPicker = useCallback(async (): Promise<ImagePicker.ImagePickerAsset | null> => {
-    const result = await ImagePicker.launchImageLibraryAsync(PICKER_OPTIONS);
-    if (result.canceled) {
-      return null;
-    }
-    return result.assets[0] ?? null;
-  }, []);
-
-  // ── Upload logic ─────────────────────────────────────────────────────────────
-
-  /**
-   * Initiates an upload for the asset at `tileIndex`.
-   * Sets tile to `uploading`, then `uploaded` or `failed` on completion.
-   *
-   * @param tileIndex - 0-based index of the tile to upload.
-   * @param asset     - The image picker asset whose URI will be uploaded.
-   */
-  const startUpload = useCallback(
-    async (tileIndex: number, asset: ImagePicker.ImagePickerAsset): Promise<void> => {
-      const localUri = asset.uri;
-      const fileName = asset.fileName ?? `photo_${Date.now()}.jpg`;
-
-      // Transition tile to uploading.
-      setTiles((prev) => {
-        const next = [...prev];
-        next[tileIndex] = { kind: 'uploading', localUri };
-        return next;
+  const handleSetMain = useCallback(
+    (photoId: string): void => {
+      setMain.mutate(photoId, {
+        onError: () => setToastMessage(t('onboarding.photos.mainFailed')),
       });
-
-      try {
-        const objectKey = await uploadPhoto({ uri: localUri, fileName }, 'profile_image');
-
-        setTiles((prev) => {
-          const next = [...prev];
-          next[tileIndex] = { kind: 'uploaded', localUri, objectKey };
-          draftSyncPendingRef.current = true;
-          return next;
-        });
-      } catch (err) {
-        const errorCode: PhotoUploadErrorCode =
-          err instanceof PhotoUploadError ? err.code : 's3_put_failed';
-
-        setTiles((prev) => {
-          const next = [...prev];
-          next[tileIndex] = { kind: 'failed', localUri, errorCode };
-          draftSyncPendingRef.current = true;
-          return next;
-        });
-
-        setToastMessage(uploadErrorLabel(errorCode));
-      }
     },
-    [],
+    [setMain],
   );
 
-  // ── Tile press handlers ───────────────────────────────────────────────────────
+  const handleVisibilityChange = useCallback(
+    (patch: PhotoSettingsPatch): void => {
+      updateSettings.mutate(patch, {
+        onError: () => setToastMessage(t('onboarding.photos.settingsFailed')),
+      });
+    },
+    [updateSettings],
+  );
 
-  /**
-   * Handles a press on a tile body (empty or filled/uploaded).
-   *
-   * For an **empty** tile: requests permission, opens picker, starts upload.
-   * For a **filled** (`uploaded`) tile: opens picker, replaces the existing
-   * entry and starts a new upload. The old `objectKey` is removed immediately
-   * (the tile transitions through `uploading` before writing a new key).
-   *
-   * @param index - 0-based tile index.
-   */
-  const handleTilePress = useCallback(
-    async (index: number): Promise<void> => {
-      const tile = tiles[index];
-      if (tile === undefined) return;
-      if (!uploadsAllowed) return;
+  const applyAvatar = useCallback(
+    (key: string): void => {
+      updateSettings.mutate(
+        { avatar_key: key, avatar_active: true },
+        {
+          onSuccess: () => setPhotosRequested(false),
+          onError: () => setToastMessage(t('onboarding.photos.avatarFailed')),
+        },
+      );
+    },
+    [updateSettings],
+  );
 
-      // Prevent interaction while uploading.
-      if (tile.kind === 'uploading') return;
-
-      const isFilled = tile.kind === 'uploaded';
-
-      if (!isFilled) {
-        const status = await requestMediaLibraryPermission();
-        if (status === 'denied') {
-          setPermissionDenied(true);
-          return;
-        }
-        if (status !== 'granted') {
-          return;
-        }
-      }
-
-      const asset = await openPicker();
-      if (asset === null) {
+  const handleSelectAvatar = useCallback(
+    (key: string): void => {
+      if (key === avatarKey) return;
+      if (!hasPhotos) {
+        applyAvatar(key);
         return;
       }
-
-      await startUpload(index, asset);
+      Alert.alert(
+        t('onboarding.photos.avatarConfirmTitle'),
+        t('onboarding.photos.avatarConfirmMessage'),
+        [
+          { text: t('onboarding.photos.cancel'), style: 'cancel' },
+          {
+            text: t('onboarding.photos.avatarConfirmAction'),
+            style: 'destructive',
+            onPress: () => applyAvatar(key),
+          },
+        ],
+      );
     },
-    [tiles, uploadsAllowed, openPicker, startUpload],
+    [avatarKey, hasPhotos, applyAvatar],
   );
-
-  /**
-   * Handles a tap on the "×" remove badge.
-   *
-   * Splices the tile back to `empty` and removes the `objectKey` from the draft.
-   * No S3 delete — orphaned objects are GC'd by the lifecycle rule in backend F1.4.
-   *
-   * @param index - 0-based tile index to remove.
-   */
-  const handleRemove = useCallback(
-    (index: number): void => {
-      setTiles((prev) => {
-        const next = [...prev];
-        next[index] = EMPTY_TILE;
-        // Compact: shift all subsequent non-empty tiles up to fill the gap.
-        const compacted: TileState[] = next.filter((t) => t.kind !== 'empty');
-        while (compacted.length < TILE_COUNT) {
-          compacted.push(EMPTY_TILE);
-        }
-        draftSyncPendingRef.current = true;
-        return compacted;
-      });
-    },
-    [],
-  );
-
-  /**
-   * Retries the upload for a tile that is currently in the `failed` state.
-   *
-   * @param index - 0-based tile index to retry.
-   */
-  const handleRetry = useCallback(
-    async (index: number): Promise<void> => {
-      const tile = tiles[index];
-      if (tile === undefined || tile.kind !== 'failed' || !uploadsAllowed) return;
-
-      const localUri = tile.localUri;
-      await startUpload(index, {
-        uri: localUri,
-        mimeType: 'image/jpeg',
-        fileName: `photo_retry_${Date.now()}.jpg`,
-        // ImagePickerAsset minimum shape required by startUpload.
-        width: 0,
-        height: 0,
-        type: 'image',
-        base64: null,
-        exif: null,
-      } as ImagePicker.ImagePickerAsset);
-    },
-    [tiles, uploadsAllowed, startUpload],
-  );
-
-  // ── Continue handler ─────────────────────────────────────────────────────────
 
   const handleContinue = useCallback((): void => {
     advance(29);
     navigation.navigate('Page29PhoneScreen');
   }, [advance, navigation]);
 
-  /**
-   * Opens OS settings for granting photo access.
-   */
   const handleOpenSettings = useCallback((): void => {
-    setPermissionDenied(false);
     void Linking.openSettings();
   }, []);
 
-  // ── Derived values ───────────────────────────────────────────────────────────
-
-  const hasAnyUploaded = tiles.some((t) => t.kind === 'uploaded');
-  const hasUploading = tiles.some((t) => t.kind === 'uploading');
-  const hasFailed = tiles.some((t) => t.kind === 'failed');
-
-  /**
-   * Continue button is disabled when:
-   * - No images are uploaded (nothing to submit).
-   * - Any tile is uploading (wait for completion).
-   * - Any tile has failed (must retry or remove before proceeding).
-   */
-  const continueDisabled = !hasAnyUploaded || hasUploading || hasFailed;
-
-  const continueLabel = hasAnyUploaded
-    ? t('onboarding.photos.continueLabel')
-    : t('onboarding.photos.addPhotosLabel');
-
-  /**
-   * Derive the URI array and per-tile states for rendering.
-   */
-  const tileUris = useMemo(
-    (): (string | undefined)[] =>
-      tiles.map((tile) =>
-        tile.kind === 'empty' ? undefined : tile.localUri,
-      ),
-    [tiles],
-  );
-
-  // ── Render ───────────────────────────────────────────────────────────────────
+  const toggleAvatarSection = useCallback((): void => setAvatarOpen((open) => !open), []);
 
   return (
     <Screen paddingX="lg">
       <WizardHeader currentPage={28} onBack={() => navigation.goBack()} />
 
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <Heading variant="display.md" color="primary">
           {t('onboarding.photos.title')}
         </Heading>
-
-        <View style={styles.subtitleSpacer} />
-
         <Text variant="body.md" color="secondary">
           {t('onboarding.photos.subtitle')}
         </Text>
@@ -444,122 +194,154 @@ export function Page28PhotosScreen({ navigation }: Props): React.JSX.Element {
           onRetry={sexSave.retry}
         />
 
-        {permissionDenied && (
-          <View style={styles.settingsButton}>
+        {uploader.permissionDenied && (
+          <Button
+            label={t('onboarding.photos.openSettings')}
+            variant="secondary"
+            onPress={handleOpenSettings}
+          />
+        )}
+
+        {loadFailed && (
+          <View style={styles.loadError}>
+            <Text variant="body.sm" color="secondary">
+              {t('onboarding.photos.loadFailed')}
+            </Text>
             <Button
-              label={t('onboarding.photos.openSettings')}
+              label={t('onboarding.photos.retryLabel')}
               variant="secondary"
-              onPress={handleOpenSettings}
+              size="sm"
+              fullWidth={false}
+              onPress={() => {
+                void galleryQuery.refetch();
+                void settingsQuery.refetch();
+              }}
             />
           </View>
         )}
 
-        <View style={styles.grid}>
-          {tiles.map((tile, index) => (
-            <View key={index} style={styles.tileWrapper}>
-              <PhotoTile
-                uri={tileUris[index]}
-                index={index + 1}
-                size={TILE_SIZE}
-                onPress={() => { void handleTilePress(index); }}
-                onRemove={() => handleRemove(index)}
-                permissionDenied={permissionDenied && tile.kind === 'empty'}
+        {loading && <ActivityIndicator color={theme.colors.accent.primary} />}
+
+        {ready && showPhotoBlock && (
+          <>
+            <PhotoGrid
+              photos={photos}
+              pending={uploader.pending}
+              sex={sex}
+              addEnabled={serverReady}
+              permissionDenied={uploader.permissionDenied}
+              controlsDisabled={saving}
+              onAdd={() => void uploader.addPhoto()}
+              onRemove={handleRemove}
+              onSetMain={handleSetMain}
+              onRetry={(id) => void uploader.retry(id)}
+              onDismissPending={uploader.dismiss}
+              onExpired={galleryQuery.refetch}
+            />
+
+            {settings !== undefined && (
+              <PhotoVisibilityToggles
+                settings={settings}
+                disabled={saving}
+                onChange={handleVisibilityChange}
               />
+            )}
+          </>
+        )}
 
-              {/* Uploading overlay — spinner centered over tile */}
-              {tile.kind === 'uploading' && (
-                <View
-                  style={styles.tileOverlay}
-                  accessibilityLabel={t('onboarding.photos.uploadingAccessibility').replace(
-                    '{{index}}',
-                    String(index + 1),
-                  )}
-                  accessibilityRole="progressbar"
-                  testID={`tile-uploading-${index}`}
-                >
-                  <ActivityIndicator
-                    size="small"
-                    color={theme.colors.text.inverse}
-                  />
-                </View>
-              )}
+        {ready && showAvatarSection && (
+          <View style={styles.avatarSection}>
+            {avatarActive && !photosRequested ? (
+              <Pressable
+                onPress={() => setPhotosRequested(true)}
+                accessibilityRole="link"
+                accessibilityLabel={t('onboarding.photos.avatarUsePhotos')}
+              >
+                <Text variant="label.md" color="brand">
+                  {t('onboarding.photos.avatarUsePhotos')}
+                </Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={toggleAvatarSection}
+                accessibilityRole={hasPhotos ? 'link' : 'button'}
+                accessibilityState={{ expanded: avatarExpanded }}
+                accessibilityLabel={
+                  hasPhotos
+                    ? t('onboarding.photos.avatarUseInstead')
+                    : t('onboarding.photos.avatarSectionTitle')
+                }
+                style={styles.avatarHeader}
+              >
+                <Text variant={hasPhotos ? 'label.md' : 'body.md'} color={hasPhotos ? 'brand' : 'primary'}>
+                  {hasPhotos
+                    ? t('onboarding.photos.avatarUseInstead')
+                    : t('onboarding.photos.avatarSectionTitle')}
+                </Text>
+                {!hasPhotos &&
+                  (avatarExpanded ? (
+                    <ChevronUp size={20} color={theme.colors.text.secondary} />
+                  ) : (
+                    <ChevronDown size={20} color={theme.colors.text.secondary} />
+                  ))}
+              </Pressable>
+            )}
 
-              {/* Failed overlay — retry button centered over tile */}
-              {tile.kind === 'failed' && (
-                <View
-                  style={styles.tileOverlay}
-                  testID={`tile-failed-${index}`}
-                >
-                  <Button
-                    label={t('onboarding.photos.retryLabel')}
-                    variant="secondary"
-                    size="sm"
-                    fullWidth={false}
-                    onPress={() => { void handleRetry(index); }}
-                    accessibilityLabel={t('onboarding.photos.retryUploadAccessibility').replace(
-                      '{{index}}',
-                      String(index + 1),
-                    )}
-                    testID={`tile-retry-${index}`}
-                  />
-                </View>
-              )}
-            </View>
-          ))}
-        </View>
+            {avatarExpanded && (sex === 'Male' || sex === 'Female') && (
+              <AvatarPickerGrid
+                sex={sex}
+                selectedKey={avatarKey}
+                disabled={saving || uploader.pending.length > 0}
+                onSelect={handleSelectAvatar}
+              />
+            )}
+          </View>
+        )}
+
+        {ready && !hasPhotos && !avatarActive && uploader.pending.length === 0 && (
+          <Text variant="body.sm" color="tertiary" align="center">
+            {t('onboarding.photos.noneHint')}
+          </Text>
+        )}
       </ScrollView>
 
       <WizardFooter
         onContinue={handleContinue}
         disabled={continueDisabled}
-        continueLabel={continueLabel}
+        continueLabel={t('onboarding.photos.continueLabel')}
       />
 
-      {/* Error toast — shown on upload failure, auto-dismisses after 4s */}
       <Toast
-        visible={toastMessage !== null}
-        message={toastMessage ?? ''}
+        visible={message !== null}
+        message={message ?? ''}
         tone="error"
         duration={4000}
-        onDismiss={() => setToastMessage(null)}
+        onDismiss={dismissToast}
       />
     </Screen>
   );
 }
 
-// ── Styles ────────────────────────────────────────────────────────────────────
-
 function createStyles(theme: Theme) {
   return StyleSheet.create({
-    subtitleSpacer: {
-      height: theme.spacing.sm,
+    content: {
+      gap: theme.spacing.lg,
+      paddingBottom: theme.spacing.lg,
     },
-    settingsButton: {
-      marginTop: theme.spacing.md,
-    },
-    grid: {
+    loadError: {
       flexDirection: 'row',
-      flexWrap: 'wrap',
-      justifyContent: 'center',
-      gap: theme.spacing.sm,
-      marginTop: theme.spacing.xxl,
-      marginBottom: theme.spacing.lg,
-    },
-    tileWrapper: {
-      position: 'relative',
-      width: TILE_SIZE,
-      height: TILE_SIZE,
-    },
-    tileOverlay: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      backgroundColor: theme.colors.bg.overlay,
       alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: theme.radii.md,
+      justifyContent: 'space-between',
+      gap: theme.spacing.md,
+    },
+    avatarSection: {
+      gap: theme.spacing.md,
+    },
+    avatarHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: theme.spacing.md,
     },
   });
 }

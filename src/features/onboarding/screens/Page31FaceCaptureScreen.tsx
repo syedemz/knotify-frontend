@@ -1,5 +1,5 @@
 /**
- * Page 31 — Face capture with S3 selfie upload integration.
+ * Face capture (wizard step 32; the file and route keep the older "Page 31" name) with S3 selfie upload integration.
  *
  * Renders a full-screen camera preview with a `FaceOvalOverlay` on top. Face
  * detection is driven by `react-native-vision-camera-face-detector`'s
@@ -18,13 +18,8 @@
  * `Page32ConfirmSelfieScreen`. The Continue button is disabled while uploading
  * or in the `failed` state.
  *
- * Dual-write (mock + real, coexist):
- * - `setFaceSelfieUri(uri)` — TODO(mock-only) write to the onboarding draft's
- *   `faceSelfieUri` field, which is persisted to secure-store. Required by
- *   the mock-only submission pipeline on Page 32. Retained until the
- *   phase-11/12 mock teardown removes it; see context.md → "Before shipping".
- * - `setSelfieKey(objectKey)` — real S3 object key written to `draft.selfie_key`
- *   and included in the final PATCH body by `buildPatchBody`.
+ * `setSelfieKey(objectKey)` writes the S3 object key to `draft.selfie_key`, which
+ * the final PATCH body includes through `buildPatchBody`.
  *
  * @module features/onboarding/screens/Page31FaceCaptureScreen
  */
@@ -89,6 +84,14 @@ function selfieUploadErrorLabel(code: PhotoUploadErrorCode): string {
       return t('onboarding.faceCapture.uploadError_sex_not_configured');
     case 'image_conversion_failed':
       return t('onboarding.faceCapture.uploadError_image_conversion_failed');
+    // Gallery-only codes: the selfie still uses the presigned PUT and never raises them.
+    case 'document_required':
+      return t('onboarding.faceCapture.uploadError_document_required');
+    case 'invalid_image':
+    case 'photo_limit_reached':
+    case 'processing_failed':
+    case 'processing_timeout':
+      return t('onboarding.faceCapture.uploadError_s3_put_failed');
   }
 }
 
@@ -106,7 +109,7 @@ export function Page31FaceCaptureScreen({ navigation }: Props): React.JSX.Elemen
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const { setFaceSelfieUri, setSelfieKey } = useOnboardingDraft();
+  const { setSelfieKey } = useOnboardingDraft();
 
   // Normally already saved on Page 28; guards a draft resumed straight onto
   // this page before the early sex PATCH ever succeeded.
@@ -168,6 +171,13 @@ export function Page31FaceCaptureScreen({ navigation }: Props): React.JSX.Elemen
         const errorCode: PhotoUploadErrorCode =
           err instanceof PhotoUploadError ? err.code : 's3_put_failed';
 
+        if (errorCode === 'document_required') {
+          // The server wants the identity document first: go back to that step.
+          setUploadState({ kind: 'idle' });
+          navigation.navigate('PageIdDocumentScreen', { documentRequired: true });
+          return;
+        }
+
         setUploadState({ kind: 'failed', localUri: uri, errorCode });
         setToastMessage(selfieUploadErrorLabel(errorCode));
       }
@@ -180,9 +190,8 @@ export function Page31FaceCaptureScreen({ navigation }: Props): React.JSX.Elemen
   /**
    * Shared capture handler for auto and manual captures.
    *
-   * Invokes `cameraRef.current.takePhoto()`, writes the resulting `file://`
-   * URI to the onboarding draft (TODO(mock-only) — required by the mock submit
-   * pipeline on Page 32 until teardown), then kicks off the S3 upload.
+   * Invokes `cameraRef.current.takePhoto()` and kicks off the S3 upload with the
+   * resulting `file://` URI.
    */
   const handleCapture = useCallback(async (): Promise<void> => {
     if (capturingRef.current || !uploadsAllowed) return;
@@ -197,14 +206,6 @@ export function Page31FaceCaptureScreen({ navigation }: Props): React.JSX.Elemen
       // `photo.path` is a bare filesystem path — prefix `file://` for RN <Image>.
       const uri = photo.path.startsWith('file://') ? photo.path : `file://${photo.path}`;
 
-      // TODO(mock-only): setFaceSelfieUri writes the local URI to the draft,
-      // which is snapshotted to secure-store for the mock GET /profile/me
-      // handler on Page 32. Remove this call during the phase-11/12 teardown
-      // described in context.md → "Before shipping" (step 6). The grep-tag
-      // also covers the real upload below — both dual-write surfaces must be
-      // removed together.
-      setFaceSelfieUri(uri);
-
       // Real upload: persists the S3 object key to draft.selfie_key.
       await startUpload(uri);
     } finally {
@@ -212,7 +213,7 @@ export function Page31FaceCaptureScreen({ navigation }: Props): React.JSX.Elemen
       setIsCapturing(false);
       autoCapture.reset();
     }
-  }, [autoCapture, uploadsAllowed, uploadState.kind, setFaceSelfieUri, startUpload]);
+  }, [autoCapture, uploadsAllowed, uploadState.kind, startUpload]);
 
   // ── Retry handler ─────────────────────────────────────────────────────────────
 

@@ -37,6 +37,8 @@ jest.mock('react-native-safe-area-context', () => {
   };
 });
 
+jest.mock('expo-image', () => require('../../../test-utils/photoCases').expoImageMock());
+
 /* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
 
 import React from 'react';
@@ -44,6 +46,12 @@ import { render, fireEvent } from '@testing-library/react-native';
 import { ThemeProvider } from '@/theme';
 import type { ChatRoom } from '@/services/graphql/types';
 import type { UserProfile } from '@/types/api/UserProfile';
+import {
+  PHOTO_CASES,
+  PHOTO_CASE_NAMES,
+  expectPhotoDrawn,
+  resetRenderedImages,
+} from '../../../test-utils/photoCases';
 
 // ── Mock useProfileQuery ───────────────────────────────────────────────────────
 
@@ -274,4 +282,20 @@ describe('ChatListRow — 17.F2.6 unread pill', () => {
       expect(getByText('99+')).toBeTruthy();
     },
   );
+});
+
+// ── Picture: avatar, blurred, clear, default (story 18.F2.3) ──────────────────
+
+describe('ChatListRow — picture follows the friend display_photo (FRIEND tier)', () => {
+  beforeEach(() => resetRenderedImages());
+
+  it.each(PHOTO_CASE_NAMES)('given a %s display_photo, then the row draws it at thumb size', (name) => {
+    mockProfileQueryResult = {
+      data: { ...mehvish, display_photo: PHOTO_CASES[name] },
+      isLoading: false,
+      isError: false,
+    };
+    renderRow(makeRoom());
+    expectPhotoDrawn(name, { sizes: ['thumb'] });
+  });
 });

@@ -65,6 +65,11 @@ export interface NotificationsDropdownProps {
    */
   readonly notifications: readonly AppNotification[];
   /**
+   * Called once when an actor's signed photo URL no longer loads. Pass the
+   * notifications query's `refetch`.
+   */
+  readonly onPhotoExpired?: () => Promise<unknown>;
+  /**
    * Window-relative Y coordinate of the header's bottom edge (safe-area inset
    * already included). The panel is placed a small gap below it.
    */
@@ -133,6 +138,7 @@ export function NotificationsDropdown({
   visible,
   onClose,
   notifications,
+  onPhotoExpired,
   anchorTop,
   testID = 'notifications-dropdown',
 }: NotificationsDropdownProps): React.ReactElement | null {
@@ -224,7 +230,8 @@ export function NotificationsDropdown({
                   testID={`notification-row-${notification.notification_id}`}
                 >
                   <Avatar
-                    uri={notification.actor_photo_url ?? undefined}
+                    displayPhoto={notification.actor_display_photo}
+                    onExpired={onPhotoExpired}
                     initials={actorName.slice(0, 1)}
                     size="md"
                     accessibilityLabel={actorName}

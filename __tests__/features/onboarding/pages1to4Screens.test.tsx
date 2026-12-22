@@ -170,7 +170,7 @@ import { Page04GetStartedScreen } from "@/features/onboarding/screens/Page04GetS
 
 /** Minimal navigation mock — `goBack` and `navigate` used by screens. */
 function mockNavigation() {
-  return { goBack: jest.fn(), navigate: jest.fn() };
+  return { goBack: jest.fn(), navigate: jest.fn(), canGoBack: jest.fn(() => true) };
 }
 
 /** Minimal route mock — no route params on placeholder screens. */

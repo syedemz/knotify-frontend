@@ -5,6 +5,13 @@
  * section independently returns `null` if its content would be empty — no
  * empty wrapper markup is produced.
  *
+ * Photos (owner request, 2026-12-20): the 2nd gallery picture is shown full
+ * width after Future plans, the 3rd after Parents, and the full Photos grid
+ * after Siblings. All three come from the same gallery, so they appear only
+ * when this viewer has one: always on the own preview, for a friend only when
+ * the response carries a gallery (the person allows friends or everyone), and
+ * never on a connection request or the deck.
+ *
  * This component is consumed by:
  * - `MarriageLandingScreen` (story 12.4) with `viewer="other"`.
  * - `MyProfileScreen` (story 12.5) with `viewer="self"`.
@@ -19,6 +26,7 @@
 import React from 'react';
 import { View } from 'react-native';
 
+import type { PhotoDisplayPhoto } from '@/types/api/DisplayPhoto';
 import type { PublicProfile } from '@/types/api/UserProfile';
 import type { DummyOverlay, ProfileViewer } from '@/types/DummyOverlay';
 
@@ -27,7 +35,8 @@ import { AboutMeSection } from './sections/AboutMeSection';
 import { MarriageIntentionsSection } from './sections/MarriageIntentionsSection';
 import { FaithSection } from './sections/FaithSection';
 import { FuturePlansSection } from './sections/FuturePlansSection';
-import { PhotoBlockSection } from './sections/PhotoBlockSection';
+import { ProfileGallerySection } from './sections/ProfileGallerySection';
+import { ProfileInlinePhoto } from './sections/ProfileInlinePhoto';
 import { PersonalitySection } from './sections/PersonalitySection';
 import { EducationSection } from './sections/EducationSection';
 import { ProfessionalCareerSection } from './sections/ProfessionalCareerSection';
@@ -68,6 +77,19 @@ export interface ProfileScrollViewProps {
    * Story 17.F4.4 — block button on OtherProfileScreen (ContactActionsSection).
    */
   readonly source?: ContactActionSource;
+  /**
+   * Refetches the profile when a signed photo URL has expired. Forwarded to
+   * the gallery section.
+   */
+  readonly onPhotoExpired?: () => Promise<unknown>;
+  /**
+   * Own preview only (`viewer='self'`): the owner's own clear photos for the
+   * gallery section. Ignored for other viewers, whose gallery comes from the
+   * response.
+   */
+  readonly ownGallery?: readonly PhotoDisplayPhoto[];
+  /** Own preview only: shows the "Others see this blurred" badge on the hero. */
+  readonly blurredForOthers?: boolean;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -84,21 +106,45 @@ export function ProfileScrollView({
   viewer,
   contactVisible = true,
   source,
+  onPhotoExpired,
+  ownGallery,
+  blurredForOthers,
 }: ProfileScrollViewProps): React.ReactElement {
+  // Own preview: own photos. Friend: only what the response carries. Anything
+  // else (deck, connection request) never shows a gallery, even if one was sent.
+  const galleryPhotos =
+    viewer === 'self' ? ownGallery : source === 'friend' ? profile.gallery : undefined;
+
   return (
     <View testID="profile-scroll-view">
-      <HeroBlock profile={profile} viewer={viewer} />
+      <HeroBlock profile={profile} viewer={viewer} blurredForOthers={blurredForOthers} />
       <AboutMeSection profile={profile} />
       <MarriageIntentionsSection profile={profile} />
       <FaithSection profile={profile} />
       <FuturePlansSection profile={profile} />
-      <PhotoBlockSection profile={profile} />
+      <ProfileInlinePhoto
+        photos={galleryPhotos}
+        index={1}
+        sex={profile.sex}
+        onExpired={onPhotoExpired}
+      />
       <PersonalitySection profile={profile} />
       <EducationSection profile={profile} />
       <ProfessionalCareerSection profile={profile} />
       <ParentsSection profile={profile} />
+      <ProfileInlinePhoto
+        photos={galleryPhotos}
+        index={2}
+        sex={profile.sex}
+        onExpired={onPhotoExpired}
+      />
       <AddressSection profile={profile} />
       <SiblingsSection profile={profile} />
+      <ProfileGallerySection
+        photos={galleryPhotos}
+        sex={profile.sex}
+        onExpired={onPhotoExpired}
+      />
       <VerifiedProfileSection profile={profile} />
       {contactVisible && (
         <ContactActionsSection profile={profile} viewer={viewer} source={source} />

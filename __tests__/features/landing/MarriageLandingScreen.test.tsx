@@ -279,8 +279,8 @@ describe('(b) DeckCard sections present/absent', () => {
     expect(screen.queryByTestId('future-plans-section')).toBeNull();
   });
 
-  it('PhotoBlockSection is NOT in the tree', () => {
-    expect(screen.queryByTestId('photo-block-section')).toBeNull();
+  it('gallery section is NOT in the tree', () => {
+    expect(screen.queryByTestId('profile-gallery-section')).toBeNull();
   });
 
   it('PersonalitySection is NOT in the tree', () => {

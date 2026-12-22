@@ -1,8 +1,8 @@
 /**
  * Expo push notification registration.
  *
- * `registerForPushNotifications()` is the single public entry point.
- * It follows the three-step flow documented in the Expo push notifications
+ * `registerForPushNotifications()` registers this device; `unregisterPushToken()`
+ * removes the signed-in account's row for it on sign-out. Registration follows the three-step flow documented in the Expo push notifications
  * guide:
  *
  *  1. Check and request OS-level notification permission (via the shared
@@ -174,4 +174,45 @@ export async function registerForPushNotifications(): Promise<string | null> {
   console.log('[push] registration complete');
 
   return tokenValue;
+}
+
+/** Sign-out waits at most this long for the unregister call before going on. */
+export const UNREGISTER_TIMEOUT_MS = 3000;
+
+/**
+ * Removes the signed-in account's push token row for this device
+ * (`DELETE /v1/push-tokens/{device_id}`), so the account's pushes stop
+ * reaching this phone once someone else signs in on it.
+ *
+ * Call BEFORE the Cognito sign-out: the request needs the current session.
+ * Never throws and never delays sign-out by more than
+ * {@link UNREGISTER_TIMEOUT_MS}: sign-out must work offline. The backend also
+ * removes another account's row when a new account registers the same
+ * device, so a missed call here is repaired at the next sign-in.
+ *
+ * Does nothing in mock-auth mode or when this install never registered
+ * (no stored device id, e.g. an emulator).
+ */
+export async function unregisterPushToken(): Promise<void> {
+  if (env.isMockAuth) return;
+  try {
+    const deviceId = await SecureStore.getItemAsync(DEVICE_ID_STORE_KEY);
+    if (!deviceId) return;
+    const call = request<void>({
+      method: 'DELETE',
+      path: `/push-tokens/${encodeURIComponent(deviceId)}`,
+    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<'timeout'>((resolve) => {
+      timer = setTimeout(() => resolve('timeout'), UNREGISTER_TIMEOUT_MS);
+    });
+    const outcome = await Promise.race([call.then(() => 'done' as const), timeout]);
+    if (timer !== undefined) clearTimeout(timer);
+    if (outcome === 'timeout') {
+      call.catch(() => undefined);
+      console.warn('[push] level=WARN message="unregister timed out; signing out anyway"');
+    }
+  } catch (err) {
+    console.warn('[push] level=WARN message="could not unregister the push token; signing out anyway"', String(err));
+  }
 }

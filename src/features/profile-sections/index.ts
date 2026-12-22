@@ -31,8 +31,8 @@ export type { FaithSectionProps } from './sections/FaithSection';
 export { FuturePlansSection } from './sections/FuturePlansSection';
 export type { FuturePlansSectionProps } from './sections/FuturePlansSection';
 
-export { PhotoBlockSection } from './sections/PhotoBlockSection';
-export type { PhotoBlockSectionProps } from './sections/PhotoBlockSection';
+export { ProfileGallerySection } from './sections/ProfileGallerySection';
+export type { ProfileGallerySectionProps } from './sections/ProfileGallerySection';
 
 export { PersonalitySection } from './sections/PersonalitySection';
 export type { PersonalitySectionProps } from './sections/PersonalitySection';

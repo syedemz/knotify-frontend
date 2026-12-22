@@ -21,9 +21,12 @@ const mockRegisterForPushNotifications = jest.fn<Promise<string | null>, []>(
   () => Promise.resolve(null),
 );
 
+const mockUnregisterPushToken = jest.fn<Promise<void>, []>(() => Promise.resolve());
+
 jest.mock("@/services/push/expoPush", () => ({
   registerForPushNotifications: (...args: unknown[]) =>
     mockRegisterForPushNotifications(...(args as [])),
+  unregisterPushToken: (...args: unknown[]) => mockUnregisterPushToken(...(args as [])),
 }));
 
 // ── cognitoClient mock ─────────────────────────────────────────────────────
@@ -31,12 +34,26 @@ jest.mock("@/services/push/expoPush", () => ({
 const mockRefreshSession = jest.fn();
 const mockSignIn = jest.fn();
 const mockSignOut = jest.fn<Promise<void>, []>(() => Promise.resolve());
+const mockSignInWithGoogle = jest.fn();
 
 jest.mock("@/services/auth/cognitoClient", () => ({
   cognitoClient: {
     refreshSession: (...args: unknown[]) => mockRefreshSession(...args),
     signIn: (...args: unknown[]) => mockSignIn(...args),
+    signInWithGoogle: (...args: unknown[]) => mockSignInWithGoogle(...args),
     signOut: (...args: unknown[]) => mockSignOut(...(args as [])),
+  },
+}));
+
+// ── image cache mock ───────────────────────────────────────────────────────
+
+const mockClearMemoryCache = jest.fn();
+const mockClearDiskCache = jest.fn(() => Promise.resolve(true));
+
+jest.mock("expo-image", () => ({
+  Image: {
+    clearMemoryCache: () => mockClearMemoryCache(),
+    clearDiskCache: () => mockClearDiskCache(),
   },
 }));
 
@@ -216,6 +233,25 @@ describe("AuthProvider profileComplete JWT claim decode", () => {
   });
 });
 
+describe("AuthProvider userSub (story 18.F1.2)", () => {
+  it("given the ID token carries a sub, then userSub is that sub", async () => {
+    mockRefreshSession.mockResolvedValue({
+      accessToken: "access",
+      idToken: makeJwt({ sub: "user-123" }),
+    });
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper() });
+    await waitFor(() => expect(result.current.status).toBe("authenticated"));
+    expect(result.current.userSub).toBe("user-123");
+  });
+
+  it("given a token that cannot be read, then userSub is null", async () => {
+    mockRefreshSession.mockResolvedValue({ accessToken: "access", idToken: "id-token-xyz" });
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper() });
+    await waitFor(() => expect(result.current.status).toBe("authenticated"));
+    expect(result.current.userSub).toBeNull();
+  });
+});
+
 // ── Silent-refresh failure fallthrough ────────────────────────────────────
 
 describe("AuthProvider silent-refresh failure fallthrough", () => {
@@ -277,6 +313,28 @@ describe("AuthProvider signOut", () => {
     expect(callOrder).toEqual(["cognitoSignOut", "queryClientClear"]);
   });
 
+  it("given an authenticated session, when signOut is called, then the push token is unregistered before the Cognito sign-out", async () => {
+    mockRefreshSession.mockResolvedValue(MOCK_TOKENS);
+    const callOrder: string[] = [];
+    mockUnregisterPushToken.mockImplementation(async () => {
+      callOrder.push("unregisterPush");
+    });
+    mockSignOut.mockImplementation(async () => {
+      callOrder.push("cognitoSignOut");
+    });
+
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper() });
+    await waitFor(() => {
+      expect(result.current.status).toBe("authenticated");
+    });
+
+    await act(async () => {
+      await result.current.signOut();
+    });
+
+    expect(callOrder).toEqual(["unregisterPush", "cognitoSignOut"]);
+  });
+
   it("given an authenticated session, when signOut is called, then status becomes 'unauthenticated'", async () => {
     mockRefreshSession.mockResolvedValue(MOCK_TOKENS);
 
@@ -307,6 +365,25 @@ describe("AuthProvider signOut", () => {
     });
 
     expect(mockQueryClientClear).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("AuthProvider signOut clears the image cache", () => {
+  it("given an authenticated session, when signOut is called, then expo-image's memory and disk caches are both cleared", async () => {
+    mockRefreshSession.mockResolvedValue(MOCK_TOKENS);
+
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper() });
+
+    await waitFor(() => {
+      expect(result.current.status).toBe("authenticated");
+    });
+
+    await act(async () => {
+      await result.current.signOut();
+    });
+
+    expect(mockClearMemoryCache).toHaveBeenCalledTimes(1);
+    expect(mockClearDiskCache).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -399,5 +476,58 @@ describe("AuthProvider push-token registration", () => {
     });
 
     expect(mockRegisterForPushNotifications).not.toHaveBeenCalled();
+  });
+});
+
+// ── Google sign-in (story 18.F1.1) ─────────────────────────────────────────
+
+describe("AuthProvider signInWithGoogle", () => {
+  it("given Google sign-in succeeds, when called, then status never becomes loading and ends authenticated", async () => {
+    mockRefreshSession.mockResolvedValueOnce(null).mockResolvedValue(MOCK_TOKENS);
+    mockSignInWithGoogle.mockResolvedValue("signedIn");
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper() });
+    await waitFor(() => expect(result.current.status).toBe("unauthenticated"));
+
+    const seen: string[] = [];
+    let outcome: string | undefined;
+    await act(async () => {
+      const pending = result.current.signInWithGoogle();
+      seen.push(result.current.status);
+      outcome = await pending;
+    });
+    seen.push(result.current.status);
+
+    expect(outcome).toBe("signedIn");
+    expect(seen).toEqual(["unauthenticated", "authenticated"]);
+    expect(result.current.session).toEqual(MOCK_TOKENS);
+  });
+
+  it("given the browser is closed, when called, then the state stays unauthenticated", async () => {
+    mockRefreshSession.mockResolvedValue(null);
+    mockSignInWithGoogle.mockResolvedValue("cancelled");
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper() });
+    await waitFor(() => expect(result.current.status).toBe("unauthenticated"));
+
+    let outcome: string | undefined;
+    await act(async () => {
+      outcome = await result.current.signInWithGoogle();
+    });
+
+    expect(outcome).toBe("cancelled");
+    expect(result.current.status).toBe("unauthenticated");
+    expect(mockRefreshSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("given Google sign-in fails, when called, then the error reaches the caller and the state is unchanged", async () => {
+    mockRefreshSession.mockResolvedValue(null);
+    mockSignInWithGoogle.mockRejectedValue(new Error("rejected"));
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper() });
+    await waitFor(() => expect(result.current.status).toBe("unauthenticated"));
+
+    await act(async () => {
+      await expect(result.current.signInWithGoogle()).rejects.toThrow("rejected");
+    });
+
+    expect(result.current.status).toBe("unauthenticated");
   });
 });

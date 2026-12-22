@@ -19,4 +19,13 @@ import type { UserProfile } from './UserProfile';
  * the friendship itself) is exposed at this endpoint. When that metadata is
  * needed in a future story, a dedicated `Friendship` type should be introduced.
  */
-export type Friend = UserProfile;
+export type Friend = Omit<
+  UserProfile,
+  'public_photos_visible' | 'friends_photos_visible' | 'avatar_key' | 'avatar_active'
+> & {
+  /**
+   * `true` when the signed-in user has let this friend see their clear
+   * photos. Says nothing about what the friend shared back.
+   */
+  readonly photos_shared_by_me: boolean;
+};

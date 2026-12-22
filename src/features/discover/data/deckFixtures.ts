@@ -39,8 +39,8 @@ const deckFemale5 = require('../../../../assets/dummydeck/deckFemale5.json') as 
  * - Index 1–4: Four new female profiles (distinct names, cities, employers,
  *   degrees, marriage timelines).
  *
- * All five fixtures use `Female3.png` or `Female4.png` for `photo_url` and
- * `photos[0]`, alternating across cards.
+ * All five fixtures use `Female3.png` or `Female4.png` for their mock
+ * gallery, alternating across cards.
  */
 export const DECK_FIXTURES: ReadonlyArray<DummyDeckProfile> = [
   deckFemale1,

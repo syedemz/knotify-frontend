@@ -170,7 +170,6 @@ jest.mock('@/features/onboarding/hooks/useOnboardingDraft', () => ({
       notificationPermissionStatus: null,
       locationPermissionStatus: null,
       phone_number: null,
-      faceSelfieUri: null,
       timestamps: { createdAt: '', updatedAt: '' },
     })),
     setSiblings: jest.fn(),

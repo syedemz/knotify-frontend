@@ -76,7 +76,11 @@ jest.mock('@/config/env', () => ({
 // ── Import under test (after mocks) ──────────────────────────────────────
 
 import { Platform } from 'react-native';
-import { registerForPushNotifications } from '@/services/push/expoPush';
+import {
+  registerForPushNotifications,
+  unregisterPushToken,
+  UNREGISTER_TIMEOUT_MS,
+} from '@/services/push/expoPush';
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -217,5 +221,57 @@ describe('registerForPushNotifications — happy path', () => {
     const result = await registerForPushNotifications();
 
     expect(result).toBe(expectedToken);
+  });
+});
+
+describe('unregisterPushToken', () => {
+  const DEVICE_KEY = 'knotify.push.deviceId';
+
+  it('given a registered device, when called, then DELETEs this device id', async () => {
+    mockSecureStoreMap.set(DEVICE_KEY, 'device-abc');
+
+    await unregisterPushToken();
+
+    expect(mockRequest).toHaveBeenCalledWith({ method: 'DELETE', path: '/push-tokens/device-abc' });
+  });
+
+  it('given this install never registered, when called, then makes no request and creates no device id', async () => {
+    await unregisterPushToken();
+
+    expect(mockRequest).not.toHaveBeenCalled();
+    expect(mockSecureStoreMap.has(DEVICE_KEY)).toBe(false);
+  });
+
+  it('given mock-auth mode, when called, then makes no request', async () => {
+    mockIsMockAuth = true;
+    mockSecureStoreMap.set(DEVICE_KEY, 'device-abc');
+
+    await unregisterPushToken();
+
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('given the request fails, when called, then resolves without throwing', async () => {
+    mockSecureStoreMap.set(DEVICE_KEY, 'device-abc');
+    mockRequest.mockRejectedValueOnce(new Error('offline'));
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    await expect(unregisterPushToken()).resolves.toBeUndefined();
+  });
+
+  it('given the request hangs, when called, then gives up after the timeout', async () => {
+    jest.useFakeTimers();
+    try {
+      mockSecureStoreMap.set(DEVICE_KEY, 'device-abc');
+      mockRequest.mockReturnValueOnce(new Promise(() => undefined));
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+      const pending = unregisterPushToken();
+      await jest.advanceTimersByTimeAsync(UNREGISTER_TIMEOUT_MS + 10);
+
+      await expect(pending).resolves.toBeUndefined();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

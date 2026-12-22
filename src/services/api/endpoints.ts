@@ -18,14 +18,30 @@ import type {
   UserProfile,
   UserProfileWritable,
 } from '@/types/api/UserProfile';
-import type { DeckResponse } from '@/types/api/DeckProfile';
+import type { DeckResponse, DeckRow } from '@/types/api/DeckProfile';
 import type { Friend } from '@/types/api/Friend';
 import type { FriendRequest } from '@/types/api/FriendRequest';
 import type {
   AppNotification,
   NotificationsResponse,
 } from '@/types/api/Notification';
+import type {
+  DisplayPhoto,
+  GalleryPhotoStatusResponse,
+  GalleryUploadSlot,
+  OwnGalleryPhoto,
+  PhotoAccessResponse,
+  PhotoSettings,
+  PhotoSettingsPatch,
+} from '@/types/api/DisplayPhoto';
+import type { NewsCategory, NewsPage } from '@/types/api/News';
+import type { ReelsPage } from '@/types/api/Reels';
 import type { FiltersPayload } from '@/types/api/DeckFilterPreferences';
+import type {
+  IdentityDocumentSlot,
+  IdentityDocumentSlotRequest,
+  IdentityDocumentStatusResponse,
+} from '@/types/api/IdentityDocument';
 
 // ── Profile ──────────────────────────────────────────────────────────────────
 
@@ -119,6 +135,31 @@ export const matchApi = {
     }),
 } as const;
 
+// ── Bookmarks ────────────────────────────────────────────────────────────────
+
+/**
+ * Typed helpers for `/bookmarks` endpoints. Rows come back at PUBLIC tier,
+ * so a blurred photo stays blurred even for a friend.
+ */
+export const bookmarksApi = {
+  /** `GET /bookmarks` — the signed-in user's bookmarked profiles. */
+  list: async (): Promise<readonly DeckRow[]> => {
+    const resp = await request<{ bookmarks: DeckRow[] }>({
+      method: 'GET',
+      path: '/bookmarks',
+    });
+    return resp.bookmarks;
+  },
+
+  /** `POST /bookmarks` — bookmark a user (idempotent). */
+  add: (userId: string): Promise<unknown> =>
+    request<unknown>({ method: 'POST', path: '/bookmarks', body: { userId } }),
+
+  /** `DELETE /bookmarks/{userId}` — remove a bookmark (idempotent). */
+  remove: (userId: string): Promise<unknown> =>
+    request<unknown>({ method: 'DELETE', path: `/bookmarks/${userId}` }),
+} as const;
+
 // ── Friends ──────────────────────────────────────────────────────────────────
 
 /**
@@ -165,6 +206,27 @@ export const friendsApi = {
     request<void>({
       method: 'DELETE',
       path: `/friends/${userId}`,
+    }),
+
+  /**
+   * `PUT /friends/{userId}/photo-access` — let one friend see the caller's
+   * clear photos. Idempotent. `404 not_friends` when the id is not a current
+   * friend; `409 avatar_active` while the caller's avatar is on.
+   */
+  grantPhotoAccess: (userId: string): Promise<PhotoAccessResponse> =>
+    request<PhotoAccessResponse>({
+      method: 'PUT',
+      path: `/friends/${userId}/photo-access`,
+    }),
+
+  /**
+   * `DELETE /friends/{userId}/photo-access` — withdraw the grant. Idempotent,
+   * allowed while the avatar is active.
+   */
+  revokePhotoAccess: (userId: string): Promise<PhotoAccessResponse> =>
+    request<PhotoAccessResponse>({
+      method: 'DELETE',
+      path: `/friends/${userId}/photo-access`,
     }),
 } as const;
 
@@ -304,10 +366,10 @@ export interface BlockedUser {
    */
   last_name?: string;
   /**
-   * Primary photo URL or asset path snapshot.
-   * Absent when the backend has not yet enriched the response.
+   * The blocked user's picture at PUBLIC tier, decided by the server.
+   * Render it only through `UserPhoto`.
    */
-  photo_url?: string;
+  display_photo?: DisplayPhoto;
   /**
    * Biological sex of the blocked user, used to select the gender-based
    * avatar placeholder when no photo is available.
@@ -519,23 +581,157 @@ export const photoPresignApi = {
       path: '/profile/selfie',
       body,
     }),
+} as const;
+
+// ── Photos ────────────────────────────────────────────────────────────────────
+
+/**
+ * Typed helpers for `/profile/gallery/*` (up to 6 photos per user).
+ *
+ * Upload flow: `createSlot` → multipart POST to S3 → `complete` →
+ * poll `getStatus` until `ready` or `failed`.
+ */
+export const galleryApi = {
+  /** `POST /profile/gallery` — create a photo slot and get the presigned form. */
+  createSlot: (): Promise<GalleryUploadSlot> =>
+    request<GalleryUploadSlot>({ method: 'POST', path: '/profile/gallery' }),
+
+  /** `POST /profile/gallery/{photoId}/complete` — start processing; answers at once. */
+  complete: (photoId: string): Promise<GalleryPhotoStatusResponse> =>
+    request<GalleryPhotoStatusResponse>({
+      method: 'POST',
+      path: `/profile/gallery/${photoId}/complete`,
+    }),
+
+  /** `GET /profile/gallery/{photoId}` — processing status of one photo. */
+  getStatus: (photoId: string): Promise<GalleryPhotoStatusResponse> =>
+    request<GalleryPhotoStatusResponse>({
+      method: 'GET',
+      path: `/profile/gallery/${photoId}`,
+    }),
+
+  /** `GET /profile/gallery` — the caller's ready photos, main first. */
+  list: async (): Promise<readonly OwnGalleryPhoto[]> => {
+    const resp = await request<{ photos: OwnGalleryPhoto[] }>({
+      method: 'GET',
+      path: '/profile/gallery',
+    });
+    return resp.photos;
+  },
+
+  /** `DELETE /profile/gallery/{photoId}` — delete one photo. */
+  remove: (photoId: string): Promise<void> =>
+    request<void>({ method: 'DELETE', path: `/profile/gallery/${photoId}` }),
+
+  /** `DELETE /profile/gallery` — delete every photo of the caller. */
+  removeAll: (): Promise<void> =>
+    request<void>({ method: 'DELETE', path: '/profile/gallery' }),
+
+  /** `PUT /profile/gallery/{photoId}/main` — make a ready photo the main photo. */
+  setMain: async (photoId: string): Promise<OwnGalleryPhoto> => {
+    const resp = await request<{ photo: OwnGalleryPhoto }>({
+      method: 'PUT',
+      path: `/profile/gallery/${photoId}/main`,
+    });
+    return resp.photo;
+  },
+} as const;
+
+/**
+ * Typed helpers for `/profile/identity-document`.
+ *
+ * Upload flow: `createSlot` -> multipart POST to S3 -> `complete`. `getStatus`
+ * can be called at any time. The backend never returns the document itself.
+ */
+export const identityDocumentApi = {
+  /** `POST /profile/identity-document` — get the presigned form for one file. */
+  createSlot: (body: IdentityDocumentSlotRequest): Promise<IdentityDocumentSlot> =>
+    request<IdentityDocumentSlot>({ method: 'POST', path: '/profile/identity-document', body }),
+
+  /** `POST /profile/identity-document/{documentId}/complete` — the server checks size and first bytes. */
+  complete: (documentId: string): Promise<IdentityDocumentStatusResponse> =>
+    request<IdentityDocumentStatusResponse>({
+      method: 'POST',
+      path: `/profile/identity-document/${documentId}/complete`,
+    }),
+
+  /** `GET /profile/identity-document` — `none`, `pending` or `uploaded`. */
+  getStatus: (): Promise<IdentityDocumentStatusResponse> =>
+    request<IdentityDocumentStatusResponse>({ method: 'GET', path: '/profile/identity-document' }),
+} as const;
+
+/** Typed helpers for `/profile/photo-settings` (visibility toggles and avatar). */
+export const photoSettingsApi = {
+  /** `GET /profile/photo-settings` — the full own state. */
+  get: (): Promise<PhotoSettings> =>
+    request<PhotoSettings>({ method: 'GET', path: '/profile/photo-settings' }),
 
   /**
-   * `POST /v1/profile/photos` — request a presigned S3 URL for uploading a
-   * profile image (gallery photo).
-   *
-   * The backend places the object in the sex-partitioned photos bucket under
-   * the `ProfileImages/` prefix. The returned `objectKey` should be appended
-   * to `draft.profile_image_keys` and included in the final onboarding PATCH.
-   *
-   * @param body - `{ contentType, fileName }` for the photo file.
-   * @returns A {@link PresignResponse} with the presigned URL and object key.
-   * @throws {@link ApiError} on any non-2xx backend response.
+   * `PATCH /profile/photo-settings` — change any of the four fields. Returns
+   * the full state after the change. Choosing an avatar goes through here,
+   * never through `PATCH /profile/me`.
    */
-  presignPhoto: (body: PresignRequestBody): Promise<PresignResponse> =>
-    request<PresignResponse>({
-      method: 'POST',
-      path: '/profile/photos',
-      body,
+  update: (patch: PhotoSettingsPatch): Promise<PhotoSettings> =>
+    request<PhotoSettings>({
+      method: 'PATCH',
+      path: '/profile/photo-settings',
+      body: patch,
+    }),
+} as const;
+
+// ── News ─────────────────────────────────────────────────────────────────────
+
+/** Parameters of {@link newsApi.getPage}. */
+export interface NewsPageParams {
+  readonly category: NewsCategory;
+  /** Previous page's `next_cursor`, passed back unchanged. */
+  readonly cursor?: string;
+  /** Starts a new order; only for a first page (no cursor). */
+  readonly seed?: string;
+}
+
+/**
+ * Typed helper for `GET /v1/news` (backend story 16.F5.2).
+ */
+export const newsApi = {
+  /** One page of headlines for a category. */
+  getPage: ({ category, cursor, seed }: NewsPageParams): Promise<NewsPage> =>
+    request<NewsPage>({
+      method: 'GET',
+      path: '/news',
+      query: {
+        category,
+        ...(cursor !== undefined && { cursor }),
+        ...(seed !== undefined && { seed }),
+      },
+    }),
+} as const;
+
+// ── Reels ────────────────────────────────────────────────────────────────────
+
+/** Parameters of {@link reelsApi.getPage}. */
+export interface ReelsPageParams {
+  /** Previous page's `next_cursor`, passed back unchanged. */
+  readonly cursor?: string;
+  /** Starts a new order; only for a first page (no cursor). */
+  readonly seed?: string;
+  /** 1 to 20; the server default is 10. */
+  readonly limit?: number;
+}
+
+/**
+ * Typed helper for `GET /v1/reels` (backend story 16.F6.1).
+ */
+export const reelsApi = {
+  /** One page of the seeded reels feed. */
+  getPage: ({ cursor, seed, limit }: ReelsPageParams = {}): Promise<ReelsPage> =>
+    request<ReelsPage>({
+      method: 'GET',
+      path: '/reels',
+      query: {
+        ...(cursor !== undefined && { cursor }),
+        ...(seed !== undefined && { seed }),
+        ...(limit !== undefined && { limit }),
+      },
     }),
 } as const;

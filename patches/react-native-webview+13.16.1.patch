@@ -1,0 +1,56 @@
+diff --git a/node_modules/react-native-webview/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java b/node_modules/react-native-webview/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
+index 80c6803..ef9a7e9 100644
+--- a/node_modules/react-native-webview/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
++++ b/node_modules/react-native-webview/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
+@@ -9,6 +9,7 @@ import android.view.Menu;
+ import android.view.MenuItem;
+ import android.view.MotionEvent;
+ import android.view.View;
++import android.view.ViewConfiguration;
+ import android.webkit.JavascriptInterface;
+ import android.webkit.ValueCallback;
+ import android.webkit.WebChromeClient;
+@@ -122,12 +123,42 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
+         cleanupCallbacksAndDestroy();
+     }
+ 
++    // knotify patch: a WebView without nested scrolling hands a mostly vertical
++    // drag past touch slop back to its scrolling parent, so a vertical pager can
++    // page even when the page inside (an embedded video player) keeps the touch.
++    private float knotifyDownX;
++    private float knotifyDownY;
++    private boolean knotifyHandedOff;
++
+     @Override
+     public boolean onTouchEvent(MotionEvent event) {
+         if (this.nestedScrollEnabled) {
+             requestDisallowInterceptTouchEvent(true);
+         }
+-        return super.onTouchEvent(event);
++        boolean handled = super.onTouchEvent(event);
++        if (!this.nestedScrollEnabled) {
++            switch (event.getActionMasked()) {
++                case MotionEvent.ACTION_DOWN:
++                    knotifyDownX = event.getX();
++                    knotifyDownY = event.getY();
++                    knotifyHandedOff = false;
++                    break;
++                case MotionEvent.ACTION_MOVE:
++                    float dx = Math.abs(event.getX() - knotifyDownX);
++                    float dy = Math.abs(event.getY() - knotifyDownY);
++                    int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
++                    if (knotifyHandedOff || (dy > slop && dy > dx)) {
++                        knotifyHandedOff = true;
++                        if (getParent() != null) {
++                            getParent().requestDisallowInterceptTouchEvent(false);
++                        }
++                    }
++                    break;
++                default:
++                    break;
++            }
++        }
++        return handled;
+     }
+ 
+     @Override

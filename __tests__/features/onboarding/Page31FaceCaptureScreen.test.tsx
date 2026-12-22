@@ -8,8 +8,7 @@
  *
  * AC coverage:
  * (a) Initial render — camera preview and shutter button visible.
- * (b) Shutter tap → setFaceSelfieUri is called with a `file://` URI
- *     (TODO(mock-only) dual-write retained).
+ * (b) Shutter tap → the capture starts the upload with a `file://` URI.
  * (c) Capture triggers `uploadPhoto` with kind `'selfie'`.
  * (d) Upload success → `setSelfieKey` called with the returned objectKey.
  * (e) Upload success → navigation.navigate('Page32ConfirmSelfieScreen').
@@ -120,7 +119,6 @@ jest.mock('@/features/onboarding/hooks/useEnsureSexSaved', () => ({
 
 // ── useOnboardingDraft mock ───────────────────────────────────────────────────
 
-const mockSetFaceSelfieUri = jest.fn();
 const mockSetSelfieKey = jest.fn();
 
 jest.mock('@/features/onboarding/hooks/useOnboardingDraft', () => ({
@@ -135,7 +133,6 @@ jest.mock('@/features/onboarding/hooks/useOnboardingDraft', () => ({
     setNotificationPermissionStatus: jest.fn(),
     setLocationPermissionStatus: jest.fn(),
     setPhotoPreviewUris: jest.fn(),
-    setFaceSelfieUri: mockSetFaceSelfieUri,
     setSelfieKey: mockSetSelfieKey,
     setProfileImageKeys: jest.fn(),
     clear: jest.fn(),
@@ -239,24 +236,6 @@ describe('Page31FaceCaptureScreen — AC (a): initial render', () => {
   });
 });
 
-// ── AC (b): capture triggers mock-only setFaceSelfieUri (dual-write) ──────────
-
-describe('Page31FaceCaptureScreen — AC (b): TODO(mock-only) dual-write setFaceSelfieUri', () => {
-  it('given shutter button tapped, then setFaceSelfieUri is called with file:// URI', async () => {
-    renderScreen();
-
-    await act(async () => {
-      fireEvent.press(screen.getByTestId('shutter-button'));
-    });
-
-    await waitFor(() => {
-      expect(mockSetFaceSelfieUri).toHaveBeenCalledWith(
-        expect.stringMatching(/^file:\/\//),
-      );
-    });
-  });
-});
-
 // ── AC (c): capture triggers uploadPhoto ──────────────────────────────────────
 
 describe('Page31FaceCaptureScreen — AC (c): capture triggers uploadPhoto', () => {
@@ -349,6 +328,27 @@ describe('Page31FaceCaptureScreen — AC (f): upload failure shows retry button'
     });
 
     expect(nav.navigate).not.toHaveBeenCalled();
+  });
+});
+
+// ── document_required: the selfie step sends the user back to the document ──
+
+describe('Page31FaceCaptureScreen — document_required returns to the identity document page', () => {
+  it('given the selfie presign answers document_required, then it navigates to PageIdDocumentScreen with the notice flag and shows no retry', async () => {
+    mockUploadPhoto.mockRejectedValueOnce(
+      new PhotoUploadError('document_required', 'document required'),
+    );
+
+    const { nav } = renderScreen();
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('shutter-button'));
+    });
+
+    await waitFor(() => {
+      expect(nav.navigate).toHaveBeenCalledWith('PageIdDocumentScreen', { documentRequired: true });
+    });
+    expect(screen.queryByTestId('retry-upload-button')).toBeNull();
   });
 });
 

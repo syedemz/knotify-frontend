@@ -16,7 +16,10 @@
 /**
  * Maps every onboarding route name to its 1-based page position.
  *
- * The 31 entries correspond to architecture.md §11.2 rows 1–31.
+ * The 32 entries correspond to architecture.md §11.2 rows 1–31 plus the
+ * identity-document page inserted after the phone page (phase 18, story
+ * 18.F3.1). The face pages keep their older route names (`Page30…`, `Page31…`);
+ * the number in a route name is no longer its position, `PAGE_MAP` is.
  * The order of keys defines the canonical page sequence.
  */
 export const PAGE_MAP = {
@@ -49,15 +52,16 @@ export const PAGE_MAP = {
   Page27RelationScreen: 27,
   Page28PhotosScreen: 28,
   Page29PhoneScreen: 29,
-  Page30FaceVerifyIntroScreen: 30,
-  Page31FaceCaptureScreen: 31,
+  PageIdDocumentScreen: 30,
+  Page30FaceVerifyIntroScreen: 31,
+  Page31FaceCaptureScreen: 32,
 } as const satisfies Readonly<Record<string, number>>;
 
 /**
  * Union of all valid onboarding route names.
  *
  * Defined here so `src/navigation/types.ts` can import it rather than
- * duplicating the 31 string literals. `pageMap.ts` is the single source of
+ * duplicating the 32 string literals. `pageMap.ts` is the single source of
  * truth for both route names AND page numbers.
  */
 export type OnboardingRouteName = keyof typeof PAGE_MAP;
@@ -68,4 +72,4 @@ export type OnboardingRouteName = keyof typeof PAGE_MAP;
  * This is the single source of truth for the wizard page count. `WizardProgress`
  * imports this constant so a future bump of the page count changes exactly one file.
  */
-export const TOTAL_PAGES = 31 as const;
+export const TOTAL_PAGES = 32 as const;

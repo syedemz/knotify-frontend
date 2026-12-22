@@ -19,7 +19,7 @@ import { secureStorage } from '../auth/secureStorage';
 import { cognitoClient } from '../auth/cognitoClient';
 
 /** HTTP methods accepted by the API. */
-export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /**
  * Options accepted by {@link request}.
@@ -180,6 +180,9 @@ async function executeOnce(opts: RequestOptions, accessToken: string | null): Pr
  *    This guarantees no infinite refresh loops.
  * 4. On any other non-2xx status: normalizes to {@link ApiError} and throws.
  * 5. On 2xx: parses the response body as JSON and returns it typed as `T`.
+ *    A reply with no body (204 No Content, or an empty 2xx body) returns
+ *    `undefined`: the gallery DELETE answers 204, and `response.json()` on
+ *    an empty body threw, turning a successful delete into a failure.
  *
  * @param opts - Request configuration.
  * @returns Parsed response body typed as `T`.
@@ -240,7 +243,7 @@ export async function request<T>(opts: RequestOptions): Promise<T> {
       throw await normalizeErrorResponse(retryResponse);
     }
 
-    return (await retryResponse.json()) as T;
+    return (await parseSuccessBody(retryResponse)) as T;
   }
 
   // Step 4: Any other non-2xx — normalize and throw.
@@ -249,5 +252,16 @@ export async function request<T>(opts: RequestOptions): Promise<T> {
   }
 
   // Step 5: Success — parse and return.
-  return (await firstResponse.json()) as T;
+  return (await parseSuccessBody(firstResponse)) as T;
+}
+
+/**
+ * Body of a successful response: parsed JSON, or `undefined` when there is no
+ * body (204 / 205, or an empty 2xx body).
+ */
+async function parseSuccessBody(response: Response): Promise<unknown> {
+  if (response.status === 204 || response.status === 205) return undefined;
+  const text = await response.text();
+  if (text.trim() === '') return undefined;
+  return JSON.parse(text) as unknown;
 }

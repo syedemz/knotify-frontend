@@ -5,7 +5,8 @@
     "region": "eu-central-1",
     "userPoolId": "<FILL_COGNITO_USER_POOL_ID>",
     "appClientId": "<FILL_COGNITO_APP_CLIENT_ID>",
-    "appClientHasSecret": false
+    "appClientHasSecret": false,
+    "domain": ""
   },
   "restApi": {
     "baseUrl": "https://<FILL_PROD_CUSTOM_DOMAIN>/v1",

@@ -27,13 +27,13 @@ describe('useOnboardingProgress', () => {
       expect(result.checkpoint).toBe('firstCheckpoint');
     });
 
-    it('returns current=31 for Page31FaceCaptureScreen', () => {
+    it('returns current=32 for Page31FaceCaptureScreen', () => {
       const result = useOnboardingProgress(
         'Page31FaceCaptureScreen',
         'secondCheckpoint',
       );
-      expect(result.current).toBe(31);
-      expect(result.total).toBe(31);
+      expect(result.current).toBe(32);
+      expect(result.total).toBe(32);
       expect(result.checkpoint).toBe('secondCheckpoint');
     });
 
@@ -64,6 +64,16 @@ describe('useOnboardingProgress', () => {
       expect(() =>
         useOnboardingProgress('Page01', null),
       ).toThrow('useOnboardingProgress: unknown route "Page01"');
+    });
+  });
+
+  describe('given a user who skipped Pages 2 and 3 (Google sign-in)', () => {
+    it('shows the same position as an email user: the bar comes from the page, not from pages visited', () => {
+      const afterGoogle = useOnboardingProgress('Page05SexScreen', null);
+
+      expect(afterGoogle.current).toBe(5);
+      expect(useOnboardingProgress('Page04GetStartedScreen', null).current).toBe(4);
+      expect(afterGoogle.current).toBeGreaterThan(useOnboardingProgress('Page04GetStartedScreen', null).current);
     });
   });
 });

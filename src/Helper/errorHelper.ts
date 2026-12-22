@@ -13,6 +13,51 @@
  */
 
 import type { LabelKey } from '@/labels';
+import {
+  GoogleSignInError,
+  parseGoogleRejectionCode,
+  type GoogleRejectionCode,
+} from '@/services/auth/googleSignIn';
+
+/**
+ * Label for each backend pre sign-up rejection code.
+ * TODO(owner-copy): final wording comes from the owner (see context.md -> Before shipping).
+ */
+const GOOGLE_REJECTION_LABELS: Readonly<Record<GoogleRejectionCode, LabelKey>> = {
+  EMAIL_USES_GOOGLE: 'auth.google.errors.emailUsesGoogle',
+  GOOGLE_EMAIL_NOT_VERIFIED: 'auth.google.errors.emailNotVerified',
+  GOOGLE_EMAIL_INVALID: 'auth.google.errors.emailInvalid',
+  EMAIL_ACCOUNT_NOT_LINKABLE: 'auth.google.errors.accountNotLinkable',
+  SIGN_UP_UNAVAILABLE: 'auth.google.errors.unavailable',
+  UNSUPPORTED_SIGN_UP: 'auth.google.errors.unsupported',
+};
+
+/**
+ * Label for a rejection code the backend pre sign-up trigger raised, found in
+ * a caught error's message (`PreSignUp failed with error <CODE>.`), or `null`
+ * when the error carries no known code.
+ *
+ * Works for email sign-up errors (Page 2), email log-in errors and
+ * {@link GoogleSignInError}.
+ */
+export function googleRejectionLabelKey(err: unknown): LabelKey | null {
+  if (err instanceof GoogleSignInError && err.code !== null) {
+    return GOOGLE_REJECTION_LABELS[err.code];
+  }
+  if (err !== null && typeof err === 'object') {
+    const message = (err as { message?: unknown }).message;
+    if (typeof message === 'string') {
+      const code = parseGoogleRejectionCode(message);
+      if (code !== null) return GOOGLE_REJECTION_LABELS[code];
+    }
+  }
+  return null;
+}
+
+/** Label for a failed Google sign-in: the backend's reason when known, else a generic one. */
+export function googleSignInErrorLabelKey(err: unknown): LabelKey {
+  return googleRejectionLabelKey(err) ?? 'auth.google.errors.generic';
+}
 
 /**
  * Maps a thrown aws-amplify Auth error (or any unknown value) to a
@@ -56,6 +101,9 @@ import type { LabelKey } from '@/labels';
  * ```
  */
 export function cognitoErrorToLabelKey(err: unknown): LabelKey {
+  const rejection = googleRejectionLabelKey(err);
+  if (rejection !== null) return rejection;
+
   if (err !== null && typeof err === 'object') {
     const e = err as { name?: unknown; message?: unknown };
     const name = typeof e.name === 'string' ? e.name : '';

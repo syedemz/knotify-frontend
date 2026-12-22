@@ -1,5 +1,5 @@
 project: knotify-frontend
-last_updated: 2026-12-11 (phase 18 "Major features" PRD created; Settings renumbered 18 -> 19)
+last_updated: 2026-12-13 (phase 18 stories done except 18.F7.1, whose agent part is done and which waits on the owner's device checks; phase 18 stays done: false; earlier: 2026-12-11: phase 18 "Major features" PRD created; Settings renumbered 18 -> 19)
 
 phases:
 

@@ -34,7 +34,9 @@ import type { SignInOutput } from 'aws-amplify/auth';
 
 import { cognitoClient, type SessionTokens } from '@/services/auth/cognitoClient';
 import type { SignInInput } from '@/services/auth/cognitoClient';
-import { registerForPushNotifications } from '@/services/push/expoPush';
+import type { GoogleSignInOutcome } from '@/services/auth/googleSignIn';
+import { registerForPushNotifications, unregisterPushToken } from '@/services/push/expoPush';
+import { clearPhotoCache } from '@/services/photos/clearPhotoCache';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -68,6 +70,12 @@ export interface AuthContextValue {
    */
   readonly profileComplete: boolean;
   /**
+   * The Cognito `sub` of the signed-in account (from the ID token), or `null`
+   * when signed out or the token carries no readable `sub`. The onboarding
+   * draft is tied to it (story 18.F1.2).
+   */
+  readonly userSub: string | null;
+  /**
    * Signs the user in with email + password credentials.
    *
    * On success, updates status to `'authenticated'` and populates `session`.
@@ -77,6 +85,16 @@ export interface AuthContextValue {
    * @throws {AuthError} On invalid credentials or unconfirmed account.
    */
   readonly signIn: (input: SignInInput) => Promise<SignInOutput>;
+  /**
+   * Signs the user in with Google (system browser tab).
+   *
+   * Does NOT set `status` to `'loading'`: that would unmount the onboarding
+   * stack the button sits in. On success updates `session` and `status`.
+   *
+   * @returns `'signedIn'`, or `'cancelled'` when the browser was closed.
+   * @throws {GoogleSignInError} With the backend rejection `code` when known.
+   */
+  readonly signInWithGoogle: () => Promise<GoogleSignInOutcome>;
   /**
    * Signs the user out and clears the TanStack Query cache.
    *
@@ -135,6 +153,25 @@ function decodeProfileCompleteClaim(idToken: string): boolean {
   }
 }
 
+/**
+ * Reads the `sub` claim from a Cognito ID token; `null` on any decode failure.
+ *
+ * @param idToken - Raw JWT from Cognito.
+ */
+function decodeSubClaim(idToken: string): string | null {
+  try {
+    const payload = idToken.split('.')[1];
+    if (payload === undefined || payload === '') return null;
+    const b64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), '=');
+    const claims = JSON.parse(globalThis.atob(padded)) as Record<string, unknown>;
+    const sub = claims['sub'];
+    return typeof sub === 'string' && sub !== '' ? sub : null;
+  } catch {
+    return null;
+  }
+}
+
 // ── Provider ───────────────────────────────────────────────────────────────
 
 interface AuthProviderProps {
@@ -163,6 +200,11 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
   const profileComplete = useMemo<boolean>(() => {
     if (!session) return false;
     return decodeProfileCompleteClaim(session.idToken);
+  }, [session]);
+
+  const userSub = useMemo<string | null>(() => {
+    if (!session) return null;
+    return decodeSubClaim(session.idToken);
   }, [session]);
 
   // ── Silent refresh ────────────────────────────────────────────────────────
@@ -246,9 +288,23 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
     return output;
   }, []);
 
+  const signInWithGoogle = useCallback(async (): Promise<GoogleSignInOutcome> => {
+    const outcome = await cognitoClient.signInWithGoogle();
+    if (outcome === 'signedIn') {
+      const tokens = await cognitoClient.refreshSession();
+      setSession(tokens);
+      setStatus(tokens !== null ? 'authenticated' : 'unauthenticated');
+    }
+    return outcome;
+  }, []);
+
   // ── Sign-out ──────────────────────────────────────────────────────────────
 
   const signOut = useCallback(async (): Promise<void> => {
+    // While the session is still valid, stop this account's pushes reaching
+    // this device (otherwise the next account to sign in here sees them).
+    // Never throws and is time-bounded, so sign-out still works offline.
+    await unregisterPushToken();
     try {
       // Sign out first — no re-fetch can happen with a stale token after this.
       await cognitoClient.signOut();
@@ -259,6 +315,10 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
       queryClient.clear();
       setSession(null);
       setStatus('unauthenticated');
+      // Pictures of the signed-out account must not outlive it on the device.
+      clearPhotoCache().catch((err: unknown) => {
+        console.warn('[AuthProvider.signOut] could not clear the image cache', err);
+      });
     }
   }, [queryClient]);
 
@@ -269,11 +329,13 @@ export function AuthProvider({ children }: AuthProviderProps): React.JSX.Element
       status,
       session,
       profileComplete,
+      userSub,
       signIn,
+      signInWithGoogle,
       signOut,
       refresh: silentRefresh,
     }),
-    [status, session, profileComplete, signIn, signOut, silentRefresh],
+    [status, session, profileComplete, userSub, signIn, signInWithGoogle, signOut, silentRefresh],
   );
 
   return (

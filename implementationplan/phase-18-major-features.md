@@ -1,6 +1,6 @@
 phase: 18
 title: Major features — Google sign-in, real photos with blur/avatar privacy, ID document page, Social tab (news + reels)
-last_updated: 2026-12-13 (brainstorm fixes: 18.F7.1 no longer waits on deferred backend:16.F1.4; absolute avatar source path; F2.2 names actor_display_photo + deck/search results; real-phone / real-Google ACs split into subagent (emulator) work + owner checkpoints; legal and error copy shipped as placeholders; require_identity_document flag moved to notes; Google redirect URI confirmed added by owner; earlier same day: 18.F1.1/18.F1.2/18.F6.3 aligned with the backend as built: Cognito domain value, all six pre-sign-up error codes, first-login retry text not yet confirmed (match loosely, record it), Instagram placeholder title/author hidden; created 2026-12-11; 2026-12-13 order follows backend deployment groups, async photo processing, Instagram hand-picked; not started)
+last_updated: 2026-12-13 (18.F7.1 agent part done, story open: release APK +1.65 MB vs the 63 MB baseline, emulator smoke pass, mock-only Page 31 selfie write removed, architecture.md updated, owner checklist written in the brainstorm file, awaiting owner device checks; earlier: 18.F1.2 done: Continue with Google on Page 1 and LoginScreen via useGoogleContinue (cancel silent, backend rejection codes mapped to EN+UR messages marked TODO(owner-copy), also read from email sign-up and log-in errors), new users to Page 4, returning users to their checkpoint, draft schemaVersion 8 with ownerSub (account switch starts empty), Page 6 not prefilled, progress unchanged; owner checks in context.md; earlier: 18.F1.1 done: Google sign-in plumbing, no new native dependency: backendConfig cognito.domain (dev set, prod empty) + env.cognitoDomain, amplifyConfig OAuth block (code flow, 4 scopes, knotify://callback/ and signout/) only when a domain is set, cognitoClient.signInWithGoogle (signInWithRedirect with prompt SELECT_ACCOUNT, tokens stored like signIn, one automatic retry on /already found an entry/i, closed browser = cancelled, other errors thrown as GoogleSignInError with the parsed PreSignUp code, __DEV__ log, mock tokens in mock mode), AuthProvider.signInWithGoogle never sets loading, linking.ts untouched; local android/ needed a non-clean prebuild for the knotify intent filter; owner checks (linking error text, rejection arrival, cancel, account chooser) in context.md; earlier: 18.F6.3 done: Instagram reels use the official embed page (InstagramReelPlayer, https://www.instagram.com/reel/<id>/embed/) in the same pager page with an Instagram label and Open in Instagram, preview card when the page has no video, fails or times out (15 s); placeholder title/channel hidden; emulator: no login wall, tap-to-play works; owner phone check pending; earlier: 18.F6.2 done: Reels subtab is a full-height pager (ReelsFeed/ReelPage/YouTubeReelPlayer, features/social/reels/*), exactly one WebView mounted for the settled current page and unmounted on tab blur, pushed screen, app background or offline, title/channel/Open in YouTube/Mute/Next/data saver below the player, failures skipped and 3 in a row show Retry, last 500 seen ids on the phone with restart on a new seed, prototype deleted; emulator: about 3 s to play (1 s target NOT met), app memory flat over 30 reels; dev backend returns no reels yet; earlier: 18.F6.1 done: dev-only reels player prototype; emulator: swipe on video does NOT change the reel (strip + Next chosen), sound on by itself, about 2.4 s to play (1 s target not met), memory flat over 30 reels, current+next players together caused ANRs so 18.F6.2 starts with one mounted player; owner phone check pending, phone wins; earlier: 18.F5.2 done: NewsList shared by both news subtabs (lead card + rows with source, headline, "3 h ago" and end thumbnail; infinite query per category kept 10 minutes, scroll offset kept in memory, pull to refresh fetches a new first page with a new seed and swaps it in only on success; expo-web-browser; image missing or broken drops the image; headline direction and font follow the headline's script; loading/empty/error/offline states, cached articles stay with a notice; optional renderInterstitial(index) unused), EN+UR labels, newsApi + News types; earlier: 18.F5.1 done: fifth Social tab between Explore and Chat (Newspaper icon, no badge, bar never collapses), SocialStack + SocialHomeScreen with Kashmir News / International News / Reels subtabs (Explore-style useState, only the active body mounted, placeholder EmptyState bodies for 18.F5.2 and 18.F6.x), EN+UR labels; earlier: 18.F3.1 done: new PageIdDocumentScreen at step 30 (photo via camera/library converted to 2400 px JPEG, or PDF; indeterminate progress; status restored from GET /profile/identity-document; Continue only when the server says uploaded; temp copies deleted), PAGE_MAP and TOTAL_PAGES at 32, draft schemaVersion 7 shifts saved pages from 30 up, selfie document_required returns to the page; earlier: 18.F2.7 done: PhotoBlockSection replaced by ProfileGallerySection + full-screen swipe viewer (friend profile only, from the response's gallery; request and deck never), own preview shows own gallery and the "Others see this blurred" badge, decision-table tests rows 1-10; earlier: 18.F2.6 done: chat room three-dot menu is a BottomSheet with the per-friend "Show my photos to {firstName}" switch (optimistic grant/revoke, disabled with a reason for avatar / toggle 1 / toggle 2 / no photos, hidden once unfriended), Unfriend and Block keep their confirmations; earlier: 18.F2.5 done: GallerySection on the Edit tab above AccountSection (shared PhotoGrid, PhotoVisibilityToggles with a locked state, avatar switch with thumbnail, one-time confirm for toggle 1 kept as a per-account flag), optimistic photo-settings with rollback; earlier: 18.F2.4 done: registration photo page rebuilt on the server gallery + photo-settings (PhotoGrid with main-photo checkbox, PhotoVisibilityToggles, AvatarPickerGrid, usePhotoUploader), draft schemaVersion 6 drops photo fields with a v5 migration; earlier: 18.F2.3 done: UserPhoto on every surface, bookmarks persist ids only (GET/POST/DELETE /v1/bookmarks) with a migration of old whole-profile storage, own-profile cache drops display_photo, focus refetch of friend profiles in the message list, guard test for photo fields and persistence; earlier: 18.F2.2 done: photo types, galleryApi/photoSettingsApi, features/photos/api.ts, UserPhoto + sign-out cache clear, gallery upload with polling, TODO(18.F2.3) compile fixes; earlier: 18.F2.1 done: avatar WebPs + src/config/avatars.ts + native modules + knotify scheme; brainstorm fixes: 18.F7.1 no longer waits on deferred backend:16.F1.4; absolute avatar source path; F2.2 names actor_display_photo + deck/search results; real-phone / real-Google ACs split into subagent (emulator) work + owner checkpoints; legal and error copy shipped as placeholders; require_identity_document flag moved to notes; Google redirect URI confirmed added by owner; earlier same day: 18.F1.1/18.F1.2/18.F6.3 aligned with the backend as built: Cognito domain value, all six pre-sign-up error codes, first-login retry text not yet confirmed (match loosely, record it), Instagram placeholder title/author hidden; created 2026-12-11; 2026-12-13 order follows backend deployment groups, async photo processing, Instagram hand-picked; not started)
 
 context_summary: |
   Phase 18 is the last large phase. Source of requirements:
@@ -117,7 +117,7 @@ stories:
   - id: 18.F1.1
     title: Google sign-in plumbing (native modules, URL scheme, Amplify OAuth)
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 212
     depends_on: [18.F6.3, backend:16.F1.3]
     acceptance_criteria:
@@ -139,7 +139,7 @@ stories:
   - id: 18.F1.2
     title: Add Google to registration and login, next to email
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 213
     depends_on: [18.F1.1]
     acceptance_criteria:
@@ -160,7 +160,7 @@ stories:
   - id: 18.F2.1
     title: Avatar images and key map
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 214
     depends_on: []
     acceptance_criteria:
@@ -174,7 +174,7 @@ stories:
   - id: 18.F2.2
     title: Photo types, API client and one UserPhoto component
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 215
     depends_on: [18.F2.1, backend:16.F2.8]
     acceptance_criteria:
@@ -194,7 +194,7 @@ stories:
   - id: 18.F2.3
     title: Use UserPhoto on every surface
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 216
     depends_on: [18.F2.2]
     acceptance_criteria:
@@ -204,12 +204,12 @@ stories:
       - The friend query used in the message list refetches when the screen gains focus, so a newly granted or removed permission shows up.
       - Lists request `thumb`, deck and hero `card` (or `full` when clear).
       - Existing screen tests updated. One test per surface for avatar, blurred, clear and default.
-    notes: ""
+    notes: "Bookmarks: only user ids stay on the device (key dummy.bookmarks, old whole-profile values are rewritten as ids on first read and sent to the server once); the list and pictures come from GET /v1/bookmarks, add and remove call POST and DELETE. The cached own profile (profile.me) no longer stores display_photo. Photo expiry refetch is wired where the owning query is at hand (chat, friends, requests, notifications, menu, other profile); deck, bookmark and blocked cards fall back to the default picture after one failed load."
 
   - id: 18.F2.4
     title: Rebuild the registration photo page
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 217
     depends_on: [18.F2.3]
     acceptance_criteria:
@@ -228,7 +228,7 @@ stories:
   - id: 18.F2.5
     title: Gallery section in profile edit
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 218
     depends_on: [18.F2.4]
     acceptance_criteria:
@@ -247,7 +247,7 @@ stories:
   - id: 18.F2.6
     title: Show my photos to this friend (chat room menu)
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 219
     depends_on: [18.F2.5]
     acceptance_criteria:
@@ -261,7 +261,7 @@ stories:
   - id: 18.F2.7
     title: Friend and request profile views
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 220
     depends_on: [18.F2.6]
     acceptance_criteria:
@@ -277,7 +277,7 @@ stories:
   - id: 18.F3.1
     title: Identity document page before the selfie
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 221
     depends_on: [18.F2.7, backend:16.F3.2]
     acceptance_criteria:
@@ -297,7 +297,7 @@ stories:
   - id: 18.F5.1
     title: Social tab with three subtabs
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 222
     depends_on: [18.F3.1]
     acceptance_criteria:
@@ -310,7 +310,7 @@ stories:
   - id: 18.F5.2
     title: News lists
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 223
     depends_on: [18.F5.1, backend:16.F5.2]
     acceptance_criteria:
@@ -329,7 +329,7 @@ stories:
   - id: 18.F6.1
     title: Prototype the reels player (emulator, then owner check on a real phone)
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 224
     depends_on: [18.F5.2]
     acceptance_criteria:
@@ -342,7 +342,7 @@ stories:
   - id: 18.F6.2
     title: Reels screen
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 225
     depends_on: [18.F6.1, backend:16.F6.2]
     acceptance_criteria:
@@ -354,12 +354,12 @@ stories:
       - Seen reels are remembered on the phone (last 500) and left out until everything has been seen, then the feed starts over in a new order.
       - On a metered connection, playback still starts automatically. Data saver on → tap to play.
       - Tests for paging, single active player, skipping, seen list and pausing.
-    notes: ""
+    notes: "OWNER DECISIONS 2026-12-13 (binding): (1) Navigation is the 18.F6.1 fallback: swipe on the strip below the video, a Next button, and the pager pages when a swipe starts anywhere outside the player; swipe on the video is not required here and the native RNCWebView.onTouchEvent patch is deferred (context.md follow-up). Nothing is laid over the player. (2) Sound on by default, mute toggle below the player. (3) Time-to-play target about 1 s: applied the cheap speed-ups, MEASURED about 2.8 to 3.1 s median on the emulator, target NOT met (numbers in the brainstorm file). (4) Memory: ONE WebView only, every other page unmounted; prepare-next is not built (no dev switch) because two players caused ANRs; app PSS flat over 30 reels. (5) Prototype folder, dev entry button, its test deleted. Built: instagram items are left out of the feed without counting as failures (PLAYABLE_SOURCES in reelsPaging.ts, 18.F6.3 adds it plus a ReelPlayer case). Data saver is an in-app switch (NetInfo has no Android Data Saver signal; metered still autoplays). Dev backend GET /v1/reels returned zero reels on 2026-12-13, so the emulator run used a temporary uncommitted mock."
 
   - id: 18.F6.3
     title: Hand-picked Instagram reels in the same feed
     agent: frontenddeveloper
-    done: false
+    done: true
     tracking_issue: 226
     depends_on: [18.F6.2, backend:16.F6.3]
     acceptance_criteria:
@@ -369,7 +369,7 @@ stories:
       - "[owner] The owner checks two hand-picked Instagram reels on the physical phone and records in the brainstorm file whether the embed plays or shows a login wall."
       - The feed works unchanged when the backend switches Instagram off.
       - Instagram's public embed gives no title or author, so most hand-picked items arrive with the placeholders `title: "Instagram reel"`, `author_name: "Instagram"`, `author_url: "https://www.instagram.com/"`. Treat those as absent: show no title or channel line, only the "Instagram" label and "Open in Instagram". Real values (when the owner supplied them) are shown as usual.
-    notes: "Uses the backend's hand-picked list (16.F6.3). Automatic Instagram discovery comes in a later phase."
+    notes: "Uses the backend's hand-picked list (16.F6.3). Automatic Instagram discovery comes in a later phase. 2026-12-13 built: embed address is the reel embed page loaded by a WebView; no thumbnail exists in the feed items, so the card is label + short reason + Open in Instagram; a card is NOT a failure (reel stays, not skipped, does not count toward the 3 failures); Instagram reels have no mute button; emulator showed NO login wall (results in the brainstorm file)."
 
   # ─── F7: VERIFICATION ─────────────────────────────────────────────────────
 
@@ -388,4 +388,4 @@ stories:
       - "[owner] Account deletion works for a Google account, and the same Google account can register again."
       - The owner's results are recorded in the brainstorm file and `context.md`. Any failure becomes a fix on the phase branch before the phase is marked done.
       - `TODO(mock-only)` photo surfaces listed in `context.md` are removed. `context.md`, `architecture.md` and the index are updated.
-    notes: "Gate for calling the phase done. 2026-12-13: no longer depends on backend:16.F1.4 (Plus -> Essentials), which the backend owner deferred to LATER; depends on 16.F1.3 (the Google pre-sign-up trigger), which is what this story exercises."
+    notes: "AGENT PART DONE 2026-12-13 (7913cd6) — awaiting owner device checks (see brainstorm checklist). Release APK 64,863,173 bytes vs 63,216,474 baseline (+1.65 MB, under the 5 MB limit; avatars +1.0 MB, classes5.dex 0.69 MB, bundle +0.23 MB). Emulator smoke pass PASS for deck, friends, chat, Social news and reels, My profile gallery section; registration runs (photos / avatar / neither) not possible for an agent (e-mail code, selfie, ID document; AWS credentials expired) and moved to the owner checklist. Mock-only Page 31 selfie write + draft field removed. architecture.md section 11.11 added. Story stays done: false and the phase stays open until the owner records results. Gate for calling the phase done. 2026-12-13: no longer depends on backend:16.F1.4 (Plus -> Essentials), which the backend owner deferred to LATER; depends on 16.F1.3 (the Google pre-sign-up trigger), which is what this story exercises."
